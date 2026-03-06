@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Service;
 
+use OCP\Calendar\ICalendar;
 use OCP\Calendar\IManager;
 
 class ObjectResolverService {
@@ -24,6 +25,24 @@ class ObjectResolverService {
 	 * @return array{calendarUri: string, objectUri: string}|null
 	 */
 	public function findByUid(string $userId, string $uid): ?array {
+		$found = $this->findObjectByUid($userId, $uid);
+		if ($found === null) {
+			return null;
+		}
+
+		return [
+			'calendarUri' => $found['calendar']->getUri(),
+			'objectUri' => $found['object']['uri'],
+		];
+	}
+
+	/**
+	 * Locate a calendar object by UID across all calendars of the given user,
+	 * returning its calendar and the unexpanded search result.
+	 *
+	 * @return array{calendar: ICalendar, object: array}|null
+	 */
+	public function findObjectByUid(string $userId, string $uid): ?array {
 		$principalUri = "principals/users/$userId";
 		$calendars = $this->calendarManager->getCalendarsForPrincipal($principalUri);
 
@@ -35,8 +54,8 @@ class ObjectResolverService {
 			$results = $calendar->search('', [], ['uid' => $uid], 1);
 			if (!empty($results)) {
 				return [
-					'calendarUri' => $calendar->getUri(),
-					'objectUri' => $results[0]['uri'],
+					'calendar' => $calendar,
+					'object' => $results[0],
 				];
 			}
 		}
