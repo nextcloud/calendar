@@ -294,6 +294,7 @@ import { getBusySlots, getFirstFreeSlot } from '@/services/freeBusySlotService.j
 import useCalendarsStore from '@/store/calendars.js'
 import useSettingsStore from '@/store/settings.js'
 import { uidToHexColor } from '@/utils/color.js'
+import { toExclusiveAllDayEnd } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 
 export default {
@@ -563,7 +564,8 @@ export default {
 		const calendar = this.$refs.freeBusyFullCalendar.getApi()
 		this.view = this.attendees.length > 4 || this.isMobile ? 'timeGridDay' : 'timeGridWeek'
 		if (this.allDay) {
-			this.currentEnd.setDate(this.currentStart.getDate() + 1)
+			// The event's end date is inclusive, FullCalendar's one is exclusive
+			this.currentEnd = toExclusiveAllDayEnd(this.endDate)
 		}
 		calendar.addEvent({
 			id: 'selected-event-slot',
@@ -596,7 +598,7 @@ export default {
 			this.currentStart = arg.start
 			this.currentEnd = arg.end
 			this.currentIsAllDay = arg.allDay
-			calendar.getEventById('selected-event-slot').setDates(arg.start, arg.end)
+			calendar.getEventById('selected-event-slot').setDates(arg.start, arg.end, { allDay: arg.allDay })
 		},
 
 		handleChange(e) {
@@ -608,6 +610,7 @@ export default {
 			if (e.event.id === 'selected-event-slot') {
 				this.currentStart = e.event.start
 				this.currentEnd = e.event.end
+				this.currentIsAllDay = e.event.allDay
 			}
 		},
 
@@ -628,7 +631,11 @@ export default {
 		},
 
 		save() {
-			this.$emit('updateDates', { start: this.currentStart, end: this.currentEnd })
+			this.$emit('updateDates', {
+				start: this.currentStart,
+				end: this.currentEnd,
+				allDay: this.currentIsAllDay,
+			})
 		},
 
 		addAttendee(attendee) {
@@ -739,8 +746,9 @@ export default {
 			// have to make these "selected" version of the props seeing as they can't be modified directly, and they aren't updated reactively when vuex is
 			this.currentStart = slot.start
 			this.currentEnd = slot.end
-			calendar.getEventById('selected-event-slot').setStart(this.currentStart)
-			calendar.getEventById('selected-event-slot').setEnd(this.currentEnd)
+			// Suggested slots are always timed
+			this.currentIsAllDay = false
+			calendar.getEventById('selected-event-slot').setDates(this.currentStart, this.currentEnd, { allDay: false })
 
 			const checkCondition = () => {
 				if (calendar.getDate() === slot.start) {

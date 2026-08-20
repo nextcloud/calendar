@@ -389,6 +389,7 @@ import getTimezoneManager from '@/services/timezoneDataProviderService.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
+import { toInclusiveAllDayEnd } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 import { isAfterVersion } from '@/utils/nextcloudVersion.ts'
 
@@ -557,12 +558,30 @@ export default {
 		 * Update the start and end date of this event
 		 *
 		 * @param {object} dates The new start and end date
+		 * @param {Date} dates.start The new start date
+		 * @param {Date} dates.end The new end date, exclusive for all-day slots
+		 * @param {boolean} [dates.allDay] Whether an all-day slot was picked
 		 */
 		updateDates(dates) {
+			const allDay = dates.allDay ?? this.isAllDay
+			if (allDay !== this.isAllDay) {
+				this.toggleAllDayPreliminary()
+			}
+
+			// Only the end date of an all-day slot is exclusive
+			const end = allDay ? toInclusiveAllDayEnd(dates.end) : dates.end
+
 			this.updateStartDate(dates.start)
+
+			// All-day events have no time to update
+			if (this.isAllDay) {
+				this.updateEndDate(end)
+				return
+			}
+
 			this.updateStartTime(dates.start)
-			this.updateEndDate(dates.end)
-			this.updateEndTime(dates.end)
+			this.updateEndDate(end)
+			this.updateEndTime(end)
 		},
 
 		/**
