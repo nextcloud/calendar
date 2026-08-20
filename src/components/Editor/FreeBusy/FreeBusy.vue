@@ -34,6 +34,7 @@ import { getBusySlots, getFirstFreeSlot } from '@/services/freeBusySlotService.j
 import useCalendarsStore from '@/store/calendars.js'
 import useSettingsStore from '@/store/settings.js'
 import { uidToHexColor } from '@/utils/color.js'
+import { toExclusiveAllDayEnd } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 
 type FreeBusyView = 'timeGridWeek' | 'timeGridDay'
@@ -62,7 +63,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
 	close: []
-	updateDates: [dates: { start: Date, end: Date }]
+	updateDates: [dates: { start: Date, end: Date, allDay: boolean }]
 	addAttendee: [attendee: object]
 	removeAttendee: [attendee: FreeBusyAttendee]
 }>()
@@ -232,7 +233,7 @@ function handleSelect(arg: DateSelectArg): void {
 	currentStart.value = arg.start
 	currentEnd.value = arg.end
 	currentIsAllDay.value = arg.allDay
-	getSelectedSlotEvent().setDates(arg.start, arg.end)
+	getSelectedSlotEvent().setDates(arg.start, arg.end, { allDay: arg.allDay })
 }
 
 /**
@@ -249,6 +250,7 @@ function handleChange(e: EventChangeArg): void {
 	if (e.event.id === 'selected-event-slot') {
 		currentStart.value = e.event.start!
 		currentEnd.value = e.event.end!
+		currentIsAllDay.value = e.event.allDay
 	}
 }
 
@@ -277,7 +279,11 @@ function eventDidMount(e: EventMountArg): void {
  * Apply the selected slot to the event
  */
 function save(): void {
-	emit('updateDates', { start: currentStart.value, end: currentEnd.value })
+	emit('updateDates', {
+		start: currentStart.value,
+		end: currentEnd.value,
+		allDay: currentIsAllDay.value,
+	})
 }
 
 /**
@@ -360,8 +366,9 @@ function handleActions(action: 'today' | 'prev' | 'next' | 'picker', date: Date 
  * within the eight days following its start
  */
 async function findFreeSlots(): Promise<void> {
-	// Doesn't make sense for multiple days
-	if (currentStart.value.getDate() !== currentEnd.value.getDate()) {
+	// Suggestions are only searched for timed slots within one day
+	if (currentIsAllDay.value
+		|| currentStart.value.toDateString() !== currentEnd.value.toDateString()) {
 		return
 	}
 
@@ -411,8 +418,9 @@ function setSlotSuggestion(slot: FreeSlot): void {
 
 	currentStart.value = slot.start
 	currentEnd.value = slot.end
-	getSelectedSlotEvent().setStart(currentStart.value)
-	getSelectedSlotEvent().setEnd(currentEnd.value)
+	// Suggested slots are always timed
+	currentIsAllDay.value = false
+	getSelectedSlotEvent().setDates(currentStart.value, currentEnd.value, { allDay: false })
 
 	const checkCondition = () => {
 		if (calendar.getDate() === slot.start) {
@@ -460,7 +468,8 @@ onMounted(() => {
 	const calendar = getCalendarApi()
 	view.value = props.attendees.length > 4 || isMobile.value ? 'timeGridDay' : 'timeGridWeek'
 	if (props.allDay) {
-		currentEnd.value.setDate(currentStart.value.getDate() + 1)
+		// The event's end date is inclusive, FullCalendar's one is exclusive
+		currentEnd.value = toExclusiveAllDayEnd(props.endDate)
 	}
 	calendar.addEvent({
 		id: 'selected-event-slot',
