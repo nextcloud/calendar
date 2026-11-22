@@ -97,7 +97,7 @@ class MailService {
 		$bodyText = $this->l10n->t('If you wish to cancel the appointment after all, please contact your organizer by replying to this email or by visiting their profile page.');
 		$template->addBodyText($bodyText);
 
-		$template->addFooter();
+		$template->addFooter($this->l10n->t('Replies to this email will be sent to the organizer.'));
 
 		$message->useTemplate($template);
 
@@ -162,7 +162,7 @@ class MailService {
 		$bodyText = $this->l10n->t('If you wish to cancel the appointment after all, please contact your organizer by replying to this email or by visiting their profile page.');
 		$template->addBodyText($bodyText);
 
-		$template->addFooter();
+		$template->addFooter($this->l10n->t('Replies to this email will be sent to the organizer.'));
 
 		$attachment = $this->mailer->createAttachment($calendar, 'appointment.ics', 'text/calendar');
 		$message->attach($attachment);
