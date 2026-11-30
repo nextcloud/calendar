@@ -14,6 +14,7 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import EditFull from '@/views/EditFull.vue'
 import EditSimple from '@/views/EditSimple.vue'
 import { getDefaultCalendarObject } from '@/models/calendar.js'
+import { EXTENSION_FIELD_PLACEMENTS } from '@/services/eventEditorExtensions/instance'
 import useCalendarObjectsStore from '@/store/calendarObjects.js'
 import useCalendarsStore from '@/store/calendars.js'
 import useSettingsStore from '@/store/settings.js'
@@ -24,12 +25,14 @@ registerEventEditorExtension({
 	app: 'calendar_component_tests',
 	name: 'field',
 	setup({ editor }) {
-		// The border shows in screenshots how the editor lays out the field.
-		const field = document.createElement('div')
-		field.textContent = 'Field of the event editor extension'
-		field.style.border = '1px solid blue'
+		for (const placement of EXTENSION_FIELD_PLACEMENTS) {
+			// The border shows in screenshots how the editor lays out the field.
+			const field = document.createElement('div')
+			field.textContent = `Field placed at ${placement}`
+			field.style.border = '1px solid blue'
 
-		editor.addCustomField({ element: field })
+			editor.addCustomField({ element: field, placement })
+		}
 	},
 })
 

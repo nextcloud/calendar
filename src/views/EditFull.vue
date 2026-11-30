@@ -177,6 +177,8 @@
 
 				<div class="app-full-body">
 					<div class="app-full-body__left">
+						<ExtensionsCustomFields placement="main-start" />
+
 						<PropertyText
 							class="property-location"
 							:isReadOnly="isReadOnly || isViewedByOrganizer === false"
@@ -193,7 +195,7 @@
 							:linkifyLinks="true"
 							@update:value="updateDescription" />
 
-						<ExtensionsCustomFields />
+						<ExtensionsCustomFields placement="main-end" />
 
 						<AlarmList
 							:isReadOnly="isReadOnly" />
@@ -204,6 +206,8 @@
 					</div>
 
 					<div class="app-full-body__right">
+						<ExtensionsCustomFields placement="side-start" />
+
 						<div
 							v-if="isCreateTalkRoomButtonVisible"
 							class="property-add-talk">
@@ -258,6 +262,8 @@
 							:propModel="propInvitationForwarding"
 							:value="invitationForwarding"
 							@update:value="updateInvitationForwarding" />
+
+						<ExtensionsCustomFields placement="side-end" />
 					</div>
 				</div>
 

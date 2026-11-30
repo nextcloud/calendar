@@ -132,6 +132,10 @@
 								:isEditingExceptionInstance="isEditingExceptionInstance"
 								@requireFutureUpdate="requireFutureUpdate" />
 						</div>
+
+						<!-- The simple view has no side column, so the fields placed there are only shown in the full view. -->
+						<ExtensionsCustomFields placement="main-start" />
+
 						<div v-if="!isViewing || hasLocation" class="event-popover__location-row">
 							<PropertyText
 								:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
@@ -166,7 +170,7 @@
 							:isDescription="true"
 							@update:value="updateDescription" />
 
-						<ExtensionsCustomFields />
+						<ExtensionsCustomFields placement="main-end" />
 
 						<InviteesList
 							v-if="!isViewing || (isViewing && hasAttendees)"

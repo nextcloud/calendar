@@ -86,7 +86,7 @@ describe('services/eventEditorExtensions/context', () => {
 
 			context.editor.addCustomField({ element: field })
 
-			expect(instance.fields.value).toMatchObject([{ element: field, order: 0 }])
+			expect(instance.fields.value).toMatchObject([{ element: field, order: 0, placement: 'main-end' }])
 		})
 
 		it('adds the field with the given order', () => {
@@ -98,12 +98,23 @@ describe('services/eventEditorExtensions/context', () => {
 			expect(instance.fields.value).toMatchObject([{ element: field, order: -5 }])
 		})
 
+		it.each(['main-start', 'main-end', 'side-start', 'side-end'] as const)('adds the field with the placement `%s`', (placement) => {
+			const { instance, context } = createContext()
+			const field = document.createElement('div')
+
+			context.editor.addCustomField({ element: field, placement })
+
+			expect(instance.fields.value).toMatchObject([{ element: field, placement }])
+		})
+
 		it.each([
 			undefined,
 			{ element: 'element' },
 			{ element: document.createElement('div'), order: '1' },
 			{ element: document.createElement('div'), order: Number.NaN },
 			{ element: document.createElement('div'), order: Number.POSITIVE_INFINITY },
+			{ element: document.createElement('div'), placement: 'center-end' },
+			{ element: document.createElement('div'), placement: null },
 		])('throws if the options are not valid: %o', (options) => {
 			const { instance, context } = createContext()
 

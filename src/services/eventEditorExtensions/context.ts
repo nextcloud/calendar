@@ -4,8 +4,10 @@
  */
 
 import type { EventEditor, EventEditorEvent, EventEditorExtensionContext } from '@nextcloud/calendar-integration'
-import type { ExtensionField, ExtensionInstance } from '@/services/eventEditorExtensions/instance'
+import type { ExtensionField, ExtensionFieldPlacement, ExtensionInstance } from '@/services/eventEditorExtensions/instance'
 import type { EventEditorEventComponent } from '@/store/eventEditorExtensionInstances'
+
+import { EXTENSION_FIELD_PLACEMENTS } from '@/services/eventEditorExtensions/instance'
 
 // Unique across instances, as the fields of all extensions are rendered together.
 let nextFieldId = 0
@@ -74,6 +76,18 @@ function assertString(value: unknown, description: string): asserts value is str
 function assertFiniteNumber(value: unknown, description: string): asserts value is number {
 	if (typeof value !== 'number' || !Number.isFinite(value)) {
 		throw new TypeError(`${description} must be a finite number`)
+	}
+}
+
+/**
+ * Throw if a value passed by an extension is not a placement of a field.
+ *
+ * @param value - The value to check
+ * @param description - Description of the value for the error
+ */
+function assertFieldPlacement(value: unknown, description: string): asserts value is ExtensionFieldPlacement {
+	if (!(EXTENSION_FIELD_PLACEMENTS as readonly unknown[]).includes(value)) {
+		throw new TypeError(`${description} must be one of ${EXTENSION_FIELD_PLACEMENTS.map((p) => `\`${p}\``).join(', ')}`)
 	}
 }
 
@@ -174,14 +188,15 @@ export function createEventEditor(instance: ExtensionInstance): EventEditor {
 
 		addCustomField(options) {
 			assertObject(options, 'The options of `addCustomField`')
-			const { element, order = 0 } = options
+			const { element, order = 0, placement = 'main-end' } = options
 			assertElement(element, 'The element of the field')
 			assertFiniteNumber(order, 'The order of the field')
+			assertFieldPlacement(placement, 'The placement of the field')
 			// The extension might keep the context and still add fields after the instance was disposed.
 			if (instance.isDisposed) {
 				return { remove() { } }
 			}
-			const addedField: ExtensionField = { id: nextFieldId++, element, order }
+			const addedField: ExtensionField = { id: nextFieldId++, element, order, placement }
 			instance.fields.value = [...instance.fields.value, addedField]
 			return {
 				remove() {
