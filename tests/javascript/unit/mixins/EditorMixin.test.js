@@ -510,4 +510,47 @@ describe('mixins/EditorMixin test suite', () => {
 			expect(next).toHaveBeenCalledExactlyOnceWith(false)
 		})
 	})
+
+	describe('properties for event editor extensions', () => {
+		it.each([
+			['SUMMARY', 'changeTitle', { title: 'value' }],
+			['LOCATION', 'changeLocation', { location: 'value' }],
+			['DESCRIPTION', 'changeDescription', { description: 'value' }],
+		])('changes the property %s as the user would', (name, action, data) => {
+			const calendarObjectInstanceStore = { changeTitle: vi.fn(), changeLocation: vi.fn(), changeDescription: vi.fn() }
+			const vm = { calendarObjectInstanceStore }
+
+			EditorMixin.methods.changeEditorPropertyForExtension.call(vm, name, 'value')
+
+			expect(calendarObjectInstanceStore[action]).toHaveBeenCalledExactlyOnceWith(data)
+		})
+
+		it.each([
+			['calendarObjectInstance.title', 'SUMMARY'],
+			['calendarObjectInstance.location', 'LOCATION'],
+			['calendarObjectInstance.description', 'DESCRIPTION'],
+		])('reports a change of %s as %s to the extensions', (watched, name) => {
+			const notifyEditorPropertyChange = vi.fn()
+			const eventComponent = {}
+			const vm = {
+				eventComponent,
+				eventEditorExtensionInstancesStore: { notifyEditorPropertyChange },
+				notifyEventEditorExtensionPropertyChange: EditorMixin.methods.notifyEventEditorExtensionPropertyChange,
+			}
+
+			EditorMixin.watch[watched].handler.call(vm, 'value')
+
+			expect(notifyEditorPropertyChange).toHaveBeenCalledExactlyOnceWith(eventComponent, name, 'value')
+		})
+
+		it('reports a missing value as `null`', () => {
+			const notifyEditorPropertyChange = vi.fn()
+			const eventComponent = {}
+			const vm = { eventComponent, eventEditorExtensionInstancesStore: { notifyEditorPropertyChange } }
+
+			EditorMixin.methods.notifyEventEditorExtensionPropertyChange.call(vm, 'LOCATION', undefined)
+
+			expect(notifyEditorPropertyChange).toHaveBeenCalledExactlyOnceWith(eventComponent, 'LOCATION', null)
+		})
+	})
 })

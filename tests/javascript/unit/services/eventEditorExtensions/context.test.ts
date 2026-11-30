@@ -5,6 +5,7 @@
 
 import type { EventEditorExtension } from '@nextcloud/calendar-integration'
 import type { ExtensionInstance, NotifyPropertyChange } from '@/services/eventEditorExtensions/instance'
+import type { ChangeEditorProperty } from '@/store/eventEditorExtensionInstances'
 import type { EventEditorEventAccess } from '@/store/eventEditorExtensionInstances'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,6 +29,7 @@ function createEventComponent(properties: Record<string, unknown> = {}) {
 
 let eventComponent: ReturnType<typeof createEventComponent>
 let notifyPropertyChange: ReturnType<typeof vi.fn<NotifyPropertyChange>>
+let changeEditorProperty: ReturnType<typeof vi.fn<ChangeEditorProperty>>
 
 /**
  * Create an instance of an extension and the context passed to its setup.
@@ -46,7 +48,7 @@ function createContext(access: EventEditorEventAccess = 'full') {
 		attendeeActions: shallowRef([]),
 		isDisposed: false,
 	}
-	const context = createEventEditorExtensionContext(instance, eventComponent, notifyPropertyChange)
+	const context = createEventEditorExtensionContext(instance, eventComponent, { notifyPropertyChange, changeEditorProperty })
 	return { instance, context }
 }
 
@@ -56,6 +58,7 @@ describe('services/eventEditorExtensions/context', () => {
 	beforeEach(() => {
 		eventComponent = createEventComponent()
 		notifyPropertyChange = vi.fn<NotifyPropertyChange>()
+		changeEditorProperty = vi.fn<ChangeEditorProperty>()
 	})
 
 	describe('setProperty', () => {
@@ -67,7 +70,7 @@ describe('services/eventEditorExtensions/context', () => {
 			expect(eventComponent.updatePropertyWithValue).toHaveBeenCalledExactlyOnceWith(name, 'value')
 		})
 
-		it.each(['SUMMARY', 'X-NC-EXAMPLE', 'x-nc-example'])('refuses to set the property `%s`', (name) => {
+		it.each(['DTSTART', 'X-NC-EXAMPLE', 'x-nc-example'])('refuses to set the property `%s`', (name) => {
 			const { context } = createContext()
 
 			expect(() => context.event.setProperty({ name, value: 'value' })).toThrow(Error)
@@ -117,7 +120,64 @@ describe('services/eventEditorExtensions/context', () => {
 		})
 	})
 
+	describe('setProperty of a property the editor manages', () => {
+		it.each(['SUMMARY', 'location', 'Description'])('sets the property `%s` through the editor', (name) => {
+			const { context } = createContext()
+
+			context.event.setProperty({ name, value: 'value' })
+
+			// The editor reports the change itself.
+			expect(changeEditorProperty).toHaveBeenCalledExactlyOnceWith(name.toUpperCase(), 'value')
+			expect(eventComponent.updatePropertyWithValue).not.toHaveBeenCalled()
+			expect(notifyPropertyChange).not.toHaveBeenCalled()
+		})
+
+		it('does not set an unchanged value', () => {
+			eventComponent = createEventComponent({ LOCATION: 'Meeting room' })
+			const { context } = createContext()
+
+			context.event.setProperty({ name: 'LOCATION', value: 'Meeting room' })
+
+			expect(changeEditorProperty).not.toHaveBeenCalled()
+		})
+
+		it('sets the description of an event the user can only respond to', () => {
+			const { context } = createContext('respond')
+
+			context.event.setProperty({ name: 'DESCRIPTION', value: 'value' })
+
+			expect(changeEditorProperty).toHaveBeenCalledExactlyOnceWith('DESCRIPTION', 'value')
+		})
+
+		it.each(['SUMMARY', 'LOCATION'])('refuses to set the property `%s` of an event the user can only respond to', (name) => {
+			const { context } = createContext('respond')
+
+			const setProperty = () => context.event.setProperty({ name, value: 'value' })
+
+			expect(setProperty).toThrow(Error)
+			expect(changeEditorProperty).not.toHaveBeenCalled()
+		})
+
+		it('refuses to set the property of an event the user can only view', () => {
+			const { context } = createContext('view')
+
+			const setProperty = () => context.event.setProperty({ name: 'DESCRIPTION', value: 'value' })
+
+			expect(setProperty).toThrow(Error)
+			expect(changeEditorProperty).not.toHaveBeenCalled()
+		})
+	})
+
 	describe('getProperty', () => {
+		it.each(['SUMMARY', 'LOCATION', 'DESCRIPTION'])('gets the value of the property `%s` the editor manages', (name) => {
+			eventComponent = createEventComponent({ [name]: 'value' })
+			const { context } = createContext()
+
+			const value = context.event.getProperty({ name })
+
+			expect(value).toBe('value')
+		})
+
 		it('gets the value of the property, regardless of the case of its name', () => {
 			eventComponent = createEventComponent({ 'X-MYAPP-EXAMPLE': 'value' })
 			const { context } = createContext()
@@ -148,7 +208,7 @@ describe('services/eventEditorExtensions/context', () => {
 			expect(value).toBeNull()
 		})
 
-		it.each(['SUMMARY', 'X-NC-EXAMPLE', 'x-nc-example'])('refuses to get the property `%s`', (name) => {
+		it.each(['DTSTART', 'X-NC-EXAMPLE', 'x-nc-example'])('refuses to get the property `%s`', (name) => {
 			const { context } = createContext()
 
 			const getProperty = () => context.event.getProperty({ name })
@@ -196,7 +256,7 @@ describe('services/eventEditorExtensions/context', () => {
 			expect(instance.propertyChangeSubscriptions).toEqual([])
 		})
 
-		it.each(['SUMMARY', 'X-NC-EXAMPLE'])('refuses to subscribe to the property `%s`', (name) => {
+		it.each(['DTSTART', 'X-NC-EXAMPLE'])('refuses to subscribe to the property `%s`', (name) => {
 			const { instance, context } = createContext()
 
 			const subscribe = () => context.event.onPropertyChange({ name, callback: vi.fn() })

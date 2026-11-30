@@ -491,6 +491,7 @@ export default {
 				eventComponent: this.eventComponent,
 				access,
 				view: this.eventEditorView,
+				changeEditorProperty: this.changeEditorPropertyForExtension,
 			}
 		},
 	},
@@ -588,6 +589,26 @@ export default {
 			immediate: true,
 			flush: 'post',
 		},
+		// The properties the editor manages for event editor extensions, reported when they change.
+		// Synchronous, so that extensions get the change right away, like for the properties they set themselves.
+		'calendarObjectInstance.title': {
+			handler(title) {
+				this.notifyEventEditorExtensionPropertyChange('SUMMARY', title)
+			},
+			flush: 'sync',
+		},
+		'calendarObjectInstance.location': {
+			handler(location) {
+				this.notifyEventEditorExtensionPropertyChange('LOCATION', location)
+			},
+			flush: 'sync',
+		},
+		'calendarObjectInstance.description': {
+			handler(description) {
+				this.notifyEventEditorExtensionPropertyChange('DESCRIPTION', description)
+			},
+			flush: 'sync',
+		},
 	},
 
 	beforeUnmount() {
@@ -595,6 +616,36 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * Report a changed property the editor manages to the event editor extensions.
+		 *
+		 * @param {import('@/services/eventEditorExtensions/properties').EditorPropertyName} name Name of the property
+		 * @param {string|null|undefined} value New value of the property, `undefined` while no event is loaded
+		 */
+		notifyEventEditorExtensionPropertyChange(name, value) {
+			this.eventEditorExtensionInstancesStore.notifyEditorPropertyChange(this.eventComponent, name, value ?? null)
+		},
+
+		/**
+		 * Change a property the editor manages for an event editor extension, as the user would.
+		 *
+		 * @param {import('@/services/eventEditorExtensions/properties').EditorPropertyName} name Name of the property
+		 * @param {string} value New value of the property
+		 */
+		changeEditorPropertyForExtension(name, value) {
+			switch (name) {
+				case 'SUMMARY':
+					this.calendarObjectInstanceStore.changeTitle({ title: value })
+					break
+				case 'LOCATION':
+					this.calendarObjectInstanceStore.changeLocation({ location: value })
+					break
+				case 'DESCRIPTION':
+					this.calendarObjectInstanceStore.changeDescription({ description: value })
+					break
+			}
+		},
+
 		/**
 		 * Opens the Talk modal for selecting or creating a Talk room
 		 */

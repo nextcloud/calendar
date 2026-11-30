@@ -6,7 +6,7 @@
 import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextcloud/calendar-integration'
 import type { ShallowRef } from 'vue'
 import type { ExtensionAttendeeAction } from '@/services/eventEditorExtensions/attendeeActions'
-import type { EventEditorEventAccess, EventEditorExtensionState, EventEditorSaveScope, EventEditorView } from '@/store/eventEditorExtensionInstances'
+import type { ChangeEditorProperty, EventEditorEventAccess, EventEditorExtensionState, EventEditorSaveScope, EventEditorView } from '@/store/eventEditorExtensionInstances'
 
 import { shallowRef } from 'vue'
 import { callSafely } from '@/services/eventEditorExtensions/callSafely'
@@ -25,6 +25,16 @@ export interface PropertyChangeSubscription {
  * Report a changed property to the instances of all extensions in the open editor.
  */
 export type NotifyPropertyChange = (name: string, value: string | null) => void
+
+/**
+ * How the properties extensions change get to the editor and the other extensions.
+ */
+export interface PropertyHooks {
+	/** Report a non-standard property an extension changed to the instances of all extensions */
+	notifyPropertyChange: NotifyPropertyChange
+	/** Change a property the editor manages through the editor, which reports the change itself */
+	changeEditorProperty: ChangeEditorProperty
+}
 
 // `@nextcloud/calendar-integration` does not export the types of the callbacks, so they are derived from the methods taking them.
 type SaveCallback = Parameters<EventEditorEvent['onSave']>[0]['callback']
@@ -100,7 +110,11 @@ export function setUp(extension: EventEditorExtension, state: EventEditorExtensi
 		attendeeActions: shallowRef([]),
 		isDisposed: false,
 	}
-	const context = createEventEditorExtensionContext(instance, state.eventComponent, notifyPropertyChange)
+	const propertyHooks: PropertyHooks = {
+		notifyPropertyChange,
+		changeEditorProperty: state.changeEditorProperty,
+	}
+	const context = createEventEditorExtensionContext(instance, state.eventComponent, propertyHooks)
 	callSafely(extension, 'setup', () => extension.setup(context))
 	return instance
 }

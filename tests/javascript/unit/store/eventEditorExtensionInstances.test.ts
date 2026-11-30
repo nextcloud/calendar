@@ -60,6 +60,7 @@ function createState(overrides: Partial<EventEditorExtensionState> = {}): EventE
 		eventComponent: createEventComponent(),
 		access: 'full',
 		view: 'simple',
+		changeEditorProperty: vi.fn(),
 		...overrides,
 	}
 }
@@ -461,6 +462,56 @@ describe('store/eventEditorExtensionInstances', () => {
 			eventOf(extension).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
 
 			expect(callback).not.toHaveBeenCalled()
+		})
+
+		it('sets a property the editor manages through the editor', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			const state = createState()
+			store.setEventEditorState(state)
+
+			eventOf(extension).setProperty({ name: 'Location', value: 'Meeting room' })
+
+			expect(state.changeEditorProperty).toHaveBeenCalledExactlyOnceWith('LOCATION', 'Meeting room')
+		})
+
+		it('calls the callbacks of all extensions subscribed to a property the editor reports as changed', () => {
+			const first = register('first')
+			const second = register('second')
+			const store = useEventEditorExtensionInstancesStore()
+			const state = createState()
+			store.setEventEditorState(state)
+			const firstCallback = vi.fn()
+			const secondCallback = vi.fn()
+			eventOf(first).onPropertyChange({ name: 'LOCATION', callback: firstCallback })
+			eventOf(second).onPropertyChange({ name: 'location', callback: secondCallback })
+
+			store.notifyEditorPropertyChange(state.eventComponent, 'LOCATION', 'Meeting room')
+
+			expect(firstCallback).toHaveBeenCalledExactlyOnceWith({ name: 'LOCATION', value: 'Meeting room' })
+			expect(secondCallback).toHaveBeenCalledExactlyOnceWith({ name: 'location', value: 'Meeting room' })
+		})
+
+		it('ignores changes the editor reports for another event', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const callback = vi.fn()
+			eventOf(extension).onPropertyChange({ name: 'LOCATION', callback })
+			const otherEventComponent = createEventComponent()
+
+			store.notifyEditorPropertyChange(otherEventComponent, 'LOCATION', 'Meeting room')
+
+			expect(callback).not.toHaveBeenCalled()
+		})
+
+		it('ignores changes the editor reports while it is closed', () => {
+			const store = useEventEditorExtensionInstancesStore()
+			const eventComponent = createEventComponent()
+
+			const notify = () => store.notifyEditorPropertyChange(eventComponent, 'LOCATION', 'Meeting room')
+
+			expect(notify).not.toThrow()
 		})
 
 		it('does not call the callbacks after the editor was closed', () => {

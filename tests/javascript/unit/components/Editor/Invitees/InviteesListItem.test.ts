@@ -56,6 +56,7 @@ function setUpExtension(actions: Partial<Parameters<EventEditor['addAttendeeActi
 	useEventEditorExtensionInstancesStore().setEventEditorState({
 		calendarObject: { id: 'object', uid: 'uid', calendarId: 'calendar' },
 		eventComponent: { updatePropertyWithValue: vi.fn(), getFirstPropertyFirstValue: vi.fn(() => null) },
+		changeEditorProperty: vi.fn(),
 		access: 'full',
 		view: 'full',
 	})

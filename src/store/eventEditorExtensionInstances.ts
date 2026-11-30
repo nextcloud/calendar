@@ -5,6 +5,7 @@
 
 import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextcloud/calendar-integration'
 import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
+import type { EditorPropertyName } from '@/services/eventEditorExtensions/properties'
 
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, watch } from 'vue'
@@ -88,7 +89,17 @@ export interface EventEditorExtensionState {
 	access: EventEditorEventAccess
 	/** How the editor is shown */
 	view: EventEditorView
+	/**
+	 * Change a property the editor manages, so that the editor shows the change.
+	 * The editor reports the change with `notifyEditorPropertyChange`.
+	 */
+	changeEditorProperty: ChangeEditorProperty
 }
+
+/**
+ * Change a property the editor manages through the editor.
+ */
+export type ChangeEditorProperty = (name: EditorPropertyName, value: string) => void
 
 /**
  * Keeps track of the registered event editor extensions set up in the open event editor.
@@ -239,6 +250,23 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	}
 
 	/**
+	 * Notify the instances of all extensions about a property the editor manages that changed,
+	 * by the user or by an extension.
+	 * Changes of another event than the one of the open editor are ignored,
+	 * e.g. when the editor loads another event before it reports its new state.
+	 *
+	 * @param eventComponent - Event component of the changed event
+	 * @param name - Name of the changed property
+	 * @param value - New value of the property, `null` if it is not set
+	 */
+	function notifyEditorPropertyChange(eventComponent: EventEditorEventComponent, name: EditorPropertyName, value: string | null): void {
+		if (editorState === null || editorState.eventComponent !== eventComponent) {
+			return
+		}
+		notifyInstancesOnPropertyChange(name, value)
+	}
+
+	/**
 	 * Notify extension instances before event is saved.
 	 *
 	 * @param editorScope - What part of the event is saved, as the scope of the editor
@@ -253,6 +281,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	return {
 		setEventEditorState,
 		notifyBeforeSave: notifyInstancesBeforeSave,
+		notifyEditorPropertyChange,
 		fields,
 		attendeeActions,
 	}

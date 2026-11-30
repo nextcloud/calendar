@@ -9,14 +9,15 @@ import type {
 	ExtensionField,
 	ExtensionFieldPlacement,
 	ExtensionInstance,
-	NotifyPropertyChange,
 	PropertyChangeSubscription,
+	PropertyHooks,
 } from '@/services/eventEditorExtensions/instance'
 import type { EventEditorEventComponent } from '@/store/eventEditorExtensionInstances'
 
 import { reactive } from 'vue'
 import { ATTENDEE_ACTION_TYPES } from '@/services/eventEditorExtensions/attendeeActions'
 import { EXTENSION_FIELD_PLACEMENTS } from '@/services/eventEditorExtensions/instance'
+import { EDITOR_PROPERTIES, isCustomPropertyName, isEditorPropertyWritable, toEditorPropertyName } from '@/services/eventEditorExtensions/properties'
 
 // Unique across instances, as the fields of all extensions are rendered together.
 let nextFieldId = 0
@@ -128,17 +129,18 @@ function assertAttendeeActionType(value: unknown, description: string): asserts 
 
 /**
  * Throw if an extension may not access a property with the given name.
- * Extensions may only access non-standard properties (`X-`), except those reserved for Nextcloud (`X-NC-`),
- * so that they cannot break the properties managed by the editor.
+ * Extensions may access the standard properties the editor lets them (see `EDITOR_PROPERTIES`)
+ * and non-standard properties (`X-`), except those reserved for Nextcloud (`X-NC-`),
+ * so that they cannot break the other properties managed by the editor.
  * Property names are case-insensitive in iCalendar, so the check is too.
  *
  * @param name - Name of the property
  * @param action - What the extension tries to do with the property, for the error
  */
 function assertAccessiblePropertyName(name: string, action: string): void {
-	const upperCaseName = name.toUpperCase()
-	if (!upperCaseName.startsWith('X-') || upperCaseName.startsWith('X-NC-')) {
-		throw new Error(`Cannot ${action} the property \`${name}\`: only properties starting with \`X-\`, but not with \`X-NC-\`, are accessible`)
+	if (toEditorPropertyName(name) === null && !isCustomPropertyName(name)) {
+		const editorProperties = Object.keys(EDITOR_PROPERTIES).map((p) => `\`${p}\``).join(', ')
+		throw new Error(`Cannot ${action} the property \`${name}\`: only ${editorProperties} and properties starting with \`X-\`, but not with \`X-NC-\`, are accessible`)
 	}
 }
 
@@ -160,10 +162,10 @@ function getStringProperty(eventComponent: EventEditorEventComponent, name: stri
  *
  * @param instance - The instance of the extension being set up
  * @param eventComponent - Event component of the edited occurrence
- * @param notifyPropertyChange - Report a property the extension changed to the instances of all extensions
+ * @param propertyHooks - How the properties the extension changes get to the editor and the other extensions
  * @return The event for the extension
  */
-export function createEventEditorEvent(instance: ExtensionInstance, eventComponent: EventEditorEventComponent, notifyPropertyChange: NotifyPropertyChange): EventEditorEvent {
+export function createEventEditorEvent(instance: ExtensionInstance, eventComponent: EventEditorEventComponent, propertyHooks: PropertyHooks): EventEditorEvent {
 	return {
 		getProperty(options) {
 			assertObject(options, 'The options of `getProperty`')
@@ -188,10 +190,22 @@ export function createEventEditorEvent(instance: ExtensionInstance, eventCompone
 				throw new Error(`Cannot set the property \`${name}\` of an event the user can only view`)
 			}
 			const previousValue = getStringProperty(eventComponent, name)
+			const editorPropertyName = toEditorPropertyName(name)
+			if (editorPropertyName !== null) {
+				if (!isEditorPropertyWritable(editorPropertyName, instance.access)) {
+					throw new Error(`Cannot set the property \`${name}\` of an event the user can only respond to`)
+				}
+				// Through the editor, so that it shows the change and reports it to the extensions.
+				// Not if unchanged, as the editor also cleans up related properties, e.g. `X-ALT-DESC` of the description.
+				if (value !== previousValue) {
+					propertyHooks.changeEditorProperty(editorPropertyName, value)
+				}
+				return
+			}
 			eventComponent.updatePropertyWithValue(name, value)
 			// Only actual changes, so that callbacks setting properties themselves do not call each other endlessly.
 			if (value !== previousValue) {
-				notifyPropertyChange(name, value)
+				propertyHooks.notifyPropertyChange(name, value)
 			}
 		},
 
@@ -328,12 +342,12 @@ export function createEventEditor(instance: ExtensionInstance): EventEditor {
  *
  * @param instance - The instance of the extension being set up
  * @param eventComponent - Event component of the edited occurrence
- * @param notifyPropertyChange - Report a property the extension changed to the instances of all extensions
+ * @param propertyHooks - How the properties the extension changes get to the editor and the other extensions
  * @return The context for the extension
  */
-export function createEventEditorExtensionContext(instance: ExtensionInstance, eventComponent: EventEditorEventComponent, notifyPropertyChange: NotifyPropertyChange): EventEditorExtensionContext {
+export function createEventEditorExtensionContext(instance: ExtensionInstance, eventComponent: EventEditorEventComponent, propertyHooks: PropertyHooks): EventEditorExtensionContext {
 	return {
-		event: createEventEditorEvent(instance, eventComponent, notifyPropertyChange),
+		event: createEventEditorEvent(instance, eventComponent, propertyHooks),
 		editor: createEventEditor(instance),
 	}
 }
