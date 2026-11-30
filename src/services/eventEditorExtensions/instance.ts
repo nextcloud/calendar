@@ -12,10 +12,26 @@ import { shallowRef } from 'vue'
 import { callSafely } from '@/services/eventEditorExtensions/callSafely'
 import { createEventEditorExtensionContext } from '@/services/eventEditorExtensions/context'
 
+/**
+ * A subscription of an extension to the changes of a property.
+ */
+export interface PropertyChangeSubscription {
+	/** Name of the property, as the extension subscribed to it */
+	name: string
+	callback: PropertyChangeCallback
+}
+
+/**
+ * Report a changed property to the instances of all extensions in the open editor.
+ */
+export type NotifyPropertyChange = (name: string, value: string | null) => void
+
 // `@nextcloud/calendar-integration` does not export the types of the callbacks, so they are derived from the methods taking them.
 type SaveCallback = Parameters<EventEditorEvent['onSave']>[0]['callback']
 type SaveDetails = Parameters<SaveCallback>[0]
 type ViewChangeCallback = Parameters<EventEditor['onViewChange']>[0]['callback']
+type PropertyChangeCallback = Parameters<EventEditorEvent['onPropertyChange']>[0]['callback']
+type PropertyChangeDetails = Parameters<PropertyChangeCallback>[0]
 
 /**
  * What part of the event is saved, as passed to the extensions.
@@ -53,6 +69,7 @@ export interface ExtensionInstance {
 	extension: EventEditorExtension
 	saveCallbacks: SaveCallback[]
 	viewChangeCallbacks: ViewChangeCallback[]
+	propertyChangeSubscriptions: PropertyChangeSubscription[]
 	/** Current view of the editor */
 	view: EventEditor['view']
 	/** Access of the current user to the event, fixed while the instance is set up */
@@ -75,6 +92,7 @@ export interface ExtensionInstance {
  * @param options.eventComponent - Event component of the edited occurrence
  * @param options.access - Access of the current user to the event
  * @param options.view - Current view of the editor
+ * @param notifyPropertyChange - Report a property the extension changed to the instances of all extensions
  * @return The set up instance of the extension
  */
 export function setUp(
@@ -84,18 +102,20 @@ export function setUp(
 		access: EventEditor['access']
 		view: EventEditor['view']
 	},
+	notifyPropertyChange: NotifyPropertyChange,
 ): ExtensionInstance {
 	const instance: ExtensionInstance = {
 		extension,
 		saveCallbacks: [],
 		viewChangeCallbacks: [],
+		propertyChangeSubscriptions: [],
 		view,
 		access,
 		fields: shallowRef([]),
 		attendeeActions: shallowRef([]),
 		isDisposed: false,
 	}
-	const context = createEventEditorExtensionContext(instance, eventComponent)
+	const context = createEventEditorExtensionContext(instance, eventComponent, notifyPropertyChange)
 	callSafely(extension, 'setup', () => extension.setup(context))
 	return instance
 }
@@ -109,6 +129,7 @@ export function dispose(instance: ExtensionInstance): void {
 	instance.isDisposed = true
 	instance.saveCallbacks = []
 	instance.viewChangeCallbacks = []
+	instance.propertyChangeSubscriptions = []
 	instance.fields.value = []
 	instance.attendeeActions.value = []
 }
@@ -123,6 +144,25 @@ export function notifyViewChange(instance: ExtensionInstance, view: EventEditor[
 	instance.view = view
 	for (const callback of instance.viewChangeCallbacks) {
 		callSafely(instance.extension, 'onViewChange', () => callback({ view }))
+	}
+}
+
+/**
+ * Call the callbacks an instance of an extension subscribed to the changes of a property with.
+ * Property names are case-insensitive in iCalendar, so they are matched regardless of case.
+ *
+ * @param instance - The instance to notify
+ * @param name - Name of the changed property
+ * @param value - New value of the property
+ */
+export function notifyPropertyChange(instance: ExtensionInstance, name: string, value: string | null): void {
+	const upperCaseName = name.toUpperCase()
+	for (const subscription of instance.propertyChangeSubscriptions) {
+		if (subscription.name.toUpperCase() !== upperCaseName) {
+			continue
+		}
+		const details: PropertyChangeDetails = { name: subscription.name, value }
+		callSafely(instance.extension, 'onPropertyChange', () => subscription.callback(details))
 	}
 }
 

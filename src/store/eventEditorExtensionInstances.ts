@@ -10,7 +10,7 @@ import type { ExtensionInstance, SaveScope } from '@/services/eventEditorExtensi
 
 import { defineStore } from 'pinia'
 import { computed, nextTick, shallowReactive, watch } from 'vue'
-import { dispose, notifyBeforeSave, notifyViewChange, setUp } from '@/services/eventEditorExtensions/instance'
+import { dispose, notifyBeforeSave, notifyPropertyChange, notifyViewChange, setUp } from '@/services/eventEditorExtensions/instance'
 import useEventEditorExtensionsStore from '@/store/eventEditorExtensions'
 import logger from '@/utils/logger.js'
 
@@ -93,7 +93,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 		const { eventComponent, access, view } = state
 		const setUpOptions = { eventComponent, access, view }
 		for (const extension of eventEditorExtensionsStore.extensions) {
-			instances.set(extension, setUp(extension, setUpOptions))
+			instances.set(extension, setUp(extension, setUpOptions, notifyInstancesOnPropertyChange))
 		}
 	}
 
@@ -120,7 +120,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 			if (instance !== undefined) {
 				return [extension, instance]
 			}
-			return [extension, setUp(extension, setUpOptions)]
+			return [extension, setUp(extension, setUpOptions, notifyInstancesOnPropertyChange)]
 		})
 		// Inserted again to keep the fields in registration order.
 		instances.clear()
@@ -204,6 +204,18 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	function notifyInstancesOnViewChange(view: EventEditor['view']): void {
 		for (const instance of instances.values()) {
 			notifyViewChange(instance, view)
+		}
+	}
+
+	/**
+	 * Notify the instances of all extensions about a property an extension changed.
+	 *
+	 * @param name - Name of the changed property
+	 * @param value - New value of the property
+	 */
+	function notifyInstancesOnPropertyChange(name: string, value: string | null): void {
+		for (const instance of instances.values()) {
+			notifyPropertyChange(instance, name, value)
 		}
 	}
 

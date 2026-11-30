@@ -155,7 +155,7 @@ describe('components/Editor/Invitees/InviteesListItem', () => {
 			}))
 			useEventEditorExtensionInstancesStore().setEventEditorState({
 				calendarObject: { id: 'object', uid: 'uid', calendarId: 'calendar' },
-				eventComponent: { getPropertyIterator: () => [], updatePropertyWithValue: vi.fn() },
+				eventComponent: { getPropertyIterator: () => [], updatePropertyWithValue: vi.fn(), getFirstPropertyFirstValue: () => null },
 				access: 'full',
 				view: 'full',
 			})
