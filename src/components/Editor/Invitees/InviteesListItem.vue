@@ -54,6 +54,16 @@
 					{{ $t('calendar', 'Request reply') }}
 				</ActionCheckbox>
 
+				<template v-if="!members.length">
+					<ActionCheckbox
+						v-for="action in shownExtensionAttendeeActions"
+						:key="action.id"
+						:modelValue="getExtensionCheckboxValue(action)"
+						@update:modelValue="changeExtensionCheckboxValue(action, $event)">
+						{{ action.label }}
+					</ActionCheckbox>
+				</template>
+
 				<ActionRadio
 					v-if="!members.length"
 					:name="radioName"
@@ -127,7 +137,14 @@ import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
 import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
 import { getAttendeeDetails } from '@/services/attendeeDetails.js'
+import {
+	changeAttendeeCheckboxValue,
+	getAttendeeCheckboxValue,
+	isAttendeeActionShown,
+	toAttendeeInfo,
+} from '@/services/eventEditorExtensions/attendeeActions'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import useEventEditorExtensionInstancesStore from '@/store/eventEditorExtensionInstances'
 import { removeMailtoPrefix } from '@/utils/attendee.js'
 
 export default {
@@ -185,6 +202,26 @@ export default {
 	computed: {
 		...mapStores(useCalendarObjectInstanceStore),
 		...mapState(useCalendarObjectInstanceStore, ['calendarObjectInstance']),
+		...mapState(useEventEditorExtensionInstancesStore, { extensionAttendeeActions: 'attendeeActions' }),
+
+		/**
+		 * What event editor extensions get to know about the attendee.
+		 *
+		 * @return {import('@/services/eventEditorExtensions/attendeeActions').AttendeeInfo}
+		 */
+		extensionAttendeeInfo() {
+			return toAttendeeInfo(this.attendee)
+		},
+
+		/**
+		 * Actions of event editor extensions to show for the attendee.
+		 *
+		 * @return {import('@/services/eventEditorExtensions/attendeeActions').ExtensionAttendeeAction[]}
+		 */
+		shownExtensionAttendeeActions() {
+			return this.extensionAttendeeActions.filter((action) => isAttendeeActionShown(action, this.extensionAttendeeInfo))
+		},
+
 		/**
 		 * @return {string}
 		 */
@@ -287,6 +324,22 @@ export default {
 		 */
 		removeAttendee(attendee) {
 			this.$emit('removeAttendee', attendee)
+		},
+
+		/**
+		 * @param {import('@/services/eventEditorExtensions/attendeeActions').ExtensionAttendeeCheckbox} action Checkbox of an event editor extension
+		 * @return {boolean}
+		 */
+		getExtensionCheckboxValue(action) {
+			return getAttendeeCheckboxValue(action, this.extensionAttendeeInfo)
+		},
+
+		/**
+		 * @param {import('@/services/eventEditorExtensions/attendeeActions').ExtensionAttendeeCheckbox} action Checkbox of an event editor extension
+		 * @param {boolean} value The new value
+		 */
+		changeExtensionCheckboxValue(action, value) {
+			changeAttendeeCheckboxValue(action, this.extensionAttendeeInfo, value)
 		},
 
 		/**

@@ -59,7 +59,7 @@
     "@nextcloud/auth": "^2.6.0",
     "@nextcloud/axios": "^2.6.0",
     "@nextcloud/calendar-availability-vue": "^3.0.0",
-    "@nextcloud/calendar-integration": "https://github.com/nextcloud-libraries/nextcloud-calendar-integration/releases/download/v0.0.1-dev.03861ae/nextcloud-calendar-integration-0.0.1-dev.03861ae.tgz",
+    "@nextcloud/calendar-integration": "https://github.com/nextcloud-libraries/nextcloud-calendar-integration/releases/download/v0.1.0-dev.4f578d9/nextcloud-calendar-integration-0.1.0-dev.4f578d9.tgz",
     "@nextcloud/calendar-js": "^8.1.8",
     "@nextcloud/cdav-library": "^2.8.2",
     "@nextcloud/dialogs": "^8.0.0",

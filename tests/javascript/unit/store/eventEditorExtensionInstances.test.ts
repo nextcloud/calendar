@@ -37,6 +37,19 @@ function register(name: string, setup: (ctx: EventEditorExtensionContext) => voi
 }
 
 /**
+ * Create an event component keeping its properties by name, case-insensitive like `@nextcloud/calendar-js`.
+ */
+function createEventComponent() {
+	const values = new Map<string, string>()
+	return {
+		updatePropertyWithValue: vi.fn((name: string, value: string) => {
+			values.set(name.toUpperCase(), value)
+		}),
+		getFirstPropertyFirstValue: vi.fn((name: string) => values.get(name.toUpperCase()) ?? null),
+	}
+}
+
+/**
  * Create the state of an editor showing a new event.
  *
  * @param overrides - Properties to override
@@ -44,9 +57,10 @@ function register(name: string, setup: (ctx: EventEditorExtensionContext) => voi
 function createState(overrides: Partial<EventEditorExtensionState> = {}): EventEditorExtensionState {
 	return {
 		calendarObject: { id: 'object-1', uid: 'uid-1', calendarId: 'calendar-1' },
-		eventComponent: { updatePropertyWithValue: vi.fn() },
+		eventComponent: createEventComponent(),
 		access: 'full',
 		view: 'simple',
+		changeEditorProperty: vi.fn(),
 		...overrides,
 	}
 }
@@ -65,10 +79,11 @@ function contextOf(extension: ReturnType<typeof register>, call = 0): EventEdito
  * Add a field to the editor through the context of an extension.
  *
  * @param ctx - Context of the extension
+ * @param order - Order of the field, not passed if not given
  */
-function addCustomField(ctx: EventEditorExtensionContext): HTMLElement {
+function addCustomField(ctx: EventEditorExtensionContext, order?: number): HTMLElement {
 	const field = document.createElement('div')
-	ctx.editor.addCustomField({ element: field })
+	ctx.editor.addCustomField({ element: field, order })
 	return field
 }
 
@@ -120,7 +135,7 @@ describe('store/eventEditorExtensionInstances', () => {
 			store.setEventEditorState(null)
 
 			expect(store.fields).toEqual([])
-			store.notifyBeforeSave()
+			store.notifyBeforeSave('occurrence')
 			expect(onSave).not.toHaveBeenCalled()
 			// A disposed instance ignores late calls, e.g. of an async setup.
 			addCustomField(ctx)
@@ -138,6 +153,29 @@ describe('store/eventEditorExtensionInstances', () => {
 
 			expect(store.fields.map(({ element }) => element)).toEqual([firstField, secondField])
 		})
+
+		it('sorts the fields by their order, and fields with the same order by extension and then by adding', () => {
+			const first = register('first')
+			const second = register('second')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+
+			const secondDefault = addCustomField(contextOf(second))
+			const secondLate = addCustomField(contextOf(second), 10)
+			const firstDefault = addCustomField(contextOf(first), 0)
+			const firstEarly = addCustomField(contextOf(first), -1)
+			const secondDefaultAgain = addCustomField(contextOf(second))
+			const firstLate = addCustomField(contextOf(first), 10)
+
+			expect(store.fields.map(({ element }) => element)).toEqual([
+				firstEarly,
+				firstDefault,
+				secondDefault,
+				secondDefaultAgain,
+				firstLate,
+				secondLate,
+			])
+		})
 	})
 
 	describe('changing the state of the open editor', () => {
@@ -151,7 +189,7 @@ describe('store/eventEditorExtensionInstances', () => {
 			store.setEventEditorState(createState())
 
 			expect(extension.setup).toHaveBeenCalledTimes(2)
-			store.notifyBeforeSave()
+			store.notifyBeforeSave('occurrence')
 			expect(onSave).not.toHaveBeenCalled()
 		})
 
@@ -291,6 +329,50 @@ describe('store/eventEditorExtensionInstances', () => {
 		})
 	})
 
+	describe('attendee actions', () => {
+		/**
+		 * Add a checkbox to the menu of the attendees through the context of an extension.
+		 *
+		 * @param ctx - Context of the extension
+		 * @param label - Label of the checkbox
+		 * @param order - Order of the checkbox, not passed if not given
+		 */
+		function addAttendeeCheckbox(ctx: EventEditorExtensionContext, label: string, order?: number): void {
+			ctx.editor.addAttendeeAction({ type: 'checkbox', label, order, onChange: () => {} })
+		}
+
+		it('lists the actions of all extensions sorted by their order', () => {
+			const first = register('first')
+			const second = register('second')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+
+			addAttendeeCheckbox(contextOf(second), 'second default')
+			addAttendeeCheckbox(contextOf(first), 'first late', 10)
+			addAttendeeCheckbox(contextOf(first), 'first default')
+			addAttendeeCheckbox(contextOf(second), 'second early', -1)
+
+			expect(store.attendeeActions.map(({ label }) => label)).toEqual([
+				'second early',
+				'first default',
+				'second default',
+				'first late',
+			])
+		})
+
+		it('removes the actions when the editor is closed', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			addAttendeeCheckbox(contextOf(extension), 'checkbox')
+			expect(store.attendeeActions).toHaveLength(1)
+
+			store.setEventEditorState(null)
+
+			expect(store.attendeeActions).toEqual([])
+		})
+	})
+
 	describe('notifying before save', () => {
 		it('calls the save callbacks of all extensions', () => {
 			const first = register('first')
@@ -302,11 +384,148 @@ describe('store/eventEditorExtensionInstances', () => {
 			contextOf(first).event.onSave({ callback: firstOnSave })
 			contextOf(second).event.onSave({ callback: secondOnSave })
 
-			store.notifyBeforeSave()
+			store.notifyBeforeSave('occurrence')
 
-			expect(firstOnSave).toHaveBeenCalledExactlyOnceWith()
-			expect(secondOnSave).toHaveBeenCalledExactlyOnceWith()
+			expect(firstOnSave).toHaveBeenCalledExactlyOnceWith({ scope: 'this' })
+			expect(secondOnSave).toHaveBeenCalledExactlyOnceWith({ scope: 'this' })
 			expect(firstOnSave).toHaveBeenCalledBefore(secondOnSave)
+		})
+
+		it.each([
+			['occurrence', 'this'],
+			['future', 'this-and-future'],
+			['series', 'all'],
+		] as const)('passes the editor scope `%s` as `%s` to the save callbacks', (editorScope, scope) => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const onSave = vi.fn()
+			contextOf(extension).event.onSave({ callback: onSave })
+
+			store.notifyBeforeSave(editorScope)
+
+			expect(onSave).toHaveBeenCalledExactlyOnceWith({ scope })
+		})
+	})
+
+	describe('property changes', () => {
+		/**
+		 * Get the event of the context of an extension.
+		 *
+		 * @param extension - The extension
+		 */
+		function eventOf(extension: ReturnType<typeof register>) {
+			return contextOf(extension).event
+		}
+
+		it('calls the callbacks of all extensions subscribed to a property an extension changed', () => {
+			const setter = register('setter')
+			const subscriber = register('subscriber')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const setterCallback = vi.fn()
+			const subscriberCallback = vi.fn()
+			eventOf(setter).onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback: setterCallback })
+			eventOf(subscriber).onPropertyChange({ name: 'x-myapp-example', callback: subscriberCallback })
+
+			eventOf(setter).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(setterCallback).toHaveBeenCalledExactlyOnceWith({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+			// With the name as the extension subscribed to it.
+			expect(subscriberCallback).toHaveBeenCalledExactlyOnceWith({ name: 'x-myapp-example', value: 'value' })
+		})
+
+		it('does not call the callbacks of other properties or after unsubscribing', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const otherPropertyCallback = vi.fn()
+			const unsubscribedCallback = vi.fn()
+			eventOf(extension).onPropertyChange({ name: 'X-MYAPP-OTHER', callback: otherPropertyCallback })
+			const subscription = eventOf(extension).onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback: unsubscribedCallback })
+			subscription.unsubscribe()
+
+			eventOf(extension).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(otherPropertyCallback).not.toHaveBeenCalled()
+			expect(unsubscribedCallback).not.toHaveBeenCalled()
+		})
+
+		it('does not call the callbacks if the value did not change', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			eventOf(extension).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+			const callback = vi.fn()
+			eventOf(extension).onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback })
+
+			eventOf(extension).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(callback).not.toHaveBeenCalled()
+		})
+
+		it('sets a property the editor manages through the editor', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			const state = createState()
+			store.setEventEditorState(state)
+
+			eventOf(extension).setProperty({ name: 'Location', value: 'Meeting room' })
+
+			expect(state.changeEditorProperty).toHaveBeenCalledExactlyOnceWith('LOCATION', 'Meeting room')
+		})
+
+		it('calls the callbacks of all extensions subscribed to a property the editor reports as changed', () => {
+			const first = register('first')
+			const second = register('second')
+			const store = useEventEditorExtensionInstancesStore()
+			const state = createState()
+			store.setEventEditorState(state)
+			const firstCallback = vi.fn()
+			const secondCallback = vi.fn()
+			eventOf(first).onPropertyChange({ name: 'LOCATION', callback: firstCallback })
+			eventOf(second).onPropertyChange({ name: 'location', callback: secondCallback })
+
+			store.notifyEditorPropertyChange(state.eventComponent, 'LOCATION', 'Meeting room')
+
+			expect(firstCallback).toHaveBeenCalledExactlyOnceWith({ name: 'LOCATION', value: 'Meeting room' })
+			expect(secondCallback).toHaveBeenCalledExactlyOnceWith({ name: 'location', value: 'Meeting room' })
+		})
+
+		it('ignores changes the editor reports for another event', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const callback = vi.fn()
+			eventOf(extension).onPropertyChange({ name: 'LOCATION', callback })
+			const otherEventComponent = createEventComponent()
+
+			store.notifyEditorPropertyChange(otherEventComponent, 'LOCATION', 'Meeting room')
+
+			expect(callback).not.toHaveBeenCalled()
+		})
+
+		it('ignores changes the editor reports while it is closed', () => {
+			const store = useEventEditorExtensionInstancesStore()
+			const eventComponent = createEventComponent()
+
+			const notify = () => store.notifyEditorPropertyChange(eventComponent, 'LOCATION', 'Meeting room')
+
+			expect(notify).not.toThrow()
+		})
+
+		it('does not call the callbacks after the editor was closed', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const event = eventOf(extension)
+			const callback = vi.fn()
+			event.onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback })
+
+			store.setEventEditorState(null)
+			event.setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(callback).not.toHaveBeenCalled()
 		})
 	})
 
@@ -339,7 +558,7 @@ describe('store/eventEditorExtensionInstances', () => {
 			const otherOnSave = vi.fn()
 			contextOf(other).event.onSave({ callback: otherOnSave })
 
-			expect(() => store.notifyBeforeSave()).not.toThrow()
+			expect(() => store.notifyBeforeSave('occurrence')).not.toThrow()
 
 			expect(otherOnSave).toHaveBeenCalledOnce()
 			expect(logger.error).toHaveBeenCalledExactlyOnceWith('Event editor extension `broken` of app `test` failed in `onSave`', { error })
@@ -364,6 +583,30 @@ describe('store/eventEditorExtensionInstances', () => {
 
 			expect(otherOnViewChange).toHaveBeenCalledExactlyOnceWith({ view: 'full' })
 			expect(logger.error).toHaveBeenCalledExactlyOnceWith('Event editor extension `broken` of app `test` failed in `onViewChange`', { error })
+		})
+
+		it('logs an error thrown by a property change callback and still calls the other callbacks', () => {
+			const broken = register('broken')
+			const other = register('other')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const error = new Error('property change failed')
+			const brokenEvent = contextOf(broken).event
+			const otherEvent = contextOf(other).event
+			brokenEvent.onPropertyChange({
+				name: 'X-MYAPP-EXAMPLE',
+				callback: () => {
+					throw error
+				},
+			})
+			const otherCallback = vi.fn()
+			otherEvent.onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback: otherCallback })
+
+			const setProperty = () => otherEvent.setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(setProperty).not.toThrow()
+			expect(otherCallback).toHaveBeenCalledOnce()
+			expect(logger.error).toHaveBeenCalledExactlyOnceWith('Event editor extension `broken` of app `test` failed in `onPropertyChange`', { error })
 		})
 	})
 })

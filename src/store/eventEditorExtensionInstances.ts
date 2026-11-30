@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EventEditor, EventEditorExtension } from '@nextcloud/calendar-integration'
+import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextcloud/calendar-integration'
 import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
+import type { EditorPropertyName } from '@/services/eventEditorExtensions/properties'
 
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, watch } from 'vue'
-import { dispose, notifyBeforeSave, notifyViewChange, setUp } from '@/services/eventEditorExtensions/instance'
+import { dispose, notifyBeforeSave, notifyPropertyChange, notifyViewChange, setUp } from '@/services/eventEditorExtensions/instance'
 import useEventEditorExtensionsStore from '@/store/eventEditorExtensions'
 import logger from '@/utils/logger.js'
 
@@ -21,6 +22,26 @@ export type EventEditorEventAccess = EventEditor['access']
  * How the editor is shown.
  */
 export type EventEditorView = EventEditor['view']
+
+/**
+ * What part of the event is saved, as passed to the extensions.
+ */
+export type EventEditorSaveScope = Parameters<Parameters<EventEditorEvent['onSave']>[0]['callback']>[0]['scope']
+
+/**
+ * What part of the event is saved, as the scope of `save` in `src/mixins/EditorMixin.js`.
+ */
+export type EditorSaveScope = 'occurrence' | 'future' | 'series'
+
+/**
+ * The scope passed to the extensions for each scope of the editor.
+ * The extensions get their own names, so that the API does not depend on how the editor names them.
+ */
+const EVENT_EDITOR_SAVE_SCOPES: Record<EditorSaveScope, EventEditorSaveScope> = {
+	occurrence: 'this',
+	future: 'this-and-future',
+	series: 'all',
+}
 
 /**
  * Calendar object of the edited event (see `src/models/calendarObject.js`),
@@ -44,6 +65,14 @@ export interface EventEditorEventComponent {
 	 * @param value - Value of the property
 	 */
 	updatePropertyWithValue(propertyName: string, value: string): void
+
+	/**
+	 * Get the first value of the first property with the given name.
+	 *
+	 * @param propertyName - Name of the property
+	 * @return The value, `null` if the property is not set
+	 */
+	getFirstPropertyFirstValue(propertyName: string): unknown
 }
 
 /**
@@ -60,7 +89,17 @@ export interface EventEditorExtensionState {
 	access: EventEditorEventAccess
 	/** How the editor is shown */
 	view: EventEditorView
+	/**
+	 * Change a property the editor manages, so that the editor shows the change.
+	 * The editor reports the change with `notifyEditorPropertyChange`.
+	 */
+	changeEditorProperty: ChangeEditorProperty
 }
+
+/**
+ * Change a property the editor manages through the editor.
+ */
+export type ChangeEditorProperty = (name: EditorPropertyName, value: string) => void
 
 /**
  * Keeps track of the registered event editor extensions set up in the open event editor.
@@ -77,8 +116,22 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	// Shallow: the instances are only tracked to render their fields.
 	const instances = shallowReactive(new Map<EventEditorExtension, ExtensionInstance>())
 
-	/** Fields of all extensions shown in the open editor, in the order the extensions were registered */
-	const fields = computed(() => [...instances.values()].flatMap((instance) => instance.fields.value))
+	/**
+	 * Fields of all extensions shown in the open editor, sorted by their order.
+	 * The sort is stable, so fields with the same order stay in the order
+	 * the extensions were registered and then the fields were added.
+	 */
+	const fields = computed(() => [...instances.values()]
+		.flatMap((instance) => instance.fields.value)
+		.sort((a, b) => a.order - b.order))
+
+	/**
+	 * Actions of all extensions for the menu of each attendee, sorted by their order like the fields.
+	 * Each attendee item decides which of them to show for its attendee.
+	 */
+	const attendeeActions = computed(() => [...instances.values()]
+		.flatMap((instance) => instance.attendeeActions.value)
+		.sort((a, b) => a.order - b.order))
 
 	/**
 	 * Dispose the instances of all extensions, and set up all registered extensions again if an editor is open.
@@ -94,7 +147,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 			return
 		}
 		for (const extension of eventEditorExtensionsStore.extensions) {
-			instances.set(extension, setUp(extension, state))
+			instances.set(extension, setUp(extension, state, notifyInstancesOnPropertyChange))
 		}
 	}
 
@@ -115,7 +168,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 			}
 		}
 		const state = editorState
-		const updatedInstances = extensions.map((extension) => [extension, instances.get(extension) ?? setUp(extension, state)] as const)
+		const updatedInstances = extensions.map((extension) => [extension, instances.get(extension) ?? setUp(extension, state, notifyInstancesOnPropertyChange)] as const)
 		// Inserted again to keep the fields in registration order.
 		instances.clear()
 		for (const [extension, instance] of updatedInstances) {
@@ -185,17 +238,51 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	}
 
 	/**
-	 * Notify extension instances before event is saved.
+	 * Notify the instances of all extensions about a property an extension changed.
+	 *
+	 * @param name - Name of the changed property
+	 * @param value - New value of the property
 	 */
-	function notifyInstancesBeforeSave(): void {
+	function notifyInstancesOnPropertyChange(name: string, value: string | null): void {
 		for (const instance of instances.values()) {
-			notifyBeforeSave(instance)
+			notifyPropertyChange(instance, name, value)
+		}
+	}
+
+	/**
+	 * Notify the instances of all extensions about a property the editor manages that changed,
+	 * by the user or by an extension.
+	 * Changes of another event than the one of the open editor are ignored,
+	 * e.g. when the editor loads another event before it reports its new state.
+	 *
+	 * @param eventComponent - Event component of the changed event
+	 * @param name - Name of the changed property
+	 * @param value - New value of the property, `null` if it is not set
+	 */
+	function notifyEditorPropertyChange(eventComponent: EventEditorEventComponent, name: EditorPropertyName, value: string | null): void {
+		if (editorState === null || editorState.eventComponent !== eventComponent) {
+			return
+		}
+		notifyInstancesOnPropertyChange(name, value)
+	}
+
+	/**
+	 * Notify extension instances before event is saved.
+	 *
+	 * @param editorScope - What part of the event is saved, as the scope of the editor
+	 */
+	function notifyInstancesBeforeSave(editorScope: EditorSaveScope): void {
+		const scope = EVENT_EDITOR_SAVE_SCOPES[editorScope]
+		for (const instance of instances.values()) {
+			notifyBeforeSave(instance, scope)
 		}
 	}
 
 	return {
 		setEventEditorState,
 		notifyBeforeSave: notifyInstancesBeforeSave,
+		notifyEditorPropertyChange,
 		fields,
+		attendeeActions,
 	}
 })

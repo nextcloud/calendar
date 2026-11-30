@@ -4,11 +4,25 @@
  */
 
 import type { EventEditor, EventEditorEvent, EventEditorExtensionContext } from '@nextcloud/calendar-integration'
-import type { ExtensionField, ExtensionInstance } from '@/services/eventEditorExtensions/instance'
+import type { ExtensionAttendeeCheckbox } from '@/services/eventEditorExtensions/attendeeActions'
+import type {
+	ExtensionField,
+	ExtensionFieldPlacement,
+	ExtensionInstance,
+	PropertyChangeSubscription,
+	PropertyHooks,
+} from '@/services/eventEditorExtensions/instance'
 import type { EventEditorEventComponent } from '@/store/eventEditorExtensionInstances'
+
+import { reactive } from 'vue'
+import { ATTENDEE_ACTION_TYPES } from '@/services/eventEditorExtensions/attendeeActions'
+import { EXTENSION_FIELD_PLACEMENTS } from '@/services/eventEditorExtensions/instance'
+import { EDITOR_PROPERTIES, isCustomPropertyName, isEditorPropertyWritable, toEditorPropertyName } from '@/services/eventEditorExtensions/properties'
 
 // Unique across instances, as the fields of all extensions are rendered together.
 let nextFieldId = 0
+// Unique across instances, as the attendee actions of all extensions are rendered together.
+let nextAttendeeActionId = 0
 
 /*
  * Extensions are plain JavaScript in other apps, so the types of what they pass are not guaranteed.
@@ -66,36 +80,107 @@ function assertString(value: unknown, description: string): asserts value is str
 }
 
 /**
- * Throw if an extension may not set a property with the given name.
- * Extensions may only set non-standard properties (`X-`), except those reserved for Nextcloud (`X-NC-`),
- * so that they cannot break the properties managed by the editor.
- * Property names are case-insensitive in iCalendar, so the check is too.
+ * Throw if a value passed by an extension is not a finite number.
  *
- * @param name - Name of the property
+ * @param value - The value to check
+ * @param description - Description of the value for the error
  */
-function assertSettablePropertyName(name: string): void {
-	const upperCaseName = name.toUpperCase()
-	if (!upperCaseName.startsWith('X-') || upperCaseName.startsWith('X-NC-')) {
-		throw new Error(`Cannot set the property \`${name}\`: only properties starting with \`X-\`, but not with \`X-NC-\`, can be set`)
+function assertFiniteNumber(value: unknown, description: string): asserts value is number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		throw new TypeError(`${description} must be a finite number`)
 	}
 }
 
 /**
+ * Throw if a value passed by an extension is not a placement of a field.
+ *
+ * @param value - The value to check
+ * @param description - Description of the value for the error
+ */
+function assertFieldPlacement(value: unknown, description: string): asserts value is ExtensionFieldPlacement {
+	if (!(EXTENSION_FIELD_PLACEMENTS as readonly unknown[]).includes(value)) {
+		throw new TypeError(`${description} must be one of ${EXTENSION_FIELD_PLACEMENTS.map((p) => `\`${p}\``).join(', ')}`)
+	}
+}
+
+/**
+ * Throw if a value passed by an extension is not a boolean.
+ *
+ * @param value - The value to check
+ * @param description - Description of the value for the error
+ */
+function assertBoolean(value: unknown, description: string): asserts value is boolean {
+	if (typeof value !== 'boolean') {
+		throw new TypeError(`${description} must be a boolean`)
+	}
+}
+
+/**
+ * Throw if a value passed by an extension is not a type of attendee action.
+ *
+ * @param value - The value to check
+ * @param description - Description of the value for the error
+ */
+function assertAttendeeActionType(value: unknown, description: string): asserts value is ExtensionAttendeeCheckbox['type'] {
+	if (!(ATTENDEE_ACTION_TYPES as readonly unknown[]).includes(value)) {
+		throw new TypeError(`${description} must be one of ${ATTENDEE_ACTION_TYPES.map((t) => `\`${t}\``).join(', ')}`)
+	}
+}
+
+/**
+ * Throw if an extension may not access a property with the given name.
+ * Extensions may access the standard properties the editor lets them (see `EDITOR_PROPERTIES`)
+ * and non-standard properties (`X-`), except those reserved for Nextcloud (`X-NC-`),
+ * so that they cannot break the other properties managed by the editor.
+ * Property names are case-insensitive in iCalendar, so the check is too.
+ *
+ * @param name - Name of the property
+ * @param action - What the extension tries to do with the property, for the error
+ */
+function assertAccessiblePropertyName(name: string, action: string): void {
+	if (toEditorPropertyName(name) === null && !isCustomPropertyName(name)) {
+		const editorProperties = Object.keys(EDITOR_PROPERTIES).map((p) => `\`${p}\``).join(', ')
+		throw new Error(`Cannot ${action} the property \`${name}\`: only ${editorProperties} and properties starting with \`X-\`, but not with \`X-NC-\`, are accessible`)
+	}
+}
+
+/**
+ * Get the value of a property of the event, if it is a string.
+ *
+ * @param eventComponent - Event component of the edited occurrence
+ * @param name - Name of the property
+ * @return The value, `null` if the property is not set or its value is not a string
+ */
+function getStringProperty(eventComponent: EventEditorEventComponent, name: string): string | null {
+	const value = eventComponent.getFirstPropertyFirstValue(name)
+	return typeof value === 'string' ? value : null
+}
+
+/**
  * Create the event passed to an extension,
- * through which it registers its event callbacks with its instance and changes the event.
+ * through which it registers its event callbacks with its instance and reads and changes the event.
  *
  * @param instance - The instance of the extension being set up
  * @param eventComponent - Event component of the edited occurrence
+ * @param propertyHooks - How the properties the extension changes get to the editor and the other extensions
  * @return The event for the extension
  */
-export function createEventEditorEvent(instance: ExtensionInstance, eventComponent: EventEditorEventComponent): EventEditorEvent {
+export function createEventEditorEvent(instance: ExtensionInstance, eventComponent: EventEditorEventComponent, propertyHooks: PropertyHooks): EventEditorEvent {
 	return {
+		getProperty(options) {
+			assertObject(options, 'The options of `getProperty`')
+			const { name } = options
+			assertString(name, 'The name of the property')
+			assertAccessiblePropertyName(name, 'get')
+			return getStringProperty(eventComponent, name)
+		},
+
 		setProperty(property) {
 			assertObject(property, 'The property')
 			const { name, value } = property
 			assertString(name, 'The name of the property')
 			assertString(value, `The value of the property \`${name}\``)
-			assertSettablePropertyName(name)
+			assertAccessiblePropertyName(name, 'set')
 			// The extension might keep the context and still set properties after the instance was disposed.
 			if (instance.isDisposed) {
 				return
@@ -104,7 +189,44 @@ export function createEventEditorEvent(instance: ExtensionInstance, eventCompone
 			if (instance.access === 'view') {
 				throw new Error(`Cannot set the property \`${name}\` of an event the user can only view`)
 			}
+			const previousValue = getStringProperty(eventComponent, name)
+			const editorPropertyName = toEditorPropertyName(name)
+			if (editorPropertyName !== null) {
+				if (!isEditorPropertyWritable(editorPropertyName, instance.access)) {
+					throw new Error(`Cannot set the property \`${name}\` of an event the user can only respond to`)
+				}
+				// Through the editor, so that it shows the change and reports it to the extensions.
+				// Not if unchanged, as the editor also cleans up related properties, e.g. `X-ALT-DESC` of the description.
+				if (value !== previousValue) {
+					propertyHooks.changeEditorProperty(editorPropertyName, value)
+				}
+				return
+			}
 			eventComponent.updatePropertyWithValue(name, value)
+			// Only actual changes, so that callbacks setting properties themselves do not call each other endlessly.
+			if (value !== previousValue) {
+				propertyHooks.notifyPropertyChange(name, value)
+			}
+		},
+
+		onPropertyChange(options) {
+			assertObject(options, 'The options of `onPropertyChange`')
+			const { name, callback } = options
+			assertString(name, 'The name of the property')
+			assertAccessiblePropertyName(name, 'subscribe to')
+			assertFunction(callback, 'The callback of `onPropertyChange`')
+			// The extension might keep the context and still register callbacks after the instance was disposed.
+			if (instance.isDisposed) {
+				return { unsubscribe() { } }
+			}
+			// A new object, so that unsubscribing removes only this registration, even if the callback is registered twice.
+			const subscription: PropertyChangeSubscription = { name, callback }
+			instance.propertyChangeSubscriptions.push(subscription)
+			return {
+				unsubscribe() {
+					instance.propertyChangeSubscriptions = instance.propertyChangeSubscriptions.filter((s) => s !== subscription)
+				},
+			}
 		},
 
 		onSave(options) {
@@ -116,7 +238,7 @@ export function createEventEditorEvent(instance: ExtensionInstance, eventCompone
 				return { unsubscribe() { } }
 			}
 			// Wrapped so that unsubscribing removes only this registration, even if the callback is registered twice.
-			const saveCallback: typeof callback = () => callback()
+			const saveCallback: typeof callback = (details) => callback(details)
 			instance.saveCallbacks.push(saveCallback)
 			return {
 				unsubscribe() {
@@ -162,17 +284,53 @@ export function createEventEditor(instance: ExtensionInstance): EventEditor {
 
 		addCustomField(options) {
 			assertObject(options, 'The options of `addCustomField`')
-			const { element } = options
+			const { element, order = 0, placement = 'main-end' } = options
 			assertElement(element, 'The element of the field')
+			assertFiniteNumber(order, 'The order of the field')
+			assertFieldPlacement(placement, 'The placement of the field')
 			// The extension might keep the context and still add fields after the instance was disposed.
 			if (instance.isDisposed) {
 				return { remove() { } }
 			}
-			const addedField: ExtensionField = { id: nextFieldId++, element }
+			const addedField: ExtensionField = { id: nextFieldId++, element, order, placement }
 			instance.fields.value = [...instance.fields.value, addedField]
 			return {
 				remove() {
 					instance.fields.value = instance.fields.value.filter((f) => f !== addedField)
+				},
+			}
+		},
+
+		addAttendeeAction(options) {
+			assertObject(options, 'The options of `addAttendeeAction`')
+			const { type, label, defaultValue = false, order = 0, filter, onChange } = options
+			assertAttendeeActionType(type, 'The type of the attendee action')
+			assertString(label, 'The label of the attendee action')
+			assertBoolean(defaultValue, 'The default value of the attendee action')
+			assertFiniteNumber(order, 'The order of the attendee action')
+			if (filter !== undefined) {
+				assertFunction(filter, 'The filter of the attendee action')
+			}
+			assertFunction(onChange, 'The `onChange` of the attendee action')
+			// The extension might keep the context and still add actions after the instance was disposed.
+			if (instance.isDisposed) {
+				return { remove() { } }
+			}
+			const addedAction: ExtensionAttendeeCheckbox = {
+				id: nextAttendeeActionId++,
+				type,
+				extension: instance.extension,
+				label,
+				order,
+				defaultValue,
+				filter: filter ?? null,
+				onChange,
+				values: reactive(new Map()),
+			}
+			instance.attendeeActions.value = [...instance.attendeeActions.value, addedAction]
+			return {
+				remove() {
+					instance.attendeeActions.value = instance.attendeeActions.value.filter((a) => a !== addedAction)
 				},
 			}
 		},
@@ -184,11 +342,12 @@ export function createEventEditor(instance: ExtensionInstance): EventEditor {
  *
  * @param instance - The instance of the extension being set up
  * @param eventComponent - Event component of the edited occurrence
+ * @param propertyHooks - How the properties the extension changes get to the editor and the other extensions
  * @return The context for the extension
  */
-export function createEventEditorExtensionContext(instance: ExtensionInstance, eventComponent: EventEditorEventComponent): EventEditorExtensionContext {
+export function createEventEditorExtensionContext(instance: ExtensionInstance, eventComponent: EventEditorEventComponent, propertyHooks: PropertyHooks): EventEditorExtensionContext {
 	return {
-		event: createEventEditorEvent(instance, eventComponent),
+		event: createEventEditorEvent(instance, eventComponent, propertyHooks),
 		editor: createEventEditor(instance),
 	}
 }
