@@ -77,8 +77,14 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	// Shallow: the instances are only tracked to render their fields.
 	const instances = shallowReactive(new Map<EventEditorExtension, ExtensionInstance>())
 
-	/** Fields of all extensions shown in the open editor, in the order the extensions were registered */
-	const fields = computed(() => [...instances.values()].flatMap((instance) => instance.fields.value))
+	/**
+	 * Fields of all extensions shown in the open editor, sorted by their order.
+	 * The sort is stable, so fields with the same order stay in the order
+	 * the extensions were registered and then the fields were added.
+	 */
+	const fields = computed(() => [...instances.values()]
+		.flatMap((instance) => instance.fields.value)
+		.sort((a, b) => a.order - b.order))
 
 	/**
 	 * Dispose the instances of all extensions, and set up all registered extensions again if an editor is open.

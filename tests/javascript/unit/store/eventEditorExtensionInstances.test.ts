@@ -65,10 +65,11 @@ function contextOf(extension: ReturnType<typeof register>, call = 0): EventEdito
  * Add a field to the editor through the context of an extension.
  *
  * @param ctx - Context of the extension
+ * @param order - Order of the field, not passed if not given
  */
-function addCustomField(ctx: EventEditorExtensionContext): HTMLElement {
+function addCustomField(ctx: EventEditorExtensionContext, order?: number): HTMLElement {
 	const field = document.createElement('div')
-	ctx.editor.addCustomField({ element: field })
+	ctx.editor.addCustomField({ element: field, order })
 	return field
 }
 
@@ -137,6 +138,29 @@ describe('store/eventEditorExtensionInstances', () => {
 			const firstField = addCustomField(contextOf(first))
 
 			expect(store.fields.map(({ element }) => element)).toEqual([firstField, secondField])
+		})
+
+		it('sorts the fields by their order, and fields with the same order by extension and then by adding', () => {
+			const first = register('first')
+			const second = register('second')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+
+			const secondDefault = addCustomField(contextOf(second))
+			const secondLate = addCustomField(contextOf(second), 10)
+			const firstDefault = addCustomField(contextOf(first), 0)
+			const firstEarly = addCustomField(contextOf(first), -1)
+			const secondDefaultAgain = addCustomField(contextOf(second))
+			const firstLate = addCustomField(contextOf(first), 10)
+
+			expect(store.fields.map(({ element }) => element)).toEqual([
+				firstEarly,
+				firstDefault,
+				secondDefault,
+				secondDefaultAgain,
+				firstLate,
+				secondLate,
+			])
 		})
 	})
 

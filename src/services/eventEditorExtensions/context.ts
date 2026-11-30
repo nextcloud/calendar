@@ -66,6 +66,18 @@ function assertString(value: unknown, description: string): asserts value is str
 }
 
 /**
+ * Throw if a value passed by an extension is not a finite number.
+ *
+ * @param value - The value to check
+ * @param description - Description of the value for the error
+ */
+function assertFiniteNumber(value: unknown, description: string): asserts value is number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		throw new TypeError(`${description} must be a finite number`)
+	}
+}
+
+/**
  * Throw if an extension may not set a property with the given name.
  * Extensions may only set non-standard properties (`X-`), except those reserved for Nextcloud (`X-NC-`),
  * so that they cannot break the properties managed by the editor.
@@ -162,13 +174,14 @@ export function createEventEditor(instance: ExtensionInstance): EventEditor {
 
 		addCustomField(options) {
 			assertObject(options, 'The options of `addCustomField`')
-			const { element } = options
+			const { element, order = 0 } = options
 			assertElement(element, 'The element of the field')
+			assertFiniteNumber(order, 'The order of the field')
 			// The extension might keep the context and still add fields after the instance was disposed.
 			if (instance.isDisposed) {
 				return { remove() { } }
 			}
-			const addedField: ExtensionField = { id: nextFieldId++, element }
+			const addedField: ExtensionField = { id: nextFieldId++, element, order }
 			instance.fields.value = [...instance.fields.value, addedField]
 			return {
 				remove() {

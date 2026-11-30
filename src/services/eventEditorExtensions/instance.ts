@@ -24,6 +24,8 @@ export interface ExtensionField {
 	id: number
 	/** The element rendering the field */
 	element: Element
+	/** Position of the field among the fields of all extensions, ascending; `0` if not given by the extension */
+	order: number
 }
 
 /**
