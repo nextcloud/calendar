@@ -531,10 +531,16 @@ export default {
 	mounted() {
 		this.hotKeysRegister = [
 			useHotKey('Escape', () => this.keyboardCloseEditor(), { allowInModal: true }),
-			useHotKey('Enter', () => this.keyboardSaveEvent(), { ctrl: true, allowInModal: true, allowInInput: true }),
-			useHotKey('Delete', () => this.keyboardDeleteEvent(), { ctrl: true, allowInModal: true }),
-			useHotKey('d', () => this.keyboardDuplicateEvent(), { ctrl: true, prevent: true, allowInModal: true }),
 		]
+
+		// The other shortcuts belong to the page a widget is embedded in
+		if (!this.isWidget) {
+			this.hotKeysRegister.push(
+				useHotKey('Enter', () => this.keyboardSaveEvent(), { ctrl: true, allowInModal: true, allowInInput: true }),
+				useHotKey('Delete', () => this.keyboardDeleteEvent(), { ctrl: true, allowInModal: true }),
+				useHotKey('d', () => this.keyboardDuplicateEvent(), { ctrl: true, prevent: true, allowInModal: true }),
+			)
+		}
 	},
 
 	beforeUnmount() {
