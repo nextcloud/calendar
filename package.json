@@ -102,7 +102,7 @@
     "@rsdoctor/rspack-plugin": "^1.6.5",
     "@rspack/cli": "^2.3.4",
     "@rspack/core": "^2.3.4",
-    "@rspack/dev-server": "^2.2.2",
+    "@rspack/dev-server": "^2.2.3",
     "@rspack/plugin-node-polyfill": "^0.5.8",
     "@types/node": "^26.6.10",
     "@vitejs/plugin-vue": "^6.0.11",
