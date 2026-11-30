@@ -764,7 +764,7 @@ export default {
 			}
 
 			// Changes the extensions make to the event are saved with it
-			this.eventEditorExtensionInstancesStore.notifyBeforeSave()
+			this.eventEditorExtensionInstancesStore.notifyBeforeSave(scope)
 
 			// If this is a new event, mark it as dirty so that it is saved even when no changes were made
 			// (e.g. when creating an event and immediately saving it without title etc.)

@@ -256,10 +256,33 @@ describe('mixins/EditorMixin test suite', () => {
 				calendarId: 'calendar-1',
 			})
 			// Changes the event editor extensions make before saving are saved with the event
-			expect(notifyBeforeSave).toHaveBeenCalledExactlyOnceWith()
+			expect(notifyBeforeSave).toHaveBeenCalledExactlyOnceWith('series')
 			expect(notifyBeforeSave.mock.invocationCallOrder[0]).toBeLessThan(saveCalendarObjectInstance.mock.invocationCallOrder[0])
 			expect(vm.isLoading).toBe(false)
 			expect(vm.isSaving).toBe(false)
+		})
+
+		it('saves and notifies the extensions with this and future occurrences if required', async () => {
+			const notifyBeforeSave = vi.fn()
+			const saveCalendarObjectInstance = vi.fn().mockResolvedValue()
+			const vm = {
+				calendarObject: {},
+				calendarId: 'calendar-1',
+				requiresFutureUpdate: true,
+				canUpdate: vi.fn().mockReturnValue(true),
+				calendarObjectInstanceStore: { saveCalendarObjectInstance },
+				eventEditorExtensionInstancesStore: { notifyBeforeSave },
+				isLoading: false,
+				isSaving: false,
+			}
+
+			await EditorMixin.methods.save.call(vm, 'occurrence')
+
+			expect(notifyBeforeSave).toHaveBeenCalledExactlyOnceWith('future')
+			expect(saveCalendarObjectInstance).toHaveBeenCalledWith({
+				scope: 'future',
+				calendarId: 'calendar-1',
+			})
 		})
 	})
 

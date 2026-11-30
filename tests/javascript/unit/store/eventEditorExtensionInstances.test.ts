@@ -121,7 +121,7 @@ describe('store/eventEditorExtensionInstances', () => {
 			store.setEventEditorState(null)
 
 			expect(store.fields).toEqual([])
-			store.notifyBeforeSave()
+			store.notifyBeforeSave('occurrence')
 			expect(onSave).not.toHaveBeenCalled()
 			// A disposed instance ignores late calls, e.g. of an async setup.
 			addCustomField(ctx)
@@ -175,7 +175,7 @@ describe('store/eventEditorExtensionInstances', () => {
 			store.setEventEditorState(createState())
 
 			expect(extension.setup).toHaveBeenCalledTimes(2)
-			store.notifyBeforeSave()
+			store.notifyBeforeSave('occurrence')
 			expect(onSave).not.toHaveBeenCalled()
 		})
 
@@ -326,11 +326,27 @@ describe('store/eventEditorExtensionInstances', () => {
 			contextOf(first).event.onSave({ callback: firstOnSave })
 			contextOf(second).event.onSave({ callback: secondOnSave })
 
-			store.notifyBeforeSave()
+			store.notifyBeforeSave('occurrence')
 
-			expect(firstOnSave).toHaveBeenCalledExactlyOnceWith()
-			expect(secondOnSave).toHaveBeenCalledExactlyOnceWith()
+			expect(firstOnSave).toHaveBeenCalledExactlyOnceWith({ scope: 'this' })
+			expect(secondOnSave).toHaveBeenCalledExactlyOnceWith({ scope: 'this' })
 			expect(firstOnSave).toHaveBeenCalledBefore(secondOnSave)
+		})
+
+		it.each([
+			['occurrence', 'this'],
+			['future', 'this-and-future'],
+			['series', 'all'],
+		] as const)('passes the editor scope `%s` as `%s` to the save callbacks', (editorScope, scope) => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const onSave = vi.fn()
+			contextOf(extension).event.onSave({ callback: onSave })
+
+			store.notifyBeforeSave(editorScope)
+
+			expect(onSave).toHaveBeenCalledExactlyOnceWith({ scope })
 		})
 	})
 
@@ -363,7 +379,7 @@ describe('store/eventEditorExtensionInstances', () => {
 			const otherOnSave = vi.fn()
 			contextOf(other).event.onSave({ callback: otherOnSave })
 
-			expect(() => store.notifyBeforeSave()).not.toThrow()
+			expect(() => store.notifyBeforeSave('occurrence')).not.toThrow()
 
 			expect(otherOnSave).toHaveBeenCalledOnce()
 			expect(logger.error).toHaveBeenCalledExactlyOnceWith('Event editor extension `broken` of app `test` failed in `onSave`', { error })

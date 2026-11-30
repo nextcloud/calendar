@@ -5,7 +5,7 @@
 
 import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextcloud/calendar-integration'
 import type { ShallowRef } from 'vue'
-import type { EventEditorEventAccess, EventEditorExtensionState, EventEditorView } from '@/store/eventEditorExtensionInstances'
+import type { EventEditorEventAccess, EventEditorExtensionState, EventEditorSaveScope, EventEditorView } from '@/store/eventEditorExtensionInstances'
 
 import { shallowRef } from 'vue'
 import { callSafely } from '@/services/eventEditorExtensions/callSafely'
@@ -13,6 +13,7 @@ import { createEventEditorExtensionContext } from '@/services/eventEditorExtensi
 
 // `@nextcloud/calendar-integration` does not export the types of the callbacks, so they are derived from the methods taking them.
 type SaveCallback = Parameters<EventEditorEvent['onSave']>[0]['callback']
+type SaveDetails = Parameters<SaveCallback>[0]
 type ViewChangeCallback = Parameters<EventEditor['onViewChange']>[0]['callback']
 type ViewChangeDetails = Parameters<ViewChangeCallback>[0]
 
@@ -111,9 +112,11 @@ export function notifyViewChange(instance: ExtensionInstance, view: EventEditorV
  * Call the save callbacks of an instance of an extension before the event is saved.
  *
  * @param instance - The instance to notify
+ * @param scope - What part of the event is saved
  */
-export function notifyBeforeSave(instance: ExtensionInstance): void {
+export function notifyBeforeSave(instance: ExtensionInstance, scope: EventEditorSaveScope): void {
+	const details: SaveDetails = { scope }
 	for (const callback of instance.saveCallbacks) {
-		callSafely(instance.extension, 'onSave', () => callback())
+		callSafely(instance.extension, 'onSave', () => callback(details))
 	}
 }

@@ -142,7 +142,7 @@ export function createEventEditorEvent(instance: ExtensionInstance, eventCompone
 				return { unsubscribe() { } }
 			}
 			// Wrapped so that unsubscribing removes only this registration, even if the callback is registered twice.
-			const saveCallback: typeof callback = () => callback()
+			const saveCallback: typeof callback = (details) => callback(details)
 			instance.saveCallbacks.push(saveCallback)
 			return {
 				unsubscribe() {

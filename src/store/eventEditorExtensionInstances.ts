@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EventEditor, EventEditorExtension } from '@nextcloud/calendar-integration'
+import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextcloud/calendar-integration'
 import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
 
 import { defineStore } from 'pinia'
@@ -21,6 +21,26 @@ export type EventEditorEventAccess = EventEditor['access']
  * How the editor is shown.
  */
 export type EventEditorView = EventEditor['view']
+
+/**
+ * What part of the event is saved, as passed to the extensions.
+ */
+export type EventEditorSaveScope = Parameters<Parameters<EventEditorEvent['onSave']>[0]['callback']>[0]['scope']
+
+/**
+ * What part of the event is saved, as the scope of `save` in `src/mixins/EditorMixin.js`.
+ */
+export type EditorSaveScope = 'occurrence' | 'future' | 'series'
+
+/**
+ * The scope passed to the extensions for each scope of the editor.
+ * The extensions get their own names, so that the API does not depend on how the editor names them.
+ */
+const EVENT_EDITOR_SAVE_SCOPES: Record<EditorSaveScope, EventEditorSaveScope> = {
+	occurrence: 'this',
+	future: 'this-and-future',
+	series: 'all',
+}
 
 /**
  * Calendar object of the edited event (see `src/models/calendarObject.js`),
@@ -192,10 +212,13 @@ export default defineStore('eventEditorExtensionInstances', () => {
 
 	/**
 	 * Notify extension instances before event is saved.
+	 *
+	 * @param editorScope - What part of the event is saved, as the scope of the editor
 	 */
-	function notifyInstancesBeforeSave(): void {
+	function notifyInstancesBeforeSave(editorScope: EditorSaveScope): void {
+		const scope = EVENT_EDITOR_SAVE_SCOPES[editorScope]
 		for (const instance of instances.values()) {
-			notifyBeforeSave(instance)
+			notifyBeforeSave(instance, scope)
 		}
 	}
 
