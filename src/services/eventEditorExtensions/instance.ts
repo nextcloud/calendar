@@ -6,6 +6,7 @@
 import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextcloud/calendar-integration'
 import type { EventComponent } from '@nextcloud/calendar-js'
 import type { ShallowRef } from 'vue'
+import type { ExtensionAttendeeAction } from '@/services/eventEditorExtensions/attendeeActions'
 
 import { shallowRef } from 'vue'
 import { callSafely } from '@/services/eventEditorExtensions/callSafely'
@@ -61,6 +62,8 @@ export interface ExtensionInstance {
 	 * The elements are owned by the extension, so they are kept raw instead of deeply reactive.
 	 */
 	fields: ShallowRef<readonly ExtensionField[]>
+	/** Actions the extension added to the menu of the attendees */
+	attendeeActions: ShallowRef<readonly ExtensionAttendeeAction[]>
 	isDisposed: boolean
 }
 
@@ -89,6 +92,7 @@ export function setUp(
 		view,
 		access,
 		fields: shallowRef([]),
+		attendeeActions: shallowRef([]),
 		isDisposed: false,
 	}
 	const context = createEventEditorExtensionContext(instance, eventComponent)
@@ -97,7 +101,7 @@ export function setUp(
 }
 
 /**
- * Dispose an instance of an extension: stop calling its callbacks and remove its fields.
+ * Dispose an instance of an extension: stop calling its callbacks and remove its fields and attendee actions.
  *
  * @param instance - The instance to dispose
  */
@@ -106,6 +110,7 @@ export function dispose(instance: ExtensionInstance): void {
 	instance.saveCallbacks = []
 	instance.viewChangeCallbacks = []
 	instance.fields.value = []
+	instance.attendeeActions.value = []
 }
 
 /**
