@@ -7,6 +7,7 @@ import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextc
 import type { EventComponent } from '@nextcloud/calendar-js'
 import type { ShallowRef } from 'vue'
 import type { ExtensionAttendeeAction } from '@/services/eventEditorExtensions/attendeeActions'
+import type { ChangeEditorProperty } from '@/services/eventEditorExtensions/properties'
 
 import { shallowRef } from 'vue'
 import { callSafely } from '@/services/eventEditorExtensions/callSafely'
@@ -25,6 +26,16 @@ export interface PropertyChangeSubscription {
  * Report a changed property to the instances of all extensions in the open editor.
  */
 export type NotifyPropertyChange = (name: string, value: string | null) => void
+
+/**
+ * How the properties extensions change get to the editor and the other extensions.
+ */
+export interface PropertyHooks {
+	/** Report a non-standard property an extension changed to the instances of all extensions */
+	notifyPropertyChange: NotifyPropertyChange
+	/** Change a property the editor manages through the editor, which reports the change itself */
+	changeEditorProperty: ChangeEditorProperty
+}
 
 // `@nextcloud/calendar-integration` does not export the types of the callbacks, so they are derived from the methods taking them.
 type SaveCallback = Parameters<EventEditorEvent['onSave']>[0]['callback']
@@ -92,15 +103,17 @@ export interface ExtensionInstance {
  * @param options.eventComponent - Event component of the edited occurrence
  * @param options.access - Access of the current user to the event
  * @param options.view - Current view of the editor
+ * @param options.changeEditorProperty - Change a property the editor manages through the editor
  * @param notifyPropertyChange - Report a property the extension changed to the instances of all extensions
  * @return The set up instance of the extension
  */
 export function setUp(
 	extension: EventEditorExtension,
-	{ eventComponent, access, view }: {
+	{ eventComponent, access, view, changeEditorProperty }: {
 		eventComponent: EventComponent
 		access: EventEditor['access']
 		view: EventEditor['view']
+		changeEditorProperty: ChangeEditorProperty
 	},
 	notifyPropertyChange: NotifyPropertyChange,
 ): ExtensionInstance {
@@ -115,7 +128,11 @@ export function setUp(
 		attendeeActions: shallowRef([]),
 		isDisposed: false,
 	}
-	const context = createEventEditorExtensionContext(instance, eventComponent, notifyPropertyChange)
+	const propertyHooks: PropertyHooks = {
+		notifyPropertyChange,
+		changeEditorProperty,
+	}
+	const context = createEventEditorExtensionContext(instance, eventComponent, propertyHooks)
 	callSafely(extension, 'setup', () => extension.setup(context))
 	return instance
 }
