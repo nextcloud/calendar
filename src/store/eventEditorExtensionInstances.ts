@@ -8,7 +8,7 @@ import type { ExtensionInstance } from '@/services/eventEditorExtensions/instanc
 
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, watch } from 'vue'
-import { dispose, notifyBeforeSave, notifyViewChange, setUp } from '@/services/eventEditorExtensions/instance'
+import { dispose, notifyBeforeSave, notifyPropertyChange, notifyViewChange, setUp } from '@/services/eventEditorExtensions/instance'
 import useEventEditorExtensionsStore from '@/store/eventEditorExtensions'
 import logger from '@/utils/logger.js'
 
@@ -64,6 +64,14 @@ export interface EventEditorEventComponent {
 	 * @param value - Value of the property
 	 */
 	updatePropertyWithValue(propertyName: string, value: string): void
+
+	/**
+	 * Get the first value of the first property with the given name.
+	 *
+	 * @param propertyName - Name of the property
+	 * @return The value, `null` if the property is not set
+	 */
+	getFirstPropertyFirstValue(propertyName: string): unknown
 }
 
 /**
@@ -128,7 +136,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 			return
 		}
 		for (const extension of eventEditorExtensionsStore.extensions) {
-			instances.set(extension, setUp(extension, state))
+			instances.set(extension, setUp(extension, state, notifyInstancesOnPropertyChange))
 		}
 	}
 
@@ -149,7 +157,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 			}
 		}
 		const state = editorState
-		const updatedInstances = extensions.map((extension) => [extension, instances.get(extension) ?? setUp(extension, state)] as const)
+		const updatedInstances = extensions.map((extension) => [extension, instances.get(extension) ?? setUp(extension, state, notifyInstancesOnPropertyChange)] as const)
 		// Inserted again to keep the fields in registration order.
 		instances.clear()
 		for (const [extension, instance] of updatedInstances) {
@@ -215,6 +223,18 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	function notifyInstancesOnViewChange(view: EventEditorView): void {
 		for (const instance of instances.values()) {
 			notifyViewChange(instance, view)
+		}
+	}
+
+	/**
+	 * Notify the instances of all extensions about a property an extension changed.
+	 *
+	 * @param name - Name of the changed property
+	 * @param value - New value of the property
+	 */
+	function notifyInstancesOnPropertyChange(name: string, value: string | null): void {
+		for (const instance of instances.values()) {
+			notifyPropertyChange(instance, name, value)
 		}
 	}
 

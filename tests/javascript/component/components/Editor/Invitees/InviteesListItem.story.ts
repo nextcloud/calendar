@@ -64,7 +64,7 @@ export const WithExtensionCheckboxes = defineComponent({
 			useCalendarObjectInstanceStore(pinia).calendarObjectInstance = { isAllDay: true }
 			useEventEditorExtensionInstancesStore(pinia).setEventEditorState({
 				calendarObject: { id: 'object', uid: 'uid', calendarId: 'calendar' },
-				eventComponent: { updatePropertyWithValue: () => {} },
+				eventComponent: { updatePropertyWithValue: () => {}, getFirstPropertyFirstValue: () => null },
 				access: 'full',
 				view: 'full',
 			})

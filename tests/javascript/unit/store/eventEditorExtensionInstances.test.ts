@@ -37,6 +37,19 @@ function register(name: string, setup: (ctx: EventEditorExtensionContext) => voi
 }
 
 /**
+ * Create an event component keeping its properties by name, case-insensitive like `@nextcloud/calendar-js`.
+ */
+function createEventComponent() {
+	const values = new Map<string, string>()
+	return {
+		updatePropertyWithValue: vi.fn((name: string, value: string) => {
+			values.set(name.toUpperCase(), value)
+		}),
+		getFirstPropertyFirstValue: vi.fn((name: string) => values.get(name.toUpperCase()) ?? null),
+	}
+}
+
+/**
  * Create the state of an editor showing a new event.
  *
  * @param overrides - Properties to override
@@ -44,7 +57,7 @@ function register(name: string, setup: (ctx: EventEditorExtensionContext) => voi
 function createState(overrides: Partial<EventEditorExtensionState> = {}): EventEditorExtensionState {
 	return {
 		calendarObject: { id: 'object-1', uid: 'uid-1', calendarId: 'calendar-1' },
-		eventComponent: { updatePropertyWithValue: vi.fn() },
+		eventComponent: createEventComponent(),
 		access: 'full',
 		view: 'simple',
 		...overrides,
@@ -394,6 +407,77 @@ describe('store/eventEditorExtensionInstances', () => {
 		})
 	})
 
+	describe('property changes', () => {
+		/**
+		 * Get the event of the context of an extension.
+		 *
+		 * @param extension - The extension
+		 */
+		function eventOf(extension: ReturnType<typeof register>) {
+			return contextOf(extension).event
+		}
+
+		it('calls the callbacks of all extensions subscribed to a property an extension changed', () => {
+			const setter = register('setter')
+			const subscriber = register('subscriber')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const setterCallback = vi.fn()
+			const subscriberCallback = vi.fn()
+			eventOf(setter).onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback: setterCallback })
+			eventOf(subscriber).onPropertyChange({ name: 'x-myapp-example', callback: subscriberCallback })
+
+			eventOf(setter).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(setterCallback).toHaveBeenCalledExactlyOnceWith({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+			// With the name as the extension subscribed to it.
+			expect(subscriberCallback).toHaveBeenCalledExactlyOnceWith({ name: 'x-myapp-example', value: 'value' })
+		})
+
+		it('does not call the callbacks of other properties or after unsubscribing', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const otherPropertyCallback = vi.fn()
+			const unsubscribedCallback = vi.fn()
+			eventOf(extension).onPropertyChange({ name: 'X-MYAPP-OTHER', callback: otherPropertyCallback })
+			const subscription = eventOf(extension).onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback: unsubscribedCallback })
+			subscription.unsubscribe()
+
+			eventOf(extension).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(otherPropertyCallback).not.toHaveBeenCalled()
+			expect(unsubscribedCallback).not.toHaveBeenCalled()
+		})
+
+		it('does not call the callbacks if the value did not change', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			eventOf(extension).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+			const callback = vi.fn()
+			eventOf(extension).onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback })
+
+			eventOf(extension).setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(callback).not.toHaveBeenCalled()
+		})
+
+		it('does not call the callbacks after the editor was closed', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const event = eventOf(extension)
+			const callback = vi.fn()
+			event.onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback })
+
+			store.setEventEditorState(null)
+			event.setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(callback).not.toHaveBeenCalled()
+		})
+	})
+
 	describe('errors of extensions', () => {
 		it('logs an error thrown by a setup and still sets up the other extensions', () => {
 			const error = new Error('setup failed')
@@ -448,6 +532,30 @@ describe('store/eventEditorExtensionInstances', () => {
 
 			expect(otherOnViewChange).toHaveBeenCalledExactlyOnceWith({ view: 'full' })
 			expect(logger.error).toHaveBeenCalledExactlyOnceWith('Event editor extension `broken` of app `test` failed in `onViewChange`', { error })
+		})
+
+		it('logs an error thrown by a property change callback and still calls the other callbacks', () => {
+			const broken = register('broken')
+			const other = register('other')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const error = new Error('property change failed')
+			const brokenEvent = contextOf(broken).event
+			const otherEvent = contextOf(other).event
+			brokenEvent.onPropertyChange({
+				name: 'X-MYAPP-EXAMPLE',
+				callback: () => {
+					throw error
+				},
+			})
+			const otherCallback = vi.fn()
+			otherEvent.onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback: otherCallback })
+
+			const setProperty = () => otherEvent.setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(setProperty).not.toThrow()
+			expect(otherCallback).toHaveBeenCalledOnce()
+			expect(logger.error).toHaveBeenCalledExactlyOnceWith('Event editor extension `broken` of app `test` failed in `onPropertyChange`', { error })
 		})
 	})
 })

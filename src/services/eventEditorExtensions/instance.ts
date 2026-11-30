@@ -12,11 +12,27 @@ import { shallowRef } from 'vue'
 import { callSafely } from '@/services/eventEditorExtensions/callSafely'
 import { createEventEditorExtensionContext } from '@/services/eventEditorExtensions/context'
 
+/**
+ * A subscription of an extension to the changes of a property.
+ */
+export interface PropertyChangeSubscription {
+	/** Name of the property, as the extension subscribed to it */
+	name: string
+	callback: PropertyChangeCallback
+}
+
+/**
+ * Report a changed property to the instances of all extensions in the open editor.
+ */
+export type NotifyPropertyChange = (name: string, value: string | null) => void
+
 // `@nextcloud/calendar-integration` does not export the types of the callbacks, so they are derived from the methods taking them.
 type SaveCallback = Parameters<EventEditorEvent['onSave']>[0]['callback']
 type SaveDetails = Parameters<SaveCallback>[0]
 type ViewChangeCallback = Parameters<EventEditor['onViewChange']>[0]['callback']
 type ViewChangeDetails = Parameters<ViewChangeCallback>[0]
+type PropertyChangeCallback = Parameters<EventEditorEvent['onPropertyChange']>[0]['callback']
+type PropertyChangeDetails = Parameters<PropertyChangeCallback>[0]
 
 /**
  * Where in the editor a field of an extension is placed, see `EventEditorCustomFieldPlacement` of `@nextcloud/calendar-integration`.
@@ -49,6 +65,7 @@ export interface ExtensionInstance {
 	extension: EventEditorExtension
 	saveCallbacks: SaveCallback[]
 	viewChangeCallbacks: ViewChangeCallback[]
+	propertyChangeSubscriptions: PropertyChangeSubscription[]
 	/** Current view of the editor */
 	view: EventEditorView
 	/** Access of the current user to the event, fixed while the instance is set up */
@@ -68,20 +85,22 @@ export interface ExtensionInstance {
  *
  * @param extension - The extension to set up
  * @param state - State of the open editor
+ * @param notifyPropertyChange - Report a property the extension changed to the instances of all extensions
  * @return The set up instance of the extension
  */
-export function setUp(extension: EventEditorExtension, state: EventEditorExtensionState): ExtensionInstance {
+export function setUp(extension: EventEditorExtension, state: EventEditorExtensionState, notifyPropertyChange: NotifyPropertyChange): ExtensionInstance {
 	const instance: ExtensionInstance = {
 		extension,
 		saveCallbacks: [],
 		viewChangeCallbacks: [],
+		propertyChangeSubscriptions: [],
 		view: state.view,
 		access: state.access,
 		fields: shallowRef([]),
 		attendeeActions: shallowRef([]),
 		isDisposed: false,
 	}
-	const context = createEventEditorExtensionContext(instance, state.eventComponent)
+	const context = createEventEditorExtensionContext(instance, state.eventComponent, notifyPropertyChange)
 	callSafely(extension, 'setup', () => extension.setup(context))
 	return instance
 }
@@ -95,6 +114,7 @@ export function dispose(instance: ExtensionInstance): void {
 	instance.isDisposed = true
 	instance.saveCallbacks = []
 	instance.viewChangeCallbacks = []
+	instance.propertyChangeSubscriptions = []
 	instance.fields.value = []
 	instance.attendeeActions.value = []
 }
@@ -110,6 +130,25 @@ export function notifyViewChange(instance: ExtensionInstance, view: EventEditorV
 	const details: ViewChangeDetails = { view }
 	for (const callback of instance.viewChangeCallbacks) {
 		callSafely(instance.extension, 'onViewChange', () => callback(details))
+	}
+}
+
+/**
+ * Call the callbacks an instance of an extension subscribed to the changes of a property with.
+ * Property names are case-insensitive in iCalendar, so they are matched regardless of case.
+ *
+ * @param instance - The instance to notify
+ * @param name - Name of the changed property
+ * @param value - New value of the property
+ */
+export function notifyPropertyChange(instance: ExtensionInstance, name: string, value: string | null): void {
+	const upperCaseName = name.toUpperCase()
+	for (const subscription of instance.propertyChangeSubscriptions) {
+		if (subscription.name.toUpperCase() !== upperCaseName) {
+			continue
+		}
+		const details: PropertyChangeDetails = { name: subscription.name, value }
+		callSafely(instance.extension, 'onPropertyChange', () => subscription.callback(details))
 	}
 }
 

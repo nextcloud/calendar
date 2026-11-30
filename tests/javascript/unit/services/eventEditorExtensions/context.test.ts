@@ -4,14 +4,30 @@
  */
 
 import type { EventEditorExtension } from '@nextcloud/calendar-integration'
-import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
+import type { ExtensionInstance, NotifyPropertyChange } from '@/services/eventEditorExtensions/instance'
 import type { EventEditorEventAccess } from '@/store/eventEditorExtensionInstances'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { createEventEditorExtensionContext } from '@/services/eventEditorExtensions/context'
 
-let eventComponent: { updatePropertyWithValue: ReturnType<typeof vi.fn> }
+/**
+ * Create an event component keeping its properties by name, case-insensitive like `@nextcloud/calendar-js`.
+ *
+ * @param properties - Initial values of the properties by name
+ */
+function createEventComponent(properties: Record<string, unknown> = {}) {
+	const values = new Map(Object.entries(properties).map(([name, value]) => [name.toUpperCase(), value]))
+	return {
+		updatePropertyWithValue: vi.fn((name: string, value: string) => {
+			values.set(name.toUpperCase(), value)
+		}),
+		getFirstPropertyFirstValue: vi.fn((name: string) => values.get(name.toUpperCase()) ?? null),
+	}
+}
+
+let eventComponent: ReturnType<typeof createEventComponent>
+let notifyPropertyChange: ReturnType<typeof vi.fn<NotifyPropertyChange>>
 
 /**
  * Create an instance of an extension and the context passed to its setup.
@@ -23,20 +39,23 @@ function createContext(access: EventEditorEventAccess = 'full') {
 		extension: { app: 'test', name: 'test', setup: () => {} } as EventEditorExtension,
 		saveCallbacks: [],
 		viewChangeCallbacks: [],
+		propertyChangeSubscriptions: [],
 		view: 'simple',
 		access,
 		fields: shallowRef([]),
 		attendeeActions: shallowRef([]),
 		isDisposed: false,
 	}
-	return { instance, context: createEventEditorExtensionContext(instance, eventComponent) }
+	const context = createEventEditorExtensionContext(instance, eventComponent, notifyPropertyChange)
+	return { instance, context }
 }
 
 // Extensions are plain JavaScript, so the tests pass values the types do not allow, cast with `as any`.
 
 describe('services/eventEditorExtensions/context', () => {
 	beforeEach(() => {
-		eventComponent = { updatePropertyWithValue: vi.fn() }
+		eventComponent = createEventComponent()
+		notifyPropertyChange = vi.fn<NotifyPropertyChange>()
 	})
 
 	describe('setProperty', () => {
@@ -77,6 +96,126 @@ describe('services/eventEditorExtensions/context', () => {
 
 			expect(() => context.event.setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })).toThrow(Error)
 			expect(eventComponent.updatePropertyWithValue).not.toHaveBeenCalled()
+		})
+
+		it('reports a changed value', () => {
+			eventComponent = createEventComponent({ 'X-MYAPP-EXAMPLE': 'old' })
+			const { context } = createContext()
+
+			context.event.setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'new' })
+
+			expect(notifyPropertyChange).toHaveBeenCalledExactlyOnceWith('X-MYAPP-EXAMPLE', 'new')
+		})
+
+		it('does not report an unchanged value', () => {
+			eventComponent = createEventComponent({ 'X-MYAPP-EXAMPLE': 'value' })
+			const { context } = createContext()
+
+			context.event.setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			expect(notifyPropertyChange).not.toHaveBeenCalled()
+		})
+	})
+
+	describe('getProperty', () => {
+		it('gets the value of the property, regardless of the case of its name', () => {
+			eventComponent = createEventComponent({ 'X-MYAPP-EXAMPLE': 'value' })
+			const { context } = createContext()
+
+			const value = context.event.getProperty({ name: 'x-myapp-example' })
+
+			expect(value).toBe('value')
+		})
+
+		it('gets the value the extension set', () => {
+			const { context } = createContext()
+			context.event.setProperty({ name: 'X-MYAPP-EXAMPLE', value: 'value' })
+
+			const value = context.event.getProperty({ name: 'X-MYAPP-EXAMPLE' })
+
+			expect(value).toBe('value')
+		})
+
+		it.each([
+			['not set', {}],
+			['not a string', { 'X-MYAPP-EXAMPLE': 1 }],
+		])('gets `null` if the property is %s', (_, properties) => {
+			eventComponent = createEventComponent(properties)
+			const { context } = createContext()
+
+			const value = context.event.getProperty({ name: 'X-MYAPP-EXAMPLE' })
+
+			expect(value).toBeNull()
+		})
+
+		it.each(['SUMMARY', 'X-NC-EXAMPLE', 'x-nc-example'])('refuses to get the property `%s`', (name) => {
+			const { context } = createContext()
+
+			const getProperty = () => context.event.getProperty({ name })
+
+			expect(getProperty).toThrow(Error)
+		})
+
+		it.each([undefined, { name: 1 }])('throws if the options are not valid: %o', (options) => {
+			const { context } = createContext()
+
+			const getProperty = () => context.event.getProperty(options as any)
+
+			expect(getProperty).toThrow(TypeError)
+		})
+	})
+
+	describe('onPropertyChange', () => {
+		it('subscribes the callback to the property', () => {
+			const { instance, context } = createContext()
+			const callback = vi.fn()
+
+			context.event.onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback })
+
+			expect(instance.propertyChangeSubscriptions).toEqual([{ name: 'X-MYAPP-EXAMPLE', callback }])
+		})
+
+		it('unsubscribes only this subscription, even if the callback is subscribed twice', () => {
+			const { instance, context } = createContext()
+			const callback = vi.fn()
+			const first = context.event.onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback })
+			context.event.onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback })
+
+			first.unsubscribe()
+
+			expect(instance.propertyChangeSubscriptions).toHaveLength(1)
+		})
+
+		it('does not subscribe after the instance was disposed', () => {
+			const { instance, context } = createContext()
+			instance.isDisposed = true
+
+			const subscription = context.event.onPropertyChange({ name: 'X-MYAPP-EXAMPLE', callback: vi.fn() })
+			subscription.unsubscribe()
+
+			expect(instance.propertyChangeSubscriptions).toEqual([])
+		})
+
+		it.each(['SUMMARY', 'X-NC-EXAMPLE'])('refuses to subscribe to the property `%s`', (name) => {
+			const { instance, context } = createContext()
+
+			const subscribe = () => context.event.onPropertyChange({ name, callback: vi.fn() })
+
+			expect(subscribe).toThrow(Error)
+			expect(instance.propertyChangeSubscriptions).toEqual([])
+		})
+
+		it.each([
+			undefined,
+			{ name: 1, callback: () => {} },
+			{ name: 'X-MYAPP-EXAMPLE', callback: 'callback' },
+		])('throws if the options are not valid: %o', (options) => {
+			const { instance, context } = createContext()
+
+			const subscribe = () => context.event.onPropertyChange(options as any)
+
+			expect(subscribe).toThrow(TypeError)
+			expect(instance.propertyChangeSubscriptions).toEqual([])
 		})
 	})
 
