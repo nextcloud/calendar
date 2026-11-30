@@ -395,5 +395,30 @@ describe('mixins/EditorMixin test suite', () => {
 			document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, bubbles: true }))
 			expect(duplicateEvent).toHaveBeenCalledTimes(1)
 		})
+
+		it.each([
+			[false, 1],
+			[true, 0],
+		])('leaves the shortcuts to the page a widget is embedded in: %s', (isWidget, calls) => {
+			const vm = {
+				isWidget,
+				keyboardCloseEditor: vi.fn(),
+				keyboardSaveEvent: vi.fn(),
+				keyboardDeleteEvent: vi.fn(),
+				keyboardDuplicateEvent: vi.fn(),
+			}
+
+			EditorMixin.mounted.call(vm)
+			for (const key of ['Enter', 'Delete', 'd']) {
+				document.body.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true }))
+			}
+			document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+			EditorMixin.beforeUnmount.call(vm)
+
+			expect(vm.keyboardSaveEvent).toHaveBeenCalledTimes(calls)
+			expect(vm.keyboardDeleteEvent).toHaveBeenCalledTimes(calls)
+			expect(vm.keyboardDuplicateEvent).toHaveBeenCalledTimes(calls)
+			expect(vm.keyboardCloseEditor).toHaveBeenCalledTimes(1)
+		})
 	})
 })
