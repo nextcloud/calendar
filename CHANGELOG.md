@@ -1,3 +1,23 @@
+## [6.6.7](https://github.com/nextcloud/calendar/compare/v6.6.6...v6.6.7) (2026-11-30)
+
+
+### Bug Fixes
+
+* **alarms:** label the 45-minute reminder as 45 minutes ([21a2a83](https://github.com/nextcloud/calendar/commit/21a2a832527ed687cce9b69a98324872680a55b4)), closes [#9284](https://github.com/nextcloud/calendar/issues/9284)
+* allow setting transparency on subscriptions ([f26f19e](https://github.com/nextcloud/calendar/commit/f26f19e500faf1436d636b841eaceeb7e334d591))
+* **editor:** keep header menus usable while an event editor is open ([2b7db23](https://github.com/nextcloud/calendar/commit/2b7db23ba2650757bb4397c7c8944f7aa407b523))
+* **editor:** leave keyboard shortcuts to the page a widget is embedded in ([fd9a5e8](https://github.com/nextcloud/calendar/commit/fd9a5e86b581e80436d369c3b799bcb9218a5149))
+* **editor:** let the event editors cover the page header ([f5893c3](https://github.com/nextcloud/calendar/commit/f5893c3fbe4e958559c887baf0b585f0b40a13e1))
+* **l10n:** Update translations from Transifex ([ad30dfd](https://github.com/nextcloud/calendar/commit/ad30dfd312c9f2ee2505a82eed2fb3541a0d00d0))
+* **l10n:** Update translations from Transifex ([e0c01db](https://github.com/nextcloud/calendar/commit/e0c01db5965cc66b7fefc842f63b835a0a38a50b))
+* **l10n:** Update translations from Transifex ([0299cc9](https://github.com/nextcloud/calendar/commit/0299cc99624cc0c760c0b35f41436adbde1ec38a))
+* **l10n:** Update translations from Transifex ([c8be619](https://github.com/nextcloud/calendar/commit/c8be619b3dee1c3cf6a8fba064994e4fd0423eb4))
+* **l10n:** Update translations from Transifex ([47164b7](https://github.com/nextcloud/calendar/commit/47164b74fb021c3564ac8ebc133bc2d949b29f61))
+* **l10n:** Update translations from Transifex ([866d99f](https://github.com/nextcloud/calendar/commit/866d99f0d2a0fb07714c38f4238b60b65dc90949))
+* **l10n:** Update translations from Transifex ([7213fd0](https://github.com/nextcloud/calendar/commit/7213fd062bd389105bf00df0c24b0c22def5c4d9))
+
+
+
 ## [6.6.6](https://github.com/nextcloud/calendar/compare/v6.6.5...v6.6.6) (2026-11-18)
 
 
