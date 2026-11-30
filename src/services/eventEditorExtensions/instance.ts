@@ -16,6 +16,16 @@ type SaveCallback = Parameters<EventEditorEvent['onSave']>[0]['callback']
 type ViewChangeCallback = Parameters<EventEditor['onViewChange']>[0]['callback']
 
 /**
+ * Where in the editor a field of an extension is placed, see `EventEditorCustomFieldPlacement` of `@nextcloud/calendar-integration`.
+ */
+export type ExtensionFieldPlacement = NonNullable<Parameters<EventEditor['addCustomField']>[0]['placement']>
+
+/**
+ * All placements, to check the ones extensions pass.
+ */
+export const EXTENSION_FIELD_PLACEMENTS: readonly ExtensionFieldPlacement[] = ['main-start', 'main-end', 'side-start', 'side-end']
+
+/**
  * A field an extension added to the editor.
  */
 interface ExtensionField {
@@ -25,6 +35,8 @@ interface ExtensionField {
 	element: Element
 	/** Position of the field among the fields of all extensions, ascending; `0` if not given by the extension */
 	order: number
+	/** Where in the editor the field is placed; `main-end` if not given by the extension */
+	placement: ExtensionFieldPlacement
 }
 
 /**
