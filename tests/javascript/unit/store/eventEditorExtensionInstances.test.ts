@@ -315,6 +315,50 @@ describe('store/eventEditorExtensionInstances', () => {
 		})
 	})
 
+	describe('attendee actions', () => {
+		/**
+		 * Add a checkbox to the menu of the attendees through the context of an extension.
+		 *
+		 * @param ctx - Context of the extension
+		 * @param label - Label of the checkbox
+		 * @param order - Order of the checkbox, not passed if not given
+		 */
+		function addAttendeeCheckbox(ctx: EventEditorExtensionContext, label: string, order?: number): void {
+			ctx.editor.addAttendeeAction({ type: 'checkbox', label, order, onChange: () => {} })
+		}
+
+		it('lists the actions of all extensions sorted by their order', () => {
+			const first = register('first')
+			const second = register('second')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+
+			addAttendeeCheckbox(contextOf(second), 'second default')
+			addAttendeeCheckbox(contextOf(first), 'first late', 10)
+			addAttendeeCheckbox(contextOf(first), 'first default')
+			addAttendeeCheckbox(contextOf(second), 'second early', -1)
+
+			expect(store.attendeeActions.map(({ label }) => label)).toEqual([
+				'second early',
+				'first default',
+				'second default',
+				'first late',
+			])
+		})
+
+		it('removes the actions when the editor is closed', () => {
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			addAttendeeCheckbox(contextOf(extension), 'checkbox')
+			expect(store.attendeeActions).toHaveLength(1)
+
+			store.setEventEditorState(null)
+
+			expect(store.attendeeActions).toEqual([])
+		})
+	})
+
 	describe('notifying before save', () => {
 		it('calls the save callbacks of all extensions', () => {
 			const first = register('first')

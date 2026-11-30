@@ -4,13 +4,18 @@
  */
 
 import type { EventEditor, EventEditorEvent, EventEditorExtensionContext } from '@nextcloud/calendar-integration'
+import type { ExtensionAttendeeCheckbox } from '@/services/eventEditorExtensions/attendeeActions'
 import type { ExtensionField, ExtensionFieldPlacement, ExtensionInstance } from '@/services/eventEditorExtensions/instance'
 import type { EventEditorEventComponent } from '@/store/eventEditorExtensionInstances'
 
+import { reactive } from 'vue'
+import { ATTENDEE_ACTION_TYPES } from '@/services/eventEditorExtensions/attendeeActions'
 import { EXTENSION_FIELD_PLACEMENTS } from '@/services/eventEditorExtensions/instance'
 
 // Unique across instances, as the fields of all extensions are rendered together.
 let nextFieldId = 0
+// Unique across instances, as the attendee actions of all extensions are rendered together.
+let nextAttendeeActionId = 0
 
 /*
  * Extensions are plain JavaScript in other apps, so the types of what they pass are not guaranteed.
@@ -88,6 +93,30 @@ function assertFiniteNumber(value: unknown, description: string): asserts value 
 function assertFieldPlacement(value: unknown, description: string): asserts value is ExtensionFieldPlacement {
 	if (!(EXTENSION_FIELD_PLACEMENTS as readonly unknown[]).includes(value)) {
 		throw new TypeError(`${description} must be one of ${EXTENSION_FIELD_PLACEMENTS.map((p) => `\`${p}\``).join(', ')}`)
+	}
+}
+
+/**
+ * Throw if a value passed by an extension is not a boolean.
+ *
+ * @param value - The value to check
+ * @param description - Description of the value for the error
+ */
+function assertBoolean(value: unknown, description: string): asserts value is boolean {
+	if (typeof value !== 'boolean') {
+		throw new TypeError(`${description} must be a boolean`)
+	}
+}
+
+/**
+ * Throw if a value passed by an extension is not a type of attendee action.
+ *
+ * @param value - The value to check
+ * @param description - Description of the value for the error
+ */
+function assertAttendeeActionType(value: unknown, description: string): asserts value is ExtensionAttendeeCheckbox['type'] {
+	if (!(ATTENDEE_ACTION_TYPES as readonly unknown[]).includes(value)) {
+		throw new TypeError(`${description} must be one of ${ATTENDEE_ACTION_TYPES.map((t) => `\`${t}\``).join(', ')}`)
 	}
 }
 
@@ -201,6 +230,40 @@ export function createEventEditor(instance: ExtensionInstance): EventEditor {
 			return {
 				remove() {
 					instance.fields.value = instance.fields.value.filter((f) => f !== addedField)
+				},
+			}
+		},
+
+		addAttendeeAction(options) {
+			assertObject(options, 'The options of `addAttendeeAction`')
+			const { type, label, defaultValue = false, order = 0, filter, onChange } = options
+			assertAttendeeActionType(type, 'The type of the attendee action')
+			assertString(label, 'The label of the attendee action')
+			assertBoolean(defaultValue, 'The default value of the attendee action')
+			assertFiniteNumber(order, 'The order of the attendee action')
+			if (filter !== undefined) {
+				assertFunction(filter, 'The filter of the attendee action')
+			}
+			assertFunction(onChange, 'The `onChange` of the attendee action')
+			// The extension might keep the context and still add actions after the instance was disposed.
+			if (instance.isDisposed) {
+				return { remove() { } }
+			}
+			const addedAction: ExtensionAttendeeCheckbox = {
+				id: nextAttendeeActionId++,
+				type,
+				extension: instance.extension,
+				label,
+				order,
+				defaultValue,
+				filter: filter ?? null,
+				onChange,
+				values: reactive(new Map()),
+			}
+			instance.attendeeActions.value = [...instance.attendeeActions.value, addedAction]
+			return {
+				remove() {
+					instance.attendeeActions.value = instance.attendeeActions.value.filter((a) => a !== addedAction)
 				},
 			}
 		},

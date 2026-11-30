@@ -107,6 +107,14 @@ export default defineStore('eventEditorExtensionInstances', () => {
 		.sort((a, b) => a.order - b.order))
 
 	/**
+	 * Actions of all extensions for the menu of each attendee, sorted by their order like the fields.
+	 * Each attendee item decides which of them to show for its attendee.
+	 */
+	const attendeeActions = computed(() => [...instances.values()]
+		.flatMap((instance) => instance.attendeeActions.value)
+		.sort((a, b) => a.order - b.order))
+
+	/**
 	 * Dispose the instances of all extensions, and set up all registered extensions again if an editor is open.
 	 *
 	 * @param state - The state of the open editor, or `null` if no editor is open
@@ -226,5 +234,6 @@ export default defineStore('eventEditorExtensionInstances', () => {
 		setEventEditorState,
 		notifyBeforeSave: notifyInstancesBeforeSave,
 		fields,
+		attendeeActions,
 	}
 })

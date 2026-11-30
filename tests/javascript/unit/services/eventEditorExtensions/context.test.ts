@@ -26,6 +26,7 @@ function createContext(access: EventEditorEventAccess = 'full') {
 		view: 'simple',
 		access,
 		fields: shallowRef([]),
+		attendeeActions: shallowRef([]),
 		isDisposed: false,
 	}
 	return { instance, context: createEventEditorExtensionContext(instance, eventComponent) }
@@ -120,6 +121,79 @@ describe('services/eventEditorExtensions/context', () => {
 
 			expect(() => context.editor.addCustomField(options as any)).toThrow(TypeError)
 			expect(instance.fields.value).toEqual([])
+		})
+	})
+
+	describe('addAttendeeAction', () => {
+		/**
+		 * Add an attendee action through the context, with options the types might not allow.
+		 *
+		 * @param context - The context of the extension
+		 * @param options - The options of the action
+		 */
+		function addAttendeeAction(context: ReturnType<typeof createContext>['context'], options: unknown) {
+			return context.editor.addAttendeeAction(options as any)
+		}
+
+		it('adds a checkbox with the defaults', () => {
+			const { instance, context } = createContext()
+			const onChange = vi.fn()
+
+			addAttendeeAction(context, { type: 'checkbox', label: 'Add as co-host', onChange })
+
+			expect(instance.attendeeActions.value).toMatchObject([{
+				type: 'checkbox',
+				extension: instance.extension,
+				label: 'Add as co-host',
+				order: 0,
+				defaultValue: false,
+				filter: null,
+				onChange,
+			}])
+		})
+
+		it('adds a checkbox with the given options', () => {
+			const { instance, context } = createContext()
+			const filter = vi.fn()
+
+			addAttendeeAction(context, { type: 'checkbox', label: 'Add as co-host', defaultValue: true, order: -1, filter, onChange: vi.fn() })
+
+			expect(instance.attendeeActions.value).toMatchObject([{ defaultValue: true, order: -1, filter }])
+		})
+
+		it('removes the checkbox', () => {
+			const { instance, context } = createContext()
+			const added = addAttendeeAction(context, { type: 'checkbox', label: 'Add as co-host', onChange: vi.fn() })
+
+			added.remove()
+
+			expect(instance.attendeeActions.value).toEqual([])
+		})
+
+		it('does not add the checkbox after the instance was disposed', () => {
+			const { instance, context } = createContext()
+			instance.isDisposed = true
+
+			addAttendeeAction(context, { type: 'checkbox', label: 'Add as co-host', onChange: vi.fn() }).remove()
+
+			expect(instance.attendeeActions.value).toEqual([])
+		})
+
+		const valid = { type: 'checkbox', label: 'Add as co-host', onChange: () => {} }
+		it.each([
+			undefined,
+			{ ...valid, type: undefined },
+			{ ...valid, type: 'radio' },
+			{ ...valid, label: undefined },
+			{ ...valid, defaultValue: 'true' },
+			{ ...valid, order: Number.NaN },
+			{ ...valid, filter: true },
+			{ ...valid, onChange: undefined },
+		])('throws if the options are not valid: %o', (options) => {
+			const { instance, context } = createContext()
+
+			expect(() => addAttendeeAction(context, options)).toThrow(TypeError)
+			expect(instance.attendeeActions.value).toEqual([])
 		})
 	})
 
