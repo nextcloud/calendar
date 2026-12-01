@@ -41,6 +41,7 @@
 				<referencedClass name="OCA\DAV\CalDAV\CalendarHome" />
 				<referencedClass name="OCA\DAV\CalDAV\InvitationResponse\InvitationResponseServer" />
 				<referencedClass name="OCA\NotifyPush\Queue\IQueue" />
+				<referencedClass name="OCA\Viewer\Event\LoadViewer" />
 				<referencedClass name="Psr\Http\Client\ClientExceptionInterface" />
 				<referencedClass name="Sabre\VObject\Component\VCalendar" />
 				<referencedClass name="Sabre\VObject\Component\VEvent" />

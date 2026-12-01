@@ -66,6 +66,13 @@
 							{{ $t('calendar', 'Tasks in calendar') }}
 						</NcFormBoxSwitch>
 						<NcFormBoxSwitch
+							v-if="photosEnabled"
+							v-model="showPhotosBinding"
+							:disabled="savingPhotos"
+							@update:modelValue="toggleShowPhotos">
+							{{ $t('calendar', 'Photos in calendar') }}
+						</NcFormBoxSwitch>
+						<NcFormBoxSwitch
 							v-model="showDeclinedBinding"
 							:disabled="savingShowDeclined"
 							@update:modelValue="toggleShowDeclined">
@@ -230,6 +237,7 @@ export default {
 			savingBirthdayCalendar: false,
 			savingEventLimit: false,
 			savingTasks: false,
+			savingPhotos: false,
 			savingShowDeclined: false,
 			savingPopover: false,
 			savingSlotDuration: false,
@@ -240,6 +248,7 @@ export default {
 			savingWeekNumber: false,
 			savingDefaultCalendar: false,
 			showTasksBinding: false,
+			showPhotosBinding: false,
 			showDeclinedBinding: false,
 			showWeekendsBinding: false,
 			showWeekNumbersBinding: false,
@@ -253,6 +262,8 @@ export default {
 		...mapState(useSettingsStore, [
 			'eventLimit',
 			'showTasks',
+			'photosEnabled',
+			'showPhotos',
 			'showDeclined',
 			'skipPopover',
 			'showWeekends',
@@ -382,6 +393,7 @@ export default {
 
 	async created() {
 		this.showTasksBinding = this.showTasks
+		this.showPhotosBinding = this.showPhotos
 		this.showDeclinedBinding = this.showDeclined
 		this.showWeekendsBinding = this.showWeekends
 		this.showWeekNumbersBinding = this.showWeekNumbers
@@ -431,6 +443,17 @@ export default {
 				showError(this.$t('calendar', 'New setting was not saved successfully.'))
 				this.savingTasks = false
 			}
+		},
+
+		async toggleShowPhotos() {
+			this.savingPhotos = true
+			try {
+				await this.settingsStore.toggleShowPhotos()
+			} catch (error) {
+				logger.error(error)
+				showError(this.$t('calendar', 'New setting was not saved successfully.'))
+			}
+			this.savingPhotos = false
 		},
 
 		async toggleShowDeclined() {

@@ -27,6 +27,14 @@ describe('fullcalendar/eventDidMount test suite', () => {
 		expect(el.dataset.recurrenceId).toEqual('recurrence456')
 	})
 
+	it('should leave photos from the Photos app to their own content', () => {
+		const el = document.createElement('div')
+
+		eventRender({ event: { title: '2 photos', source: {}, extendedProps: { photos: [{ fileid: 12 }] } }, el })
+
+		expect(el.hasAttribute('aria-label')).toBe(false)
+	})
+
 	it('should add extended properties from the event to the dataset of the dom element - new event', () => {
 		const el = document.createElement('div')
 		const event = {

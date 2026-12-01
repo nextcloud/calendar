@@ -126,7 +126,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['spreed', 'start_conversations', '[]', '[]'],
 				['spreed', 'allowed_groups', '[]', '[]'],
 			]);
-		$this->config->expects(self::exactly(14))
+		$this->config->expects(self::exactly(15))
 			->method('getUserValue')
 			->willReturnMap([
 				['user123', 'calendar', 'eventLimit', 'defaultEventLimit', 'yes'],
@@ -141,6 +141,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['user123', 'calendar', 'defaultReminderPartDay', 'none', '-900'],
 				['user123', 'calendar', 'defaultReminderFullDay', 'none', '32400'],
 				['user123', 'calendar', 'showTasks', 'defaultShowTasks', 'yes'],
+				['user123', 'calendar', 'showPhotos', 'yes', 'yes'],
 				['user123', 'calendar', 'showDeclined', 'yes', 'yes'],
 				['user123', 'calendar', 'tasksSidebar', 'defaultTasksSidebar', 'yes'],
 			]);
@@ -150,11 +151,12 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['dav', 'enableCalendarFederation', true, false, true],
 				['files_sharing', 'outgoing_server2server_share_enabled', true, false, true],
 			]);
-		$this->appManager->expects(self::exactly(3))
+		$this->appManager->expects(self::exactly(4))
 			->method('isEnabledForUser')
 			->willReturnMap([
 				['spreed', null, true],
 				['tasks', null, true],
+				['photos', null, true],
 				['circles', null, false],
 			]);
 		$this->appManager->expects(self::exactly(2))
@@ -172,7 +174,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			->willReturn([$this->createMock(IResourceBackend::class)]);
 		$this->roomManager->expects(self::never())
 			->method('getBackends');
-		$this->initialStateService->expects(self::exactly(29))
+		$this->initialStateService->expects(self::exactly(31))
 			->method('provideInitialState')
 			->willReturnMap([
 				['app_version', '1.0.0'],
@@ -193,6 +195,8 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['show_declined', true],
 				['tasks_sidebar', true],
 				['tasks_enabled', true],
+				['photos_enabled', true],
+				['show_photos', true],
 				['hide_event_export', true],
 				['force_event_alarm_type', null],
 				['appointmentConfigs', [new AppointmentConfig()]],
@@ -251,7 +255,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['dav', 'enableCalendarFederation', true, false, false],
 				['files_sharing', 'outgoing_server2server_share_enabled', true, false, false],
 			]);
-		$this->config->expects(self::exactly(14))
+		$this->config->expects(self::exactly(15))
 			->method('getUserValue')
 			->willReturnMap([
 				[null, 'calendar', 'eventLimit', 'defaultEventLimit', 'yes'],
@@ -266,12 +270,14 @@ class CalendarInitialStateServiceTest extends TestCase {
 				[null, 'calendar', 'defaultReminderPartDay', 'none', '-900'],
 				[null, 'calendar', 'defaultReminderFullDay', 'none', '32400'],
 				[null, 'calendar', 'showTasks', 'defaultShowTasks', '00:15:00'],
+				[null, 'calendar', 'showPhotos', 'yes', 'yes'],
 				[null, 'calendar', 'tasksSidebar', 'defaultTasksSidebar', 'yes'],
 			]);
-		$this->appManager->expects(self::exactly(2))
+		$this->appManager->expects(self::exactly(3))
 			->method('isEnabledForUser')
 			->willReturnMap([
 				['tasks', null, true],
+				['photos', null, true],
 				['circles', null, false],
 			]);
 		$this->appManager->expects(self::exactly(2))
@@ -286,7 +292,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$this->roomManager->expects(self::once())
 			->method('getBackends')
 			->willReturn([]);
-		$this->initialStateService->expects(self::exactly(28))
+		$this->initialStateService->expects(self::exactly(30))
 			->method('provideInitialState')
 			->willReturnMap([
 				['app_version', '1.0.0'],
@@ -307,6 +313,8 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['show_declined', false],
 				['tasks_sidebar', false],
 				['tasks_enabled', true],
+				['photos_enabled', true],
+				['show_photos', true],
 				['hide_event_export', true],
 				['force_event_alarm_type', null],
 				['disable_appointments', false],
@@ -366,7 +374,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['spreed', 'start_conversations', '[]', '[]'],
 				['spreed', 'allowed_groups', '[]', '[]'],
 			]);
-		$this->config->expects(self::exactly(14))
+		$this->config->expects(self::exactly(15))
 			->method('getUserValue')
 			->willReturnMap([
 				['user123', 'calendar', 'eventLimit', 'defaultEventLimit', 'yes'],
@@ -381,6 +389,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['user123', 'calendar', 'defaultReminderPartDay', 'none', '-900'],
 				['user123', 'calendar', 'defaultReminderFullDay', 'none', '32400'],
 				['user123', 'calendar', 'showTasks', 'defaultShowTasks', 'yes'],
+				['user123', 'calendar', 'showPhotos', 'yes', 'yes'],
 				['user123', 'calendar', 'showDeclined', 'yes', 'yes'],
 				['user123', 'calendar', 'tasksSidebar', 'defaultTasksSidebar', 'yes'],
 			]);
@@ -390,11 +399,12 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['dav', 'enableCalendarFederation', true, false, true],
 				['files_sharing', 'outgoing_server2server_share_enabled', true, false, true],
 			]);
-		$this->appManager->expects(self::exactly(3))
+		$this->appManager->expects(self::exactly(4))
 			->method('isEnabledForUser')
 			->willReturnMap([
 				['spreed', null, false],
 				['tasks', null, false],
+				['photos', null, true],
 				['circles', null, false],
 			]);
 		$this->appManager->expects(self::exactly(2))
@@ -413,7 +423,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$this->roomManager->expects(self::once())
 			->method('getBackends')
 			->willReturn([$this->createMock(IRoomBackend::class)]);
-		$this->initialStateService->expects(self::exactly(29))
+		$this->initialStateService->expects(self::exactly(31))
 			->method('provideInitialState')
 			->willReturnMap([
 				['app_version', '1.0.0'],
@@ -434,6 +444,8 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['show_declined', true],
 				['tasks_sidebar', false],
 				['tasks_enabled', false],
+				['photos_enabled', true],
+				['show_photos', true],
 				['hide_event_export', true],
 				['force_event_alarm_type', null],
 				['appointmentConfigs', [new AppointmentConfig()]],
