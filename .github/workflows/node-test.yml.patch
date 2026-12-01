@@ -1,0 +1,55 @@
+--- a/.github/workflows/node-test.yml
++++ b/.github/workflows/node-test.yml
+@@ -31,26 +31,20 @@
+       pull-requests: read
+ 
+     outputs:
+-      src: ${{ steps.changes.outputs.src}}
++      src: ${{ steps.changes.outputs.frontend }}
+ 
+     steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++          sparse-checkout: .github/changes-filters.yml
++          sparse-checkout-cone-mode: false
++
+       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+         id: changes
+         continue-on-error: true
+         with:
+-          filters: |
+-            src:
+-              - '.github/workflows/**'
+-              - '__tests__/**'
+-              - '__mocks__/**'
+-              - 'src/**'
+-              - 'appinfo/info.xml'
+-              - 'package.json'
+-              - 'package-lock.json'
+-              - 'tsconfig.json'
+-              - '**.js'
+-              - '**.ts'
+-              - '**.vue'
++          filters: .github/changes-filters.yml
+ 
+   test:
+     runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
+@@ -87,7 +81,7 @@
+         run: npm run test --if-present
+ 
+       - name: Test and process coverage
+-        run: npm run test:coverage --if-present
++        run: npm run test:unit:coverage
+ 
+       - name: Collect coverage
+         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+@@ -102,7 +96,7 @@
+ 
+     if: always()
+ 
+-    name: test-summary
++    name: npm-test-summary
+ 
+     steps:
+       - name: Summary status
