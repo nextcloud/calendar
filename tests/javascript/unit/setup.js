@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import events from 'node:events'
+
 beforeAll(() => {
 	// Disclaimer: The following explanation might be inaccurate
 	// because it is a result of encountering this issue for the first time.
@@ -73,3 +75,18 @@ globalThis.OC = {
 globalThis.appName = 'calendar'
 // To disable warning: [ERROR] @nextcloud/vue: The `@nextcloud/vue` library was used without setting / replacing the `appVersion`. { app: '@nextcloud/vue', level: 2 }
 globalThis.appVersion = '0.0.0'
+
+// p-queue 10, through @nextcloud/vue, hands itself to node's setMaxListeners,
+// which rejects it as it extends jsdom's EventTarget, not node's. It only
+// silences a listener count warning, so skip those targets until
+// https://github.com/sindresorhus/p-queue/issues/257 is fixed.
+const setMaxListeners = events.setMaxListeners
+events.setMaxListeners = (n, ...targets) => {
+	try {
+		setMaxListeners(n, ...targets)
+	} catch (error) {
+		if (error.code !== 'ERR_INVALID_ARG_TYPE') {
+			throw error
+		}
+	}
+}
