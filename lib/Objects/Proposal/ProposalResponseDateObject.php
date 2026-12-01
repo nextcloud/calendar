@@ -27,13 +27,14 @@ class ProposalResponseDateObject {
 				// validate values
 				if ($key === 'id' && !is_int($value)) {
 					throw new \InvalidArgumentException('Invalid value for id, expected integer');
-				} elseif ($key === 'vote' && ProposalDateVote::tryFrom($value) === null) {
+				} elseif ($key === 'vote' && (!is_string($value) || ProposalDateVote::tryFrom($value) === null)) {
 					throw new \InvalidArgumentException('Invalid value for vote, expected one of: ' . implode(', ', array_column(ProposalDateVote::cases(), 'value')));
-				} elseif ($key === 'date' && !is_string($value)) {
-					throw new \InvalidArgumentException('Invalid value for date, expected ISO 8601 string');
 				}
 				// assign values
 				if ($key === 'date') {
+					if (!is_string($value)) {
+						throw new \InvalidArgumentException('Invalid value for date, expected ISO 8601 string');
+					}
 					try {
 						$this->date = new DateTimeImmutable($value);
 					} catch (\Exception) {

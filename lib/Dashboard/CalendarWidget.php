@@ -138,9 +138,9 @@ class CalendarWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget, IIconWi
 					if ($this->isCancelled($object)) {
 						continue;
 					}
-					/** @var DateTimeImmutable $startDate */
-					$startDate = $object['DTSTART'][0];
-					if ($startDate->getTimestamp() >= $dateTime->getTimestamp()) {
+					/** @var DateTimeImmutable $objectStart */
+					$objectStart = $object['DTSTART'][0];
+					if ($objectStart->getTimestamp() >= $dateTime->getTimestamp()) {
 						$recurrence = $object;
 						break;
 					}
@@ -149,6 +149,8 @@ class CalendarWidget implements IAPIWidget, IAPIWidgetV2, IButtonWidget, IIconWi
 				if ($recurrence === null) {
 					continue;
 				}
+				/** @var DateTimeImmutable $startDate */
+				$startDate = $recurrence['DTSTART'][0];
 
 				$widget = new WidgetItem(
 					$recurrence['SUMMARY'][0] ?? 'New Event',
