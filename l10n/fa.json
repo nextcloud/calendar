@@ -215,6 +215,7 @@
     "Past events" : "رویدادهای گذشته",
     "Past event" : "رویداد گذشته",
     "Events that have already ended are shown with a more faded background" : "رویدادهایی که به پایان رسیده‌اند با پس‌زمینه‌ای محوتر نمایش داده می‌شوند",
+    "selected calendar" : "تقویم انتخاب شده",
     "Import destination selection" : "انتخاب مقصد واردات",
     "_Import calendar_::_Import calendars_" : ["ÙˆØ§Ø±Ø¯ Ú©Ø±Ø¯Ù† ØªÙ‚ÙˆÛŒÙ…","ÙˆØ§Ø±Ø¯ Ú©Ø±Ø¯Ù† ØªÙ‚ÙˆÛŒÙ… Ù‡Ø§"],
     "Some calendars are disabled because this file contains {types}." : "برخی تقویم‌ها غیرفعال هستند زیرا این فایل شامل {types} است.",
