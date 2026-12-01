@@ -41,7 +41,11 @@ class ProposalVoteObject {
 		foreach ($data as $key => $value) {
 			if (property_exists($this, $key)) {
 				if ($key === 'vote') {
-					$this->vote = ProposalDateVote::from($value);
+					$vote = is_string($value) ? ProposalDateVote::tryFrom($value) : null;
+					if ($vote === null) {
+						throw new \InvalidArgumentException('Invalid value for vote, expected one of: ' . implode(', ', array_column(ProposalDateVote::cases(), 'value')));
+					}
+					$this->vote = $vote;
 				} else {
 					$this->{$key} = $value;
 				}

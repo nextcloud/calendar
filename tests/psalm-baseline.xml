@@ -45,11 +45,6 @@
       <code><![CDATA[$userId]]></code>
     </PossiblyNullPropertyAssignmentValue>
   </file>
-  <file src="lib/Dashboard/CalendarWidget.php">
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$startDate]]></code>
-    </PossiblyUndefinedVariable>
-  </file>
   <file src="lib/Db/AppointmentConfig.php">
     <PossiblyFalseArgument>
       <code><![CDATA[json_encode($availability)]]></code>
