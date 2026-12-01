@@ -77,3 +77,9 @@ path = "composer/autoload.php"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Nils Adermann, Jordi Boggiano"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ".github/workflows/*.yml.patch"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "MIT"
