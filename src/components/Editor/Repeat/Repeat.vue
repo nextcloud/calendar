@@ -13,7 +13,6 @@ import Check from 'vue-material-design-icons/Check.vue'
 import Pencil from 'vue-material-design-icons/PencilOutline.vue'
 import RepeatIcon from 'vue-material-design-icons/Repeat.vue'
 import RepeatEndRepeat from '@/components/Editor/Repeat/RepeatEndRepeat.vue'
-import RepeatExceptionWarning from '@/components/Editor/Repeat/RepeatExceptionWarning.vue'
 import RepeatFreqInterval from '@/components/Editor/Repeat/RepeatFreqInterval.vue'
 import RepeatFreqMonthlyOptions from '@/components/Editor/Repeat/RepeatFreqMonthlyOptions.vue'
 import RepeatFreqWeeklyOptions from '@/components/Editor/Repeat/RepeatFreqWeeklyOptions.vue'
@@ -22,23 +21,9 @@ import RepeatSummary from '@/components/Editor/Repeat/RepeatSummary.vue'
 import RepeatUnsupportedWarning from '@/components/Editor/Repeat/RepeatUnsupportedWarning.vue'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 
-const props = defineProps<{
+defineProps<{
 	/** Whether or not the event is read-only */
 	isReadOnly: boolean
-	/**
-	 * Whether or not the user is editing the base instance.
-	 * Recurrence-rule changes on a non-base instance require a future update.
-	 */
-	isEditingBaseInstance: boolean
-	/**
-	 * Whether or not the user is editing a recurrence-exception.
-	 * If yes, you can't modify the recurrence-rule
-	 */
-	isEditingExceptionInstance: boolean
-}>()
-
-const emit = defineEmits<{
-	requireFutureUpdate: []
 }>()
 
 const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
@@ -247,10 +232,6 @@ function modified(): void {
 		calendarObjectInstanceStore.markRecurrenceRuleAsSupported({ recurrenceRule: recurrenceRule.value })
 	}
 
-	if (!props.isEditingBaseInstance) {
-		emit('requireFutureUpdate')
-	}
-
 	const calendarObjectInstance = calendarObjectInstanceStore.calendarObjectInstance
 	calendarObjectInstance.canModifyAllDay = calendarObjectInstance.eventComponent.canModifyAllDay()
 }
@@ -294,18 +275,18 @@ function toggleOptions(): void {
 			<div class="property-repeat__options">
 				<h2>{{ t('calendar', 'Repeat event') }}</h2>
 				<RepeatFreqInterval
-					v-if="!isEditingExceptionInstance && !isReadOnly"
+					v-if="!isReadOnly"
 					:frequency="recurrenceRule.frequency"
 					:interval="recurrenceRule.interval"
 					@changeInterval="changeInterval"
 					@changeFrequency="changeFrequency" />
 				<RepeatFreqWeeklyOptions
-					v-if="isFreqWeekly && !isEditingExceptionInstance && !isReadOnly"
+					v-if="isFreqWeekly && !isReadOnly"
 					:byDay="recurrenceRule.byDay"
 					@addByDay="addByDay"
 					@removeByDay="removeByDay" />
 				<RepeatFreqMonthlyOptions
-					v-if="isFreqMonthly && !isEditingExceptionInstance && !isReadOnly"
+					v-if="isFreqMonthly && !isReadOnly"
 					:byDay="recurrenceRule.byDay"
 					:byMonthDay="recurrenceRule.byMonthDay"
 					:bySetPosition="recurrenceRule.bySetPosition"
@@ -316,7 +297,7 @@ function toggleOptions(): void {
 					@changeToBySetPosition="changeToBySetPositionMonthly"
 					@changeToByMonthDay="changeToByDayMonthly" />
 				<RepeatFreqYearlyOptions
-					v-if="isFreqYearly && !isEditingExceptionInstance && !isReadOnly"
+					v-if="isFreqYearly && !isReadOnly"
 					:byDay="recurrenceRule.byDay"
 					:byMonth="recurrenceRule.byMonth"
 					:byMonthDay="recurrenceRule.byMonthDay"
@@ -330,7 +311,7 @@ function toggleOptions(): void {
 					@changeToBySetPosition="changeToBySetPositionYearly"
 					@changeToByMonthDay="changeToByDayYearly" />
 				<RepeatEndRepeat
-					v-if="isRepeating && !isEditingExceptionInstance && !isReadOnly"
+					v-if="isRepeating && !isReadOnly"
 					:until="recurrenceRule.until"
 					:count="recurrenceRule.count"
 					@setInfinite="setInfinite"
@@ -338,11 +319,10 @@ function toggleOptions(): void {
 					@setCount="setCount"
 					@changeToCount="changeToCount"
 					@changeToUntil="changeToUntil" />
-				<RepeatUnsupportedWarning v-if="recurrenceRule.isUnsupported && !isEditingExceptionInstance" />
-				<RepeatExceptionWarning v-if="isEditingExceptionInstance" />
+				<RepeatUnsupportedWarning v-if="recurrenceRule.isUnsupported" />
 			</div>
 			<div
-				v-if="!isEditingExceptionInstance && !isReadOnly"
+				v-if="!isReadOnly"
 				class="property-repeat__options__footer">
 				<NcButton variant="primary" @click="showOptions = false">
 					{{ t('calendar', 'Set repetition') }}
