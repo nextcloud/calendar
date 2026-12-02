@@ -5,27 +5,28 @@
 import Repeat from '@/components/Editor/Repeat/Repeat.vue'
 
 describe('components/Editor/Repeat/Repeat', () => {
-	it.each([
-		[false, [['requireFutureUpdate']]],
-		[true, []],
-	])('requires a future update only outside the master item', (isEditingBaseInstance , expectedCalls) => {
-		const $emit = vi.fn()
+	it('marks an unsupported rule as supported and refreshes whether all-day can be modified', () => {
+		const markRecurrenceRuleAsSupported = vi.fn()
+		const recurrenceRule = { isUnsupported: true }
+		const calendarObjectInstance = {
+			canModifyAllDay: false,
+			eventComponent: {
+				canModifyAllDay: vi.fn().mockReturnValue(true),
+			},
+		}
 		const vm = {
-			$emit,
-			isEditingBaseInstance ,
-			recurrenceRule: { isUnsupported: false },
+			$emit: vi.fn(),
+			recurrenceRule,
 			calendarObjectInstanceStore: {
-				calendarObjectInstance: {
-					canModifyAllDay: false,
-					eventComponent: {
-						canModifyAllDay: vi.fn().mockReturnValue(true),
-					},
-				},
+				calendarObjectInstance,
+				markRecurrenceRuleAsSupported,
 			},
 		}
 
 		Repeat.methods.modified.call(vm)
 
-		expect($emit.mock.calls).toEqual(expectedCalls)
+		expect(markRecurrenceRuleAsSupported).toHaveBeenCalledWith({ recurrenceRule })
+		expect(calendarObjectInstance.canModifyAllDay).toBe(true)
+		expect(vm.$emit).not.toHaveBeenCalled()
 	})
 })

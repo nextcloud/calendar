@@ -4,7 +4,12 @@
  */
 import { DurationValue, getParserManager } from '@nextcloud/calendar-js'
 import { describe, expect, it } from 'vitest'
-import { isBaseOccurrence } from '@/utils/calendarObject.js'
+import {
+	getAllowedEditModes,
+	getBaseComponent,
+	getOrphanedRecurrenceExceptions,
+	isBaseOccurrence,
+} from '@/utils/calendarObject.js'
 
 /**
  * @param {string} ics Raw ICS text
@@ -15,19 +20,6 @@ function parseCalendarObject(ics) {
 	parser.parse(ics)
 	const calendarComponent = parser.getItemIterator().next().value
 	return { calendarComponent }
-}
-
-/**
- * @param {object} calendarObject Calendar-object model
- * @return {object} The master VEVENT component (without RECURRENCE-ID)
- */
-function getBaseComponent(calendarObject) {
-	for (const component of calendarObject.calendarComponent.getComponentIterator()) {
-		if (component.name === 'VEVENT' && !component.hasProperty('RECURRENCE-ID')) {
-			return component
-		}
-	}
-	return null
 }
 
 describe('utils/calendarObject isBaseOccurrence', () => {
@@ -46,7 +38,7 @@ describe('utils/calendarObject isBaseOccurrence', () => {
 			'END:VEVENT',
 			'END:VCALENDAR',
 		].join('\r\n'))
-		const baseComponent = getBaseComponent(calendarObject)
+		const baseComponent = getBaseComponent(calendarObject, 'VEVENT')
 
 		const firstOccurrence = baseComponent.recurrenceManager.getOccurrenceAtExactly(baseComponent.startDate)
 
@@ -68,7 +60,7 @@ describe('utils/calendarObject isBaseOccurrence', () => {
 			'END:VEVENT',
 			'END:VCALENDAR',
 		].join('\r\n'))
-		const baseComponent = getBaseComponent(calendarObject)
+		const baseComponent = getBaseComponent(calendarObject, 'VEVENT')
 		const rangeEnd = baseComponent.startDate.clone()
 		rangeEnd.year += 1
 		const secondOccurrence = baseComponent.recurrenceManager.getAllOccurrencesBetween(baseComponent.startDate, rangeEnd)[1]
@@ -93,7 +85,7 @@ describe('utils/calendarObject isBaseOccurrence', () => {
 			'END:VEVENT',
 			'END:VCALENDAR',
 		].join('\r\n'))
-		const baseComponent = getBaseComponent(calendarObject)
+		const baseComponent = getBaseComponent(calendarObject, 'VEVENT')
 
 		expect(baseComponent.recurrenceManager.getOccurrenceAtExactly(baseComponent.startDate)).toBeNull()
 
@@ -135,7 +127,7 @@ describe('utils/calendarObject isBaseOccurrence', () => {
 			'END:VEVENT',
 			'END:VCALENDAR',
 		].join('\r\n'))
-		const baseComponent = getBaseComponent(calendarObject)
+		const baseComponent = getBaseComponent(calendarObject, 'VEVENT')
 		const secondOccurrenceRecurrenceId = baseComponent.startDate.clone()
 		secondOccurrenceRecurrenceId.addDuration(DurationValue.fromSeconds(60 * 60 * 24 * 7))
 
@@ -168,7 +160,7 @@ describe('utils/calendarObject isBaseOccurrence', () => {
 			'END:VEVENT',
 			'END:VCALENDAR',
 		].join('\r\n'))
-		const baseComponent = getBaseComponent(calendarObject)
+		const baseComponent = getBaseComponent(calendarObject, 'VEVENT')
 		const rangeEnd = baseComponent.startDate.clone()
 		rangeEnd.year += 1
 		const secondOccurrence = baseComponent.recurrenceManager.getAllOccurrencesBetween(baseComponent.startDate, rangeEnd)[1]
@@ -195,8 +187,103 @@ describe('utils/calendarObject isBaseOccurrence', () => {
 			'END:VEVENT',
 			'END:VCALENDAR',
 		].join('\r\n'))
-		const baseComponent = getBaseComponent(calendarObject)
+		const baseComponent = getBaseComponent(calendarObject, 'VEVENT')
 
 		expect(isBaseOccurrence(calendarObject, baseComponent)).toBe(false)
+	})
+})
+
+/**
+ * Weekly series of five occurrences, the third of which is a recurrence-exception
+ */
+const SERIES_WITH_EXCEPTION_ICS = [
+	'BEGIN:VCALENDAR',
+	'VERSION:2.0',
+	'PRODID:-//Nextcloud Tests//calendar-js//EN',
+	'BEGIN:VEVENT',
+	'UID:series-with-exception-test',
+	'DTSTART:20260907T100000Z',
+	'DTEND:20260907T110000Z',
+	'DTSTAMP:20260901T000000Z',
+	'SUMMARY:Series',
+	'RRULE:FREQ=WEEKLY;COUNT=5',
+	'END:VEVENT',
+	'BEGIN:VEVENT',
+	'UID:series-with-exception-test',
+	'RECURRENCE-ID:20260921T100000Z',
+	'DTSTART:20260921T120000Z',
+	'DTEND:20260921T130000Z',
+	'DTSTAMP:20260901T000000Z',
+	'SUMMARY:Moved occurrence',
+	'END:VEVENT',
+	'END:VCALENDAR',
+].join('\r\n')
+
+describe('utils/calendarObject getBaseComponent', () => {
+	it('returns the component without a RECURRENCE-ID', () => {
+		const calendarObject = parseCalendarObject(SERIES_WITH_EXCEPTION_ICS)
+
+		const masterComponent = getBaseComponent(calendarObject, 'VEVENT')
+
+		expect(masterComponent.hasProperty('RECURRENCE-ID')).toBe(false)
+		expect(masterComponent.title).toBe('Series')
+	})
+
+	it('returns null when there is no component of that name', () => {
+		const calendarObject = parseCalendarObject(SERIES_WITH_EXCEPTION_ICS)
+
+		expect(getBaseComponent(calendarObject, 'VTODO')).toBeNull()
+	})
+})
+
+describe('utils/calendarObject getAllowedEditModes', () => {
+	const generatedOccurrence = {
+		isReadOnly: false,
+		isViewedByAttendee: false,
+		isPartOfRecurrenceSet: true,
+		isRecurrenceException: false,
+		isBaseOccurrence: false,
+	}
+
+	it.each([
+		['read-only', { isReadOnly: true }, []],
+		['non-recurring', { isPartOfRecurrenceSet: false }, ['series']],
+		['a later generated occurrence', {}, ['occurrence', 'future', 'series']],
+		['the first occurrence', { isBaseOccurrence: true }, ['occurrence', 'series']],
+		['an existing exception', { isRecurrenceException: true }, ['occurrence', 'series']],
+		['a generated occurrence viewed by an attendee', { isViewedByAttendee: true }, ['series']],
+		['an exception viewed by an attendee', { isViewedByAttendee: true, isRecurrenceException: true }, ['occurrence']],
+	])('allows the expected modes for %s', (description, overrides, expected) => {
+		expect(getAllowedEditModes({ ...generatedOccurrence, ...overrides })).toEqual(expected)
+	})
+})
+
+describe('utils/calendarObject getOrphanedRecurrenceExceptions', () => {
+	it('returns nothing while the recurrence rule still generates every exception', () => {
+		const calendarObject = parseCalendarObject(SERIES_WITH_EXCEPTION_ICS)
+		const masterComponent = getBaseComponent(calendarObject, 'VEVENT')
+
+		expect(getOrphanedRecurrenceExceptions(masterComponent)).toEqual([])
+	})
+
+	it('returns exceptions the changed recurrence rule no longer generates', () => {
+		const calendarObject = parseCalendarObject(SERIES_WITH_EXCEPTION_ICS)
+		const masterComponent = getBaseComponent(calendarObject, 'VEVENT')
+		masterComponent.getFirstPropertyFirstValue('RRULE').count = 2
+
+		const orphanedExceptions = getOrphanedRecurrenceExceptions(masterComponent)
+
+		expect(orphanedExceptions).toHaveLength(1)
+		expect(orphanedExceptions[0].title).toBe('Moved occurrence')
+	})
+
+	it('keeps exceptions when the series is shifted in time', () => {
+		const calendarObject = parseCalendarObject(SERIES_WITH_EXCEPTION_ICS)
+		const masterComponent = getBaseComponent(calendarObject, 'VEVENT')
+		const startDate = masterComponent.startDate.clone()
+		startDate.addDuration(DurationValue.fromSeconds(30 * 60))
+		masterComponent.startDate = startDate
+
+		expect(getOrphanedRecurrenceExceptions(masterComponent)).toEqual([])
 	})
 })

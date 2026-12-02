@@ -64,13 +64,8 @@ export default {
 			calendarId: null,
 			// Whether or not an action is required on leave
 			requiresActionOnRouteLeave: true,
-			// Whether changing the recurrence rule requires updating this and future occurrences
-			requiresFutureUpdate: false,
-			// Whether the primary (first) occurrence of a recurring series is being edited,
-			// as opposed to any later occurrence - always true for a brand new event
-			isEditingBaseInstance: false,
-			// Whether or not a recurrence-exception is being edited
-			isEditingExceptionInstance: false,
+			// Pending confirmation to remove recurrence-exceptions the new recurrence rules no longer generate
+			orphanedExceptionsConfirmation: null,
 			// Whether or not the Talk modal is open
 			isTalkModalOpen: false,
 			// Cleanup functions for hotkeys
@@ -83,7 +78,7 @@ export default {
 		}),
 		...mapState(useSettingsStore, ['talkEnabled']),
 		...mapState(useCalendarsStore, ['initialCalendarsLoaded']),
-		...mapState(useCalendarObjectInstanceStore, ['calendarObject', 'calendarObjectInstance']),
+		...mapState(useCalendarObjectInstanceStore, ['calendarObject', 'calendarObjectInstance', 'selectedInstance', 'editMode']),
 		...mapStores(useCalendarsStore, usePrincipalsStore, useCalendarObjectsStore, useCalendarObjectInstanceStore, useSettingsStore, useWidgetStore),
 		eventComponent() {
 			return this.calendarObjectInstance?.eventComponent
@@ -200,6 +195,14 @@ export default {
 		 */
 		showSaveButtons() {
 			return this.isReadOnly === false
+		},
+		/**
+		 * Returns the label of the save button
+		 *
+		 * @return {string}
+		 */
+		saveButtonLabel() {
+			return this.isNew ? t('calendar', 'Save') : t('calendar', 'Update')
 		},
 		/**
 		 * Returns whether or not to allow editing the event
@@ -337,11 +340,77 @@ export default {
 		 * @return {boolean}
 		 */
 		canCreateRecurrenceException() {
-			if (!this.eventComponent) {
+			if (!this.selectedInstance) {
 				return false
 			}
 
-			return this.eventComponent.canCreateRecurrenceExceptions()
+			return this.selectedInstance.canCreateRecurrenceExceptions()
+		},
+		/**
+		 * Returns whether the opened occurrence is the primary (first) occurrence of a recurring series
+		 *
+		 * @return {boolean}
+		 */
+		isEditingBaseInstance() {
+			if (!this.selectedInstance || !this.calendarObject) {
+				return false
+			}
+
+			return isBaseOccurrence(this.calendarObject, this.selectedInstance)
+		},
+		/**
+		 * Returns whether the opened occurrence is an existing recurrence-exception
+		 *
+		 * @return {boolean}
+		 */
+		isEditingExceptionInstance() {
+			return this.selectedInstance?.isRecurrenceException() ?? false
+		},
+		/**
+		 * Returns the modes the opened occurrence may be edited in
+		 *
+		 * @return {string[]}
+		 */
+		allowedEditModes() {
+			return this.calendarObjectInstanceStore.getAllowedEditModes({
+				isReadOnly: this.isReadOnly,
+				isViewedByAttendee: this.isViewedByAttendee,
+			})
+		},
+		/**
+		 * Returns the edit modes the user can choose from, with their labels
+		 *
+		 * @return {{mode: string, label: string}[]}
+		 */
+		editModeOptions() {
+			const labels = {
+				occurrence: t('calendar', 'Edit this occurrence'),
+				future: t('calendar', 'Edit this and future occurrences'),
+				series: t('calendar', 'Edit entire series'),
+			}
+
+			return this.allowedEditModes.map((mode) => ({ mode, label: labels[mode] }))
+		},
+		/**
+		 * Returns a hint about which occurrences the changes apply to, or null for non-recurring events
+		 *
+		 * @return {string|null}
+		 */
+		editModeHint() {
+			if (!this.selectedInstance?.isPartOfRecurrenceSet()) {
+				return null
+			}
+
+			switch (this.editMode) {
+				case 'occurrence':
+					return t('calendar', 'Changes apply to this occurrence only')
+				case 'future':
+					return t('calendar', 'Changes apply to this and all future occurrences')
+				case 'series':
+					return t('calendar', 'Changes apply to the entire series. Dates refer to the first occurrence.')
+				default:
+					return null
+			}
 		},
 		/**
 		 * Returns whether the calendar of the event can be modified
@@ -349,15 +418,46 @@ export default {
 		 * @return {boolean}
 		 */
 		canModifyCalendar() {
-			if (!this.calendarObjectInstance) {
-				return true
-			}
-			const eventComponent = this.calendarObjectInstance.eventComponent
-			if (!eventComponent) {
-				return true
+			return this.editMode === 'series'
+		},
+		/**
+		 * Returns whether the recurrence rule can be modified in the chosen edit mode
+		 *
+		 * @return {boolean}
+		 */
+		canModifyRecurrence() {
+			return this.editMode === 'series' || this.editMode === 'future'
+		},
+		/**
+		 * Returns whether the changes can be saved
+		 *
+		 * @return {boolean}
+		 */
+		canSave() {
+			if (!this.calendarObject || this.isReadOnly || this.isLoading || this.editMode === null) {
+				return false
 			}
 
-			return !eventComponent.isPartOfRecurrenceSet() || eventComponent.isExactForkOfPrimary
+			return this.isNew || this.calendarObject.existsOnServer
+		},
+		/**
+		 * Returns the buttons of the dialog confirming the removal of orphaned recurrence-exceptions
+		 *
+		 * @return {object[]}
+		 */
+		orphanedExceptionsButtons() {
+			return [
+				{
+					label: t('calendar', 'Cancel'),
+					variant: 'secondary',
+					callback: () => this.resolveOrphanedExceptionsConfirmation(false),
+				},
+				{
+					label: t('calendar', 'Save'),
+					variant: 'primary',
+					callback: () => this.resolveOrphanedExceptionsConfirmation(true),
+				},
+			]
 		},
 		/**
 		 * Returns a an object with properties from RFCs including
@@ -494,9 +594,6 @@ export default {
 					this.addDelegatorAsAttendeeIfNeeded(this.selectedCalendar)
 				}
 
-				// A new event has no recurrence-id, so it is always its own base item
-				this.isEditingBaseInstance = true
-
 				logger.debug('[Editor] New event created successfully')
 			} catch (error) {
 				logger.error('[Editor] Error creating new event:', { error })
@@ -514,8 +611,6 @@ export default {
 				await this.loadingCalendars()
 				await this.calendarObjectInstanceStore.getCalendarObjectInstanceByObjectIdAndRecurrenceId({ objectId, recurrenceId })
 				this.calendarId = this.calendarObject.calendarId
-				this.isEditingBaseInstance = isBaseOccurrence(this.calendarObject, this.eventComponent)
-				this.isEditingExceptionInstance = this.eventComponent.isRecurrenceException()
 				logger.debug('[Editor] Event loaded successfully')
 			} catch (error) {
 				logger.error('[Editor] Error loading event:', { error })
@@ -604,10 +699,34 @@ export default {
 			}
 		},
 		/**
-		 * Require recurrence changes to apply to this and future occurrences.
+		 * Chooses which occurrences the upcoming changes apply to
+		 *
+		 * @param {string} mode Edit mode: 'occurrence', 'future', or 'series'
 		 */
-		requireFutureUpdate() {
-			this.requiresFutureUpdate = true
+		beginEdit(mode) {
+			this.calendarObjectInstanceStore.beginEdit({
+				mode,
+				isReadOnly: this.isReadOnly,
+				isViewedByAttendee: this.isViewedByAttendee,
+			})
+		},
+		/**
+		 * Asks the user to confirm removing recurrence-exceptions
+		 *
+		 * @param {number} count Number of recurrence-exceptions that would be removed
+		 * @return {Promise<boolean>} Whether the user confirmed
+		 */
+		confirmOrphanedExceptionsRemoval(count) {
+			return new Promise((resolve) => {
+				this.orphanedExceptionsConfirmation = { count, resolve }
+			})
+		},
+		/**
+		 * @param {boolean} confirmed Whether the user confirmed removing the recurrence-exceptions
+		 */
+		resolveOrphanedExceptionsConfirmation(confirmed) {
+			this.orphanedExceptionsConfirmation?.resolve(confirmed)
+			this.orphanedExceptionsConfirmation = null
 		},
 		/**
 		 * Closes the editor and returns to normal calendar-view
@@ -680,8 +799,8 @@ export default {
 			this.cancel(false)
 		},
 		keyboardSaveEvent() {
-			if (!this.isRecurringInstance && this.canUpdate('occurrence')) {
-				this.saveAndLeave('occurrence')
+			if (this.canSave) {
+				this.saveAndLeave()
 			}
 		},
 		keyboardDeleteEvent() {
@@ -695,21 +814,17 @@ export default {
 			}
 		},
 		/**
-		 * Saves a calendar-object
+		 * Saves a calendar-object in the chosen edit mode
 		 *
-		 * @param {string} scope Modification scope: 'occurrence', 'future', or 'series'
-		 * @return {Promise<void>}
+		 * @return {Promise<boolean>} false if the user cancelled saving
 		 */
-		async save(scope = 'occurrence') {
+		async save() {
 			if (!this.calendarObject) {
 				logger.error('Calendar-object not found')
-				return
+				return true
 			}
-			if (this.requiresFutureUpdate) {
-				scope = 'future'
-			}
-			if (!this.canUpdate(scope)) {
-				return
+			if (!this.canSave) {
+				return true
 			}
 
 			// If this is a new event, mark it as dirty so that it is saved even when no changes were made
@@ -718,11 +833,15 @@ export default {
 				this.calendarObjectInstance.eventComponent.markDirty()
 			}
 
+			const orphanedExceptions = this.calendarObjectInstanceStore.getOrphanedRecurrenceExceptions()
+			if (orphanedExceptions.length > 0 && !(await this.confirmOrphanedExceptionsRemoval(orphanedExceptions.length))) {
+				return false
+			}
+
 			this.isLoading = true
 			this.isSaving = true
 			try {
 				await this.calendarObjectInstanceStore.saveCalendarObjectInstance({
-					scope,
 					calendarId: this.calendarId,
 				})
 			} catch (error) {
@@ -736,51 +855,19 @@ export default {
 				this.isLoading = false
 				this.isSaving = false
 			}
-		},
 
-		/**
-		 * Returns whether the current user can update the event with the given scope.
-		 *
-		 * @param {string} scope Modification scope: 'occurrence', 'future', or 'series'
-		 * @return {boolean}
-		 */
-		canUpdate(scope) {
-			if (!this.calendarObject || this.isReadOnly || this.isLoading) {
-				return false
-			}
-			if (this.isNew) {
-				return scope === 'occurrence'
-			}
-			if (!this.calendarObject.existsOnServer) {
-				return false
-			}
-			if (this.requiresFutureUpdate) {
-				return scope === 'future'
-			}
-			if (!this.isRecurringInstance) {
-				return scope === 'occurrence'
-			}
-			if ((scope === 'series' || scope === 'future') && this.isEditingExceptionInstance) {
-				return false
-			}
-			if (this.isViewedByAttendee) {
-				return scope === 'series' || (this.isEditingExceptionInstance && scope === 'occurrence')
-			}
-			if (!this.isEditingExceptionInstance && this.isEditingBaseInstance && scope !== 'series') {
-				return false
-			}
-
-			return ['occurrence', 'future', 'series'].includes(scope)
+			return true
 		},
 
 		/**
 		 * Saves a calendar-object and closes the editor
 		 *
-		 * @param {string} scope Modification scope: 'occurrence', 'future', or 'series'
 		 * @return {Promise<void>}
 		 */
-		async saveAndLeave(scope = 'occurrence') {
-			await this.save(scope)
+		async saveAndLeave() {
+			if (!(await this.save())) {
+				return
+			}
 			this.requiresActionOnRouteLeave = false
 			this.closeEditor()
 		},
@@ -827,6 +914,7 @@ export default {
 
 		/**
 		 * Returns whether the current user can delete the event with the given scope.
+		 * Recurring occurrences follow the same rules as the edit modes.
 		 *
 		 * @param {string} scope Deletion scope: 'occurrence', 'future', or 'series'
 		 * @return {boolean}
@@ -838,17 +926,8 @@ export default {
 			if (!this.isRecurringInstance) {
 				return scope === 'occurrence'
 			}
-			if ((scope === 'series' || scope === 'future') && this.isEditingExceptionInstance) {
-				return false
-			}
-			if (this.isViewedByAttendee) {
-				return scope === 'series' || (this.isEditingExceptionInstance && scope === 'occurrence')
-			}
-			if (!this.isEditingExceptionInstance && this.isEditingBaseInstance && scope !== 'series') {
-				return false
-			}
 
-			return ['occurrence', 'future', 'series'].includes(scope)
+			return this.allowedEditModes.includes(scope)
 		},
 
 		/**
@@ -867,8 +946,15 @@ export default {
 			}
 
 			this.isLoading = true
-			await this.calendarObjectInstanceStore.deleteCalendarObjectInstance({ scope })
-			this.isLoading = false
+			try {
+				await this.calendarObjectInstanceStore.deleteCalendarObjectInstance({
+					scope,
+					isReadOnly: this.isReadOnly,
+					isViewedByAttendee: this.isViewedByAttendee,
+				})
+			} finally {
+				this.isLoading = false
+			}
 		},
 
 		/**
@@ -1024,9 +1110,7 @@ export default {
 			this.error = null
 			this.calendarId = null
 			this.requiresActionOnRouteLeave = true
-			this.requiresFutureUpdate = false
-			this.isEditingBaseInstance = false
-			this.isEditingExceptionInstance = false
+			this.orphanedExceptionsConfirmation = null
 		},
 		/**
 		 * This function returns a promise that resolves
@@ -1108,8 +1192,6 @@ export default {
 					await vm.loadingCalendars()
 					await vm.calendarObjectInstanceStore.getCalendarObjectInstanceByObjectIdAndRecurrenceId({ objectId, recurrenceId })
 					vm.calendarId = vm.calendarObject.calendarId
-					vm.isEditingBaseInstance = isBaseOccurrence(vm.calendarObject, vm.eventComponent)
-					vm.isEditingExceptionInstance = vm.eventComponent.isRecurrenceException()
 				} catch (error) {
 					logger.debug(error)
 					vm.isError = true
@@ -1159,10 +1241,11 @@ export default {
 				return
 			}
 
-			this.isLoading = true
-
 			try {
-				await this.save()
+				if (!(await this.save())) {
+					next(false)
+					return
+				}
 			} catch (error) {
 				logger.debug(error)
 				next(false)
@@ -1188,8 +1271,6 @@ export default {
 				await this.loadingCalendars()
 				await this.calendarObjectInstanceStore.getCalendarObjectInstanceByObjectIdAndRecurrenceId({ objectId, recurrenceId })
 				this.calendarId = this.calendarObject.calendarId
-				this.isEditingBaseInstance = isBaseOccurrence(this.calendarObject, this.eventComponent)
-				this.isEditingExceptionInstance = this.eventComponent.isRecurrenceException()
 			} catch (error) {
 				logger.debug(error)
 				this.isError = true
@@ -1217,8 +1298,10 @@ export default {
 
 		try {
 			if ((from.name !== 'NewPopoverView' || to.name !== 'EditPopoverView')
-				&& (from.name !== 'NewPopoverView' || to.name !== 'EditFullView')) {
-				await this.save()
+				&& (from.name !== 'NewPopoverView' || to.name !== 'EditFullView')
+				&& !(await this.save())) {
+				next(false)
+				return
 			}
 			next()
 		} catch (error) {

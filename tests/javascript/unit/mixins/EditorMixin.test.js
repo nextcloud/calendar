@@ -49,212 +49,252 @@ describe('mixins/EditorMixin test suite', () => {
 			[{ isLoading: true }, 'occurrence', false],
 			[{ isRecurringInstance: false }, 'occurrence', true],
 			[{ isRecurringInstance: false }, 'series', false],
-			[{ isRecurringInstance: true }, 'occurrence', true],
-			[{ isRecurringInstance: true }, 'future', true],
-			[{ isRecurringInstance: true }, 'series', true],
-			[{ isRecurringInstance: true, isViewedByAttendee: true }, 'occurrence', false],
-			[{ isRecurringInstance: true, isViewedByAttendee: true }, 'future', false],
-			[{ isRecurringInstance: true, isViewedByAttendee: true }, 'series', true],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isViewedByAttendee: true }, 'occurrence', true],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isViewedByAttendee: true }, 'future', false],
-			// An existing exception has nothing of its own to delete "the rest of the series"
-			// from - only "this occurrence" (the exception itself) applies here, regardless
-			// of viewer role.
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true }, 'occurrence', true],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true }, 'future', false],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true }, 'series', false],
-			// The primary occurrence IS the whole series - deleting "just this occurrence"
-			// or "this and future" doesn't offer anything meaningfully different from
-			// deleting "the whole series" here (for the organizer; an attendee's own
-			// RSVP scope is unrelated and stays governed by isViewedByAttendee above).
-			[{ isRecurringInstance: true, isEditingBaseInstance: true }, 'occurrence', false],
-			[{ isRecurringInstance: true, isEditingBaseInstance: true }, 'future', false],
-			[{ isRecurringInstance: true, isEditingBaseInstance: true }, 'series', true],
-			// isEditingBaseInstance is purely position-based, so it can also be true for an
-			// exception that happens to sit at the primary occurrence's own position - the
-			// exception check must stay the sole authority there, not this one, so
-			// "occurrence" (the only scope an exception allows) must not get blocked too.
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isEditingBaseInstance: true }, 'occurrence', true],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isEditingBaseInstance: true }, 'series', false],
-		])('restricts deletion by availability, recurrence, and attendee state', (overrides, scope, expected) => {
+		])('restricts deletion by availability and recurrence', (overrides, scope, expected) => {
 			const vm = {
 				calendarObject: { existsOnServer: true },
 				isReadOnly: false,
 				isLoading: false,
 				isRecurringInstance: false,
-				isEditingExceptionInstance: false,
-				isEditingBaseInstance: false,
-				isViewedByAttendee: false,
+				allowedEditModes: ['occurrence', 'future', 'series'],
 				...overrides,
+			}
+			expect(EditorMixin.methods.canDelete.call(vm, scope)).toBe(expected)
+		})
+
+		it.each([
+			[['occurrence', 'future', 'series'], 'future', true],
+			[['occurrence', 'series'], 'occurrence', true],
+			[['occurrence', 'series'], 'future', false],
+			[['series'], 'occurrence', false],
+			[['series'], 'series', true],
+		])('allows a recurring occurrence with edit modes %o to be deleted with scope %s: %s', (allowedEditModes, scope, expected) => {
+			const vm = {
+				calendarObject: { existsOnServer: true },
+				isReadOnly: false,
+				isLoading: false,
+				isRecurringInstance: true,
+				allowedEditModes,
 			}
 			expect(EditorMixin.methods.canDelete.call(vm, scope)).toBe(expected)
 		})
 	})
 
 	describe('delete', () => {
-		it('does not execute a disallowed deletion mode', async () => {
-			const deleteCalendarObjectInstance = vi.fn()
-			const vm = {
+		/**
+		 * @param {boolean} canDelete Whether the deletion is allowed
+		 * @param {Function} deleteCalendarObjectInstance Store action mock
+		 * @return {object} The component instance
+		 */
+		function setUpVm(canDelete, deleteCalendarObjectInstance) {
+			return {
 				calendarObject: {},
-				canDelete: vi.fn().mockReturnValue(false),
+				isReadOnly: false,
+				isViewedByAttendee: false,
+				canDelete: vi.fn().mockReturnValue(canDelete),
 				calendarObjectInstanceStore: { deleteCalendarObjectInstance },
 				isLoading: false,
 			}
+		}
+
+		it('does not execute a disallowed deletion scope', async () => {
+			const vm = setUpVm(false, vi.fn())
 
 			await EditorMixin.methods.delete.call(vm, 'occurrence')
 
-			expect(deleteCalendarObjectInstance).not.toHaveBeenCalled()
+			expect(vm.calendarObjectInstanceStore.deleteCalendarObjectInstance).not.toHaveBeenCalled()
 			expect(vm.isLoading).toBe(false)
 		})
 
-		it('executes an allowed deletion mode', async () => {
-			const deleteCalendarObjectInstance = vi.fn().mockResolvedValue()
-			const vm = {
-				calendarObject: {},
-				canDelete: vi.fn().mockReturnValue(true),
-				calendarObjectInstanceStore: { deleteCalendarObjectInstance },
-				isLoading: false,
-			}
+		it('executes an allowed deletion scope with the viewer state', async () => {
+			const vm = setUpVm(true, vi.fn().mockResolvedValue())
 
 			await EditorMixin.methods.delete.call(vm, 'series')
 
-			expect(deleteCalendarObjectInstance).toHaveBeenCalledWith({ scope: 'series' })
+			expect(vm.calendarObjectInstanceStore.deleteCalendarObjectInstance).toHaveBeenCalledWith({
+				scope: 'series',
+				isReadOnly: false,
+				isViewedByAttendee: false,
+			})
+			expect(vm.isLoading).toBe(false)
+		})
+
+		it('stops loading when the deletion fails', async () => {
+			const vm = setUpVm(true, vi.fn().mockRejectedValue(new Error('Failed')))
+
+			await expect(EditorMixin.methods.delete.call(vm, 'series')).rejects.toThrow()
 			expect(vm.isLoading).toBe(false)
 		})
 	})
 
-	describe('canUpdate', () => {
+	describe('saveButtonLabel', () => {
 		it.each([
-			[{ calendarObject: null }, 'occurrence', false],
-			[{ calendarObject: { existsOnServer: false } }, 'occurrence', false],
-			[{ isReadOnly: true }, 'occurrence', false],
-			[{ isLoading: true }, 'occurrence', false],
-			[{ isNew: true }, 'occurrence', true],
-			[{ isNew: true }, 'series', false],
-			[{ requiresFutureUpdate: true }, 'occurrence', false],
-			[{ requiresFutureUpdate: true }, 'future', true],
-			[{ isRecurringInstance: false }, 'occurrence', true],
-			[{ isRecurringInstance: false }, 'series', false],
-			[{ isRecurringInstance: true }, 'occurrence', true],
-			[{ isRecurringInstance: true }, 'future', true],
-			[{ isRecurringInstance: true }, 'series', true],
-			[{ isRecurringInstance: true, isViewedByAttendee: true }, 'occurrence', false],
-			[{ isRecurringInstance: true, isViewedByAttendee: true }, 'future', false],
-			[{ isRecurringInstance: true, isViewedByAttendee: true }, 'series', true],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isViewedByAttendee: true }, 'occurrence', true],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isViewedByAttendee: true }, 'future', false],
-			// An existing exception never carries its own RRULE/RDATE/EXDATE, so neither
-			// "series" nor "future" (which also needs a recurrence rule to split off of)
-			// is offered while editing one - regardless of viewer role.
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true }, 'occurrence', true],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true }, 'future', false],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true }, 'series', false],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isViewedByAttendee: true }, 'series', false],
-			// The primary occurrence IS the whole series - "this occurrence" and "this and
-			// future" aren't offered there, only "series" (for the organizer; an attendee's
-			// own RSVP scope is unrelated and stays governed by isViewedByAttendee above).
-			[{ isRecurringInstance: true, isEditingBaseInstance: true }, 'occurrence', false],
-			[{ isRecurringInstance: true, isEditingBaseInstance: true }, 'future', false],
-			[{ isRecurringInstance: true, isEditingBaseInstance: true }, 'series', true],
-			// isEditingBaseInstance is purely position-based, so it can also be true for an
-			// exception that happens to sit at the primary occurrence's own position - the
-			// exception check must stay the sole authority there, not this one, so
-			// "occurrence" (the only scope an exception allows) must not get blocked too.
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isEditingBaseInstance: true }, 'occurrence', true],
-			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isEditingBaseInstance: true }, 'series', false],
-		])('restricts updates by availability, recurrence, and attendee state', (overrides, scope, expected) => {
+			[true, 'Save'],
+			[false, 'Update'],
+		])('when the event is new: %s, is labelled %s', (isNew, label) => {
+			expect(EditorMixin.computed.saveButtonLabel.call({ isNew })).toBe(label)
+		})
+	})
+
+	describe('canSave', () => {
+		it.each([
+			[{ calendarObject: null }, false],
+			[{ isReadOnly: true }, false],
+			[{ isLoading: true }, false],
+			[{ editMode: null }, false],
+			[{ calendarObject: { existsOnServer: false } }, false],
+			[{ calendarObject: { existsOnServer: false }, isNew: true }, true],
+			[{}, true],
+		])('requires a writable, loaded event with a chosen edit mode', (overrides, expected) => {
 			const vm = {
 				calendarObject: { existsOnServer: true },
 				isReadOnly: false,
 				isLoading: false,
 				isNew: false,
-				requiresFutureUpdate: false,
-				isRecurringInstance: false,
-				isEditingExceptionInstance: false,
-				isEditingBaseInstance: false,
-				isViewedByAttendee: false,
+				editMode: 'occurrence',
 				...overrides,
 			}
-			expect(EditorMixin.methods.canUpdate.call(vm, scope)).toBe(expected)
+			expect(EditorMixin.computed.canSave.call(vm)).toBe(expected)
 		})
 	})
 
-	describe('requireFutureUpdate', () => {
-		it('marks future updates as required', () => {
-			const vm = { requiresFutureUpdate: false }
-
-			EditorMixin.methods.requireFutureUpdate.call(vm)
-
-			expect(vm.requiresFutureUpdate).toBe(true)
+	describe('canModifyCalendar and canModifyRecurrence', () => {
+		it.each([
+			[null, false, false],
+			['occurrence', false, false],
+			['future', false, true],
+			['series', true, true],
+		])('in mode %s allow changing the calendar: %s, the recurrence: %s', (editMode, canModifyCalendar, canModifyRecurrence) => {
+			expect(EditorMixin.computed.canModifyCalendar.call({ editMode })).toBe(canModifyCalendar)
+			expect(EditorMixin.computed.canModifyRecurrence.call({ editMode })).toBe(canModifyRecurrence)
 		})
 	})
 
-	describe('created', () => {
-		it('marks a new event as its own master item', async () => {
+	describe('allowedEditModes', () => {
+		it('asks the store with the viewer state', () => {
+			const getAllowedEditModes = vi.fn().mockReturnValue(['series'])
 			const vm = {
-				isWidget: false,
-				isLoading: true,
-				isEditingBaseInstance : false,
-				calendarId: null,
-				$route: { name: 'NewFullView', params: { allDay: '0', dtstart: '1000', dtend: '2000' } },
-				settingsStore: { getResolvedTimezone: 'UTC' },
-				calendarObjectInstanceStore: {
-					getCalendarObjectInstanceForNewEvent: vi.fn().mockResolvedValue(),
-				},
-				loadingCalendars: vi.fn().mockResolvedValue(),
-				addDelegatorAsAttendeeIfNeeded: vi.fn(),
-				calendarObject: { calendarId: 'calendar-1' },
-				selectedCalendar: {},
+				isReadOnly: false,
+				isViewedByAttendee: true,
+				calendarObjectInstanceStore: { getAllowedEditModes },
 			}
 
-			await EditorMixin.created.call(vm)
+			expect(EditorMixin.computed.allowedEditModes.call(vm)).toEqual(['series'])
+			expect(getAllowedEditModes).toHaveBeenCalledWith({ isReadOnly: false, isViewedByAttendee: true })
+		})
+	})
 
-			// Without this, a recurrence-rule change on a brand new event is
-			// wrongly treated as requiring a future-only update, which a new
-			// event can never satisfy, silently blocking the save.
-			expect(vm.isEditingBaseInstance ).toBe(true)
+	describe('editModeOptions', () => {
+		it('labels each allowed mode in order', () => {
+			const options = EditorMixin.computed.editModeOptions.call({ allowedEditModes: ['occurrence', 'future', 'series'] })
+
+			expect(options.map((option) => option.mode)).toEqual(['occurrence', 'future', 'series'])
+			expect(options.map((option) => option.label)).toEqual([
+				'Edit this occurrence',
+				'Edit this and future occurrences',
+				'Edit entire series',
+			])
+		})
+	})
+
+	describe('editModeHint', () => {
+		it('is only shown for recurring events with a chosen mode', () => {
+			const recurring = { isPartOfRecurrenceSet: () => true }
+			const single = { isPartOfRecurrenceSet: () => false }
+
+			expect(EditorMixin.computed.editModeHint.call({ selectedInstance: single, editMode: 'series' })).toBeNull()
+			expect(EditorMixin.computed.editModeHint.call({ selectedInstance: recurring, editMode: null })).toBeNull()
+			expect(EditorMixin.computed.editModeHint.call({ selectedInstance: recurring, editMode: 'occurrence' })).toBe('Changes apply to this occurrence only')
+		})
+	})
+
+	describe('beginEdit', () => {
+		it('passes the viewer state to the store', () => {
+			const beginEdit = vi.fn()
+			const vm = {
+				isReadOnly: false,
+				isViewedByAttendee: false,
+				calendarObjectInstanceStore: { beginEdit },
+			}
+
+			EditorMixin.methods.beginEdit.call(vm, 'future')
+
+			expect(beginEdit).toHaveBeenCalledWith({ mode: 'future', isReadOnly: false, isViewedByAttendee: false })
 		})
 	})
 
 	describe('save', () => {
-		it('does not execute a disallowed update scope', async () => {
-			const saveCalendarObjectInstance = vi.fn()
+		/**
+		 * @param {object} overrides Properties to override
+		 * @return {object} The component instance
+		 */
+		function setUpVm(overrides = {}) {
 			const vm = {
 				calendarObject: {},
-				requiresFutureUpdate: false,
-				canUpdate: vi.fn().mockReturnValue(false),
-				calendarObjectInstanceStore: { saveCalendarObjectInstance },
+				calendarId: 'calendar-1',
+				canSave: true,
+				isNew: false,
 				isLoading: false,
 				isSaving: false,
+				calendarObjectInstance: { eventComponent: { markDirty: vi.fn() } },
+				calendarObjectInstanceStore: {
+					getOrphanedRecurrenceExceptions: vi.fn().mockReturnValue([]),
+					saveCalendarObjectInstance: vi.fn().mockResolvedValue(),
+				},
+				orphanedExceptionsConfirmation: null,
+				...overrides,
 			}
+			vm.confirmOrphanedExceptionsRemoval = EditorMixin.methods.confirmOrphanedExceptionsRemoval.bind(vm)
+			return vm
+		}
 
-			await EditorMixin.methods.save.call(vm, 'occurrence')
+		it('does nothing but allows leaving when saving is not possible', async () => {
+			const vm = setUpVm({ canSave: false })
 
-			expect(saveCalendarObjectInstance).not.toHaveBeenCalled()
+			await expect(EditorMixin.methods.save.call(vm)).resolves.toBe(true)
+			expect(vm.calendarObjectInstanceStore.saveCalendarObjectInstance).not.toHaveBeenCalled()
+		})
+
+		it('saves in the chosen mode', async () => {
+			const vm = setUpVm()
+
+			await expect(EditorMixin.methods.save.call(vm)).resolves.toBe(true)
+			expect(vm.calendarObjectInstanceStore.saveCalendarObjectInstance).toHaveBeenCalledWith({ calendarId: 'calendar-1' })
 			expect(vm.isLoading).toBe(false)
 			expect(vm.isSaving).toBe(false)
 		})
 
-		it('executes an allowed update scope', async () => {
-			const saveCalendarObjectInstance = vi.fn().mockResolvedValue()
+		it.each([
+			[false, false],
+			[true, true],
+		])('when exceptions would be removed and the user confirms: %s, it saves: %s', async (confirmed, saved) => {
+			const vm = setUpVm()
+			vm.calendarObjectInstanceStore.getOrphanedRecurrenceExceptions.mockReturnValue([{}, {}])
+
+			const result = EditorMixin.methods.save.call(vm)
+			await vi.waitFor(() => expect(vm.orphanedExceptionsConfirmation?.count).toBe(2))
+			EditorMixin.methods.resolveOrphanedExceptionsConfirmation.call(vm, confirmed)
+
+			await expect(result).resolves.toBe(saved)
+			expect(vm.orphanedExceptionsConfirmation).toBeNull()
+			expect(vm.calendarObjectInstanceStore.saveCalendarObjectInstance).toHaveBeenCalledTimes(saved ? 1 : 0)
+		})
+	})
+
+	describe('saveAndLeave', () => {
+		it.each([
+			[true, true],
+			[false, false],
+		])('when saving returns %s, it closes the editor: %s', async (saved, closed) => {
 			const vm = {
-				calendarObject: {},
-				calendarId: 'calendar-1',
-				requiresFutureUpdate: false,
-				canUpdate: vi.fn().mockReturnValue(true),
-				calendarObjectInstanceStore: { saveCalendarObjectInstance },
-				isLoading: false,
-				isSaving: false,
+				requiresActionOnRouteLeave: true,
+				save: vi.fn().mockResolvedValue(saved),
+				closeEditor: vi.fn(),
 			}
 
-			await EditorMixin.methods.save.call(vm, 'series')
+			await EditorMixin.methods.saveAndLeave.call(vm)
 
-			expect(saveCalendarObjectInstance).toHaveBeenCalledWith({
-				scope: 'series',
-				calendarId: 'calendar-1',
-			})
-			expect(vm.isLoading).toBe(false)
-			expect(vm.isSaving).toBe(false)
+			expect(vm.closeEditor).toHaveBeenCalledTimes(closed ? 1 : 0)
+			expect(vm.requiresActionOnRouteLeave).toBe(!closed)
 		})
 	})
 
@@ -312,19 +352,13 @@ describe('mixins/EditorMixin test suite', () => {
 	})
 
 	describe('keyboardSaveEvent', () => {
-		it('does not save when read-only or editing a recurrence exception', () => {
+		it('saves only when saving is possible', () => {
 			const saveAndLeave = vi.fn()
-			EditorMixin.methods.keyboardSaveEvent.call({ isRecurringInstance: false, canUpdate: () => false, saveAndLeave })
-			EditorMixin.methods.keyboardSaveEvent.call({ isRecurringInstance: true, canUpdate: () => true, saveAndLeave })
-
+			EditorMixin.methods.keyboardSaveEvent.call({ canSave: false, saveAndLeave })
 			expect(saveAndLeave).not.toHaveBeenCalled()
-		})
 
-		it('saves when allowed', () => {
-			const saveAndLeave = vi.fn()
-			EditorMixin.methods.keyboardSaveEvent.call({ isRecurringInstance: false, canUpdate: () => true, saveAndLeave })
-
-			expect(saveAndLeave).toHaveBeenCalledWith('occurrence')
+			EditorMixin.methods.keyboardSaveEvent.call({ canSave: true, saveAndLeave })
+			expect(saveAndLeave).toHaveBeenCalledWith()
 		})
 	})
 
