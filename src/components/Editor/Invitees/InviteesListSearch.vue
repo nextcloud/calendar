@@ -38,18 +38,18 @@
 					:displayName="option.commonName" />
 
 				<div class="invitees-search-list-item__label">
-					<div>
+					<div class="invitees-search-list-item__name">
 						{{ option.commonName }}
 					</div>
-					<div v-if="option.email !== option.commonName && option.type !== 'circle' && option.type !== 'contactsgroup'">
+					<div v-if="option.email !== option.commonName && option.type !== 'circle' && option.type !== 'contactsgroup'" class="invitees-search-list-item__secondary">
 						{{ option.email }}
 					</div>
-					<div v-if="option.type === 'circle' || option.type === 'contactsgroup'">
+					<div v-if="option.type === 'circle' || option.type === 'contactsgroup'" class="invitees-search-list-item__secondary">
 						{{ option.subtitle }}
 					</div>
 					<div v-else-if="option.looksLikeMailingList" class="invitees-search-list-item__warning">
-						<AlertCircleOutline :size="14" />
-						{{ $t('calendar', 'This might be a mailing list. Invitations will not work.') }}
+						<AlertCircleOutline class="invitees-search-list-item__warning-icon" :size="14" />
+						{{ $t('calendar', 'List subscribers cannot accept invites.') }}
 					</div>
 				</div>
 			</div>
@@ -338,13 +338,5 @@ export default {
 
 :deep(.vs__search::placeholder) {
 	text-overflow: ellipsis;
-
-}
-
-.invitees-search-list-item__warning {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	color: var(--color-warning);
 }
 </style>

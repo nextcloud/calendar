@@ -24,7 +24,7 @@
 						:disableTooltip="true"
 						:displayName="option.displayName" />
 					<div class="resource-search-list-item__label resource-search-list-item__label--single-email">
-						<div>
+						<div class="resource-search-list-item__name">
 							{{ option.displayName }}
 							<span
 								v-if="!isAvailable"
@@ -32,7 +32,7 @@
 								({{ formatAvailability(option.isAvailable) }})
 							</span>
 						</div>
-						<div :name="option.subLine">
+						<div :name="option.subLine" class="resource-search-list-item__secondary">
 							{{ option.subLine }}
 						</div>
 					</div>
