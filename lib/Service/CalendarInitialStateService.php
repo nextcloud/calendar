@@ -70,7 +70,9 @@ class CalendarInitialStateService {
 		$publicCalendars = $this->config->getAppValue($this->appName, 'publicCalendars', '');
 
 		$tasksEnabled = $this->appManager->isEnabledForUser('tasks');
-		$photosEnabled = $this->appManager->isEnabledForUser('photos');
+		// Photos 9 (Nextcloud 36) lists photos by date, and the server ships the viewer
+		$photosEnabled = $this->appManager->isEnabledForUser('photos')
+			&& version_compare($this->appManager->getAppVersion('photos'), '9.0.0-dev', '>=');
 
 		$calendarFederationEnabled = $this->appConfig->getValueBool(
 			'dav',

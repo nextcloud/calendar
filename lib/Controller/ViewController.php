@@ -11,7 +11,6 @@ namespace OCA\Calendar\Controller;
 use OC\App\CompareVersion;
 use OCA\Calendar\Service\CalendarInitialStateService;
 use OCA\Calendar\Service\EventEditorIntegrationService;
-use OCA\Viewer\Event\LoadViewer;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
@@ -19,11 +18,13 @@ use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\TemplateResponse;
-use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IRequest;
 
 class ViewController extends Controller {
+
+	/** @var IAppManager */
+	private $appManager;
 
 	/** @var CompareVersion */
 	private $compareVersion;
@@ -34,8 +35,6 @@ class ViewController extends Controller {
 		private IConfig $config,
 		private CalendarInitialStateService $calendarInitialStateService,
 		private EventEditorIntegrationService $eventEditorIntegrationService,
-		private IAppManager $appManager,
-		private IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -52,10 +51,6 @@ class ViewController extends Controller {
 
 		$this->calendarInitialStateService->run();
 		$this->eventEditorIntegrationService->dispatchBeforeLoadedEvent();
-		// Photos from the Photos app open in the viewer
-		if (class_exists(LoadViewer::class) && $this->appManager->isEnabledForUser('photos')) {
-			$this->eventDispatcher->dispatchTyped(new LoadViewer());
-		}
 		return new TemplateResponse($this->appName, 'main');
 	}
 

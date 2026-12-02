@@ -159,10 +159,11 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['photos', null, true],
 				['circles', null, false],
 			]);
-		$this->appManager->expects(self::exactly(2))
+		$this->appManager->expects(self::exactly(3))
 			->method('getAppVersion')
 			->willReturnMap([
 				['spreed', true, '12.0.0'],
+				['photos', true, '9.0.0'],
 				['circles', true, '22.0.0'],
 			]);
 		$this->appointmentContfigService->expects(self::once())
@@ -280,10 +281,11 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['photos', null, true],
 				['circles', null, false],
 			]);
-		$this->appManager->expects(self::exactly(2))
+		$this->appManager->expects(self::exactly(3))
 			->method('getAppVersion')
 			->willReturnMap([
 				['spreed', true, '12.0.0'],
+				['photos', true, '9.0.0'],
 				['circles', true, '22.0.0'],
 			]);
 		$this->resourceManager->expects(self::once())
@@ -407,10 +409,11 @@ class CalendarInitialStateServiceTest extends TestCase {
 				['photos', null, true],
 				['circles', null, false],
 			]);
-		$this->appManager->expects(self::exactly(2))
+		$this->appManager->expects(self::exactly(3))
 			->method('getAppVersion')
 			->willReturnMap([
 				['spreed', true, '11.3.0'],
+				['photos', true, '9.0.0'],
 				['circles', true, '22.0.0'],
 			]);
 		$this->appointmentContfigService->expects(self::once())
@@ -475,5 +478,50 @@ class CalendarInitialStateServiceTest extends TestCase {
 			['month', 'dayGridMonth'],
 			['dayGridMonth', 'dayGridMonth'],
 		];
+	}
+
+	public static function dataPhotosEnabled(): array {
+		return [
+			'Photos 9' => [true, '9.0.0', true],
+			'Photos 9 in development' => [true, '9.0.0-dev.0', true],
+			'Photos 8, without the photos by date' => [true, '8.0.0', false],
+			'Photos disabled' => [false, '9.0.0', false],
+		];
+	}
+
+	/**
+	 * @dataProvider dataPhotosEnabled
+	 */
+	public function testRunPhotosEnabled(bool $enabled, string $version, bool $expected): void {
+		$this->service = new CalendarInitialStateService(
+			$this->appName,
+			$this->initialStateService,
+			$this->appManager,
+			$this->config,
+			$this->appConfig,
+			$this->appointmentContfigService,
+			$this->compareVersion,
+			$this->userId,
+			$this->resourceManager,
+			$this->roomManager,
+			$this->queue,
+			$this->groupManager,
+			$this->userManager,
+		);
+		$this->config->method('getAppValue')->willReturnArgument(2);
+		$this->config->method('getUserValue')->willReturnArgument(3);
+		$this->appManager->method('isEnabledForUser')->willReturnCallback(fn (string $app) => $app === 'photos' && $enabled);
+		$this->appManager->method('getAppVersion')->willReturnCallback(fn (string $app) => $app === 'photos' ? $version : '1.0.0');
+		$this->appointmentContfigService->method('getAllAppointmentConfigurations')->willReturn([]);
+		$states = [];
+		$this->initialStateService->method('provideInitialState')
+			->willReturnCallback(function (string $key, $value) use (&$states): void {
+				$states[$key] = $value;
+			});
+
+		$this->service->run();
+
+		$this->assertSame($expected, $states['photos_enabled']);
+		$this->assertTrue($states['show_photos']);
 	}
 }

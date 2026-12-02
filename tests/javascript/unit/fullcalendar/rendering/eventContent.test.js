@@ -2,11 +2,23 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import { getViewer } from '@nextcloud/viewer'
 import eventContent, { fitPreviews } from '@/fullcalendar/rendering/eventContent.js'
 
 vi.mock('@nextcloud/router', () => ({
 	generateUrl: (url) => '/index.php' + url,
 }))
+vi.mock('@nextcloud/auth', () => ({
+	getCurrentUser: () => ({ uid: 'alice' }),
+}))
+vi.mock('@nextcloud/files/dav', () => ({
+	defaultRemoteURL: 'https://cloud.example/remote.php/dav',
+	defaultRootPath: '/files/alice',
+}))
+vi.mock('@nextcloud/viewer', () => {
+	const viewer = { open: vi.fn() }
+	return { getViewer: () => viewer }
+})
 
 describe('fullcalendar/eventContent test suite', () => {
 	beforeEach(() => {
@@ -17,15 +29,15 @@ describe('fullcalendar/eventContent test suite', () => {
 	})
 
 	afterEach(() => {
-		delete window.OCA
 		delete window.ResizeObserver
+		vi.clearAllMocks()
 	})
 
 	it('should use the default content for other events', () => {
 		expect(eventContent({ event: { title: 'Meeting', extendedProps: {} } })).toBe(true)
 	})
 
-	it('should show previews of photos, opening the photos of the day in the viewer', () => {
+	it('should show previews of photos, opening the photos of the day in the viewer', async () => {
 		const photos = [12, 34, 56, 78, 90].map((fileid) => ({ fileid, filename: `/Photos/${fileid}.jpg`, basename: `${fileid}.jpg`, mime: 'image/jpeg', etag: `e${fileid}` }))
 
 		const { domNodes: [link] } = eventContent({ event: { title: '5 photos', extendedProps: { photos } } })
@@ -41,28 +53,36 @@ describe('fullcalendar/eventContent test suite', () => {
 			'/index.php/core/preview?fileId=90&x=64&y=64&a=0&etag=e90',
 		])
 
-		window.OCA = { Viewer: { open: vi.fn() } }
 		const click = new MouseEvent('click', { cancelable: true, bubbles: true })
 		link.querySelectorAll('.fc-event-nc-photos__previews > img')[2].dispatchEvent(click)
 		expect(click.defaultPrevented).toBe(true)
-		expect(window.OCA.Viewer.open).toHaveBeenCalledWith({
-			path: '/Photos/56.jpg',
-			list: photos.map((photo) => ({ ...photo, hasPreview: true })),
-		})
+		await vi.waitFor(() => expect(getViewer().open).toHaveBeenCalled(), { timeout: 5000 })
+		const [nodes, node] = getViewer().open.mock.calls[0]
+		expect(nodes.map((file) => [file.fileid, file.source, file.mime])).toEqual(photos.map((photo) => [photo.fileid, `https://cloud.example/remote.php/dav/files/alice/Photos/${photo.fileid}.jpg`, 'image/jpeg']))
+		expect(node).toBe(nodes[2])
 
 		// A faded preview opens its photo
 		const faded = link.querySelector('.fc-event-nc-photos__more img')
 		faded.dataset.index = 3
 		faded.dispatchEvent(new MouseEvent('click', { cancelable: true, bubbles: true }))
-		expect(window.OCA.Viewer.open).toHaveBeenLastCalledWith(expect.objectContaining({ path: '/Photos/78.jpg' }))
+		await vi.waitFor(() => expect(getViewer().open).toHaveBeenCalledTimes(2), { timeout: 5000 })
+		expect(getViewer().open.mock.calls[1][1].fileid).toBe(78)
 	})
 
-	it('should keep the link to the file without the viewer', () => {
-		const { domNodes: [link] } = eventContent({ event: { title: '1 photo', extendedProps: { photos: [{ fileid: 12, filename: '/Photos/12.jpg', etag: 'e12' }] } } })
+	it('should fit the previews when their size changes, until they are removed', () => {
+		const photos = [{ fileid: 12, filename: '/Photos/12.jpg', etag: 'e12' }]
+		const { domNodes: [link] } = eventContent({ event: { title: '1 photo', extendedProps: { photos } } })
+		const observer = window.ResizeObserver.mock.instances[0]
+		const callback = window.ResizeObserver.mock.calls[0][0]
 
-		const click = new MouseEvent('click', { cancelable: true })
-		link.dispatchEvent(click)
-		expect(click.defaultPrevented).toBe(false)
+		document.body.append(link)
+		callback()
+		expect(link.querySelector('.fc-event-nc-photos__more').style.display).toBe('none')
+		expect(observer.disconnect).not.toHaveBeenCalled()
+
+		link.remove()
+		callback()
+		expect(observer.disconnect).toHaveBeenCalled()
 	})
 
 	describe('fitPreviews', () => {

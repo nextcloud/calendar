@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import { getCurrentUser } from '@nextcloud/auth'
 import { generateUrl } from '@nextcloud/router'
 
 // More than fit in the widest column of the day view
@@ -30,15 +31,8 @@ export default function({ event }) {
 	link.addEventListener('mousedown', (e) => e.stopPropagation())
 	link.addEventListener('touchstart', (e) => e.stopPropagation())
 	link.addEventListener('click', (e) => {
-		if (!window.OCA?.Viewer) {
-			return
-		}
 		e.preventDefault()
-		const photo = photos[Number(e.target.dataset?.index)] ?? photos[0]
-		window.OCA.Viewer.open({
-			path: photo.filename,
-			list: photos.map((photo) => ({ ...photo, hasPreview: true })),
-		})
+		openInViewer(photos, Number(e.target.dataset?.index) || 0)
 	})
 
 	const images = photos.slice(0, MAX_PREVIEWS).map((photo, index) => {
@@ -66,6 +60,31 @@ export default function({ event }) {
 	observer.observe(previews)
 
 	return { domNodes: [link] }
+}
+
+/**
+ * Open the photos of a day in the viewer, at the given one.
+ * The viewer is only loaded when needed.
+ *
+ * @param {object[]} photos All photos of the day
+ * @param {number} index The photo to open
+ */
+export async function openInViewer(photos, index) {
+	const [{ File, Permission }, { defaultRemoteURL, defaultRootPath }, { getViewer }] = await Promise.all([
+		import('@nextcloud/files'),
+		import('@nextcloud/files/dav'),
+		import('@nextcloud/viewer'),
+	])
+	const nodes = photos.map((photo) => new File({
+		id: photo.fileid,
+		source: `${defaultRemoteURL}${defaultRootPath}${photo.filename}`,
+		root: defaultRootPath,
+		mime: photo.mime,
+		owner: getCurrentUser()?.uid ?? null,
+		permissions: Permission.READ,
+		attributes: { etag: photo.etag },
+	}))
+	await getViewer().open(nodes, nodes[index] ?? nodes[0])
 }
 
 /**
