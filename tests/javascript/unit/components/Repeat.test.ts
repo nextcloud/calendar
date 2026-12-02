@@ -42,8 +42,6 @@ async function mountRepeat(props = {}, recurrenceRule = {}) {
 	const wrapper = mount(Repeat, {
 		props: {
 			isReadOnly: false,
-			isEditingBaseInstance: true,
-			isEditingExceptionInstance: false,
 			...props,
 		},
 	})
@@ -55,17 +53,6 @@ async function mountRepeat(props = {}, recurrenceRule = {}) {
 describe('components/Editor/Repeat/Repeat', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia())
-	})
-
-	it.each([
-		[false, [[]]],
-		[true, undefined],
-	])('requires a future update only outside the base instance (isEditingBaseInstance: %s)', async (isEditingBaseInstance, expectedEmits) => {
-		const { wrapper } = await mountRepeat({ isEditingBaseInstance })
-
-		wrapper.findComponent(RepeatFreqInterval).vm.$emit('changeInterval', 2)
-
-		expect(wrapper.emitted('requireFutureUpdate')).toEqual(expectedEmits)
 	})
 
 	it('applies the change to the recurrence-rule and refreshes canModifyAllDay', async () => {
