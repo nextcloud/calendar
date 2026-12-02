@@ -46,24 +46,43 @@ jobs:
         # main tracks server master, stable branches track the latest supported server version from appinfo/info.xml
         run: |
           if [ "$BRANCH" = 'main' ]; then
-            ref='refs/heads/master'
+            server_branch='master'
           else
             max_version=$(yq -p xml -oy '.info.dependencies.nextcloud."+@max-version"' appinfo/info.xml)
-            ref="refs/heads/stable${max_version}"
+            server_branch="stable${max_version}"
           fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "branch=$server_branch" >> "$GITHUB_OUTPUT"
+          echo "ref=refs/heads/$server_branch" >> "$GITHUB_OUTPUT"
+
+      # Take all assets from a running server, because the dark theme only exists as generated CSS.
+      - name: Set up Nextcloud server
+        if: steps.assets.outputs.exists == 'true'
+        uses: nextcloud/setup-server-action@34b73d5b0e3633f83a52227d00cc2a6c41d01d9a # v0.5.0
+        with:
+          nextcloud-version: ${{ steps.server-branch.outputs.branch }}
+          php-version: '8.4'
+          node-version: 'false'
+          install: true
+
+      - name: Start Nextcloud server
+        if: steps.assets.outputs.exists == 'true'
+        working-directory: nextcloud
+        run: |
+          php -S localhost:8080 > /dev/null 2>&1 &
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:8080/status.php
 
       - name: Download CSS
         if: steps.assets.outputs.exists == 'true'
         env:
-          SERVER_REF: ${{ steps.server-branch.outputs.ref }}
+          SERVER_URL: http://localhost:8080
         # Removes sourceMappingURL from downloaded files to avoid warning about missing source maps.
         # Alternatively we could pull and check in all the source maps.
         run: |
           cd "$ASSETS_DIR"
-          curl -fsSL "https://raw.githubusercontent.com/nextcloud/server/${SERVER_REF}/apps/theming/css/default.css" > apps/theming/css/default.css
-          curl -fsSL "https://raw.githubusercontent.com/nextcloud/server/${SERVER_REF}/core/css/server.css" | sed 's|/\*# sourceMappingURL=[^*]*\*/||' > core/css/server.css
-          curl -fsSL "https://raw.githubusercontent.com/nextcloud/server/${SERVER_REF}/dist/icons.css" > dist/icons.css
+          curl -fsSL "$SERVER_URL/index.php/apps/theming/theme/default.css?plain=1" > apps/theming/css/default.css
+          curl -fsSL "$SERVER_URL/index.php/apps/theming/theme/dark.css?plain=1" > apps/theming/css/dark.css
+          curl -fsSL "$SERVER_URL/core/css/server.css" | sed 's|/\*# sourceMappingURL=[^*]*\*/||' > core/css/server.css
+          curl -fsSL "$SERVER_URL/dist/icons.css" > dist/icons.css
 
       - name: Create Pull Request
         if: steps.assets.outputs.exists == 'true'
