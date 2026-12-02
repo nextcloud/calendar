@@ -4,287 +4,292 @@
 -->
 
 <template>
-	<div>
-		<div
-			v-if="showPopover && !isViewing"
-			class="modal-mask"
-			:class="{
-				'modal-mask--opaque': dark,
-				'modal-mask--light': lightBackdrop,
-			}"
-			tabindex="-1"
-			@click.self="cancel(false)" />
-		<div
-			v-if="showPopover"
-			ref="popover"
-			class="event-popover"
-			tabindex="-1"
-			role="dialog"
-			aria-modal="true"
-			:aria-label="t('calendar', 'Simple event editor')"
-			:style="{
-				...popoverStyle,
-				pointerEvents: popoverReady ? 'auto' : 'none',
-				visibility: popoverReady ? 'visible' : 'hidden',
-			}">
-			<div class="event-popover__inner edit-simple">
-				<template v-if="isLoading && !isSaving">
-					<div class="event-popover__loading">
-						<div class="icon icon-loading event-popover__loading-icon" />
-					</div>
-				</template>
+	<!-- Rendered in body so that position:fixed works relative to the viewport. NcContent can
+		have backdrop-filter applied (when a background image is set), which turns it into a containing
+		block for fixed descendants and clips them via overflow:hidden, cutting off the footer. -->
+	<Teleport to="body">
+		<div>
+			<div
+				v-if="showPopover && !isViewing"
+				class="modal-mask"
+				:class="{
+					'modal-mask--opaque': dark,
+					'modal-mask--light': lightBackdrop,
+				}"
+				tabindex="-1"
+				@click.self="cancel(false)" />
+			<div
+				v-if="showPopover"
+				ref="popover"
+				class="event-popover"
+				tabindex="-1"
+				role="dialog"
+				aria-modal="true"
+				:aria-label="t('calendar', 'Simple event editor')"
+				:style="{
+					...popoverStyle,
+					pointerEvents: popoverReady ? 'auto' : 'none',
+					visibility: popoverReady ? 'visible' : 'hidden',
+				}">
+				<div class="event-popover__inner edit-simple">
+					<template v-if="isLoading && !isSaving">
+						<div class="event-popover__loading">
+							<div class="icon icon-loading event-popover__loading-icon" />
+						</div>
+					</template>
 
-				<template v-else-if="isError">
-					<div class="event-popover__top-actions">
-						<Actions>
-							<ActionButton @click="cancel(false)">
-								<template #icon>
-									<Close :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Close') }}
-							</ActionButton>
-						</Actions>
-					</div>
-
-					<EmptyContent :name="$t('calendar', 'Event does not exist')" :description="error">
-						<template #icon>
-							<CalendarBlank decorative />
-						</template>
-					</EmptyContent>
-				</template>
-
-				<template v-else-if="calendarObjectInstance">
-					<div class="event-popover__top-actions">
-						<NcPopover v-if="isViewedByOrganizer === false" :noFocusTrap="true">
-							<template #trigger>
-								<NcButton variant="tertiary-no-background">
+					<template v-else-if="isError">
+						<div class="event-popover__top-actions">
+							<Actions>
+								<ActionButton @click="cancel(false)">
 									<template #icon>
-										<HelpCircleIcon :size="20" />
+										<Close :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Close') }}
+								</ActionButton>
+							</Actions>
+						</div>
+
+						<EmptyContent :name="$t('calendar', 'Event does not exist')" :description="error">
+							<template #icon>
+								<CalendarBlank decorative />
+							</template>
+						</EmptyContent>
+					</template>
+
+					<template v-else-if="calendarObjectInstance">
+						<div class="event-popover__top-actions">
+							<NcPopover v-if="isViewedByOrganizer === false" :noFocusTrap="true">
+								<template #trigger>
+									<NcButton variant="tertiary-no-background">
+										<template #icon>
+											<HelpCircleIcon :size="20" />
+										</template>
+									</NcButton>
+								</template>
+								<template #default>
+									<p class="warning-text">
+										{{ $t('calendar', 'Modifications will not get propagated to the organizer and other attendees') }}
+									</p>
+								</template>
+							</NcPopover>
+							<Actions>
+								<ActionButton @click="cancel(false)">
+									<template #icon>
+										<Close :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Close') }}
+								</ActionButton>
+							</Actions>
+						</div>
+
+						<!-- Header -->
+						<div class="event-popover__header">
+							<CalendarPickerHeader
+								:value="selectedCalendar"
+								:calendars="calendars"
+								:isReadOnly="isReadOnlyOrViewing || !canModifyCalendar"
+								:isViewedByAttendee="isViewedByOrganizer === false"
+								@update:value="changeCalendar" />
+
+							<PropertyTitle
+								:value="titleOrPlaceholder"
+								:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
+								:isCancelled="isCancelled"
+								@update:value="updateTitle" />
+
+							<div v-if="isCancelled" class="event-popover__cancelled">
+								{{ $t('calendar', 'This event was cancelled') }}
+							</div>
+						</div>
+
+						<!-- Content -->
+						<div class="event-popover__content">
+							<PropertyTitleTimePicker
+								:startDate="startDate"
+								:startTimezone="startTimezone"
+								:endDate="endDate"
+								:endTimezone="endTimezone"
+								:isAllDay="isAllDay"
+								:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
+								:canModifyAllDay="canModifyAllDay"
+								:userTimezone="currentUserTimezone"
+								:wrap="true"
+								@updateStartDate="updateStartDate"
+								@updateStartTime="updateStartTime"
+								@updateStartTimezone="updateStartTimezone"
+								@updateEndDate="updateEndDate"
+								@updateEndTime="updateEndTime"
+								@updateEndTimezone="updateEndTimezone"
+								@toggleAllDay="toggleAllDay" />
+
+							<div v-if="!isReadOnlyOrViewing" class="event-popover__date-options">
+								<NcCheckboxRadioSwitch
+									:modelValue="isAllDay"
+									:disabled="isViewedByOrganizer === false || isReadOnlyOrViewing || !canModifyAllDay"
+									@update:modelValue="toggleAllDayPreliminary">
+									{{ $t('calendar', 'All day') }}
+								</NcCheckboxRadioSwitch>
+								<Repeat
+									:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
+									:isEditingBaseInstance="isEditingBaseInstance"
+									:isEditingExceptionInstance="isEditingExceptionInstance"
+									@requireFutureUpdate="requireFutureUpdate" />
+							</div>
+							<div v-if="!isViewing || hasLocation" class="event-popover__location-row">
+								<PropertyText
+									:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
+									:propModel="rfcProps.location"
+									:value="location"
+									:linkifyLinks="true"
+									@update:value="updateLocation" />
+								<NcButton
+									v-if="isCreateTalkRoomButtonVisible && !isReadOnlyOrViewing"
+									variant="secondary"
+									:disabled="isCreateTalkRoomButtonDisabled"
+									:ariaLabel="t('calendar', 'Add Talk conversation')"
+									:title="t('calendar', 'Add Talk conversation')"
+									@click="openTalkModal">
+									<template #icon>
+										<IconVideo :size="20" />
 									</template>
 								</NcButton>
-							</template>
-							<template #default>
-								<p class="warning-text">
-									{{ $t('calendar', 'Modifications will not get propagated to the organizer and other attendees') }}
-								</p>
-							</template>
-						</NcPopover>
-						<Actions>
-							<ActionButton @click="cancel(false)">
-								<template #icon>
-									<Close :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Close') }}
-							</ActionButton>
-						</Actions>
-					</div>
+							</div>
+							<AddTalkModal
+								v-if="isTalkModalOpen"
+								:delegatorUserId="delegatorUserId"
+								@close="isTalkModalOpen = false"
+								@updateLocation="updateLocation"
+								@updateDescription="updateDescription" />
 
-					<!-- Header -->
-					<div class="event-popover__header">
-						<CalendarPickerHeader
-							:value="selectedCalendar"
-							:calendars="calendars"
-							:isReadOnly="isReadOnlyOrViewing || !canModifyCalendar"
-							:isViewedByAttendee="isViewedByOrganizer === false"
-							@update:value="changeCalendar" />
-
-						<PropertyTitle
-							:value="titleOrPlaceholder"
-							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
-							:isCancelled="isCancelled"
-							@update:value="updateTitle" />
-
-						<div v-if="isCancelled" class="event-popover__cancelled">
-							{{ $t('calendar', 'This event was cancelled') }}
-						</div>
-					</div>
-
-					<!-- Content -->
-					<div class="event-popover__content">
-						<PropertyTitleTimePicker
-							:startDate="startDate"
-							:startTimezone="startTimezone"
-							:endDate="endDate"
-							:endTimezone="endTimezone"
-							:isAllDay="isAllDay"
-							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
-							:canModifyAllDay="canModifyAllDay"
-							:userTimezone="currentUserTimezone"
-							:wrap="true"
-							@updateStartDate="updateStartDate"
-							@updateStartTime="updateStartTime"
-							@updateStartTimezone="updateStartTimezone"
-							@updateEndDate="updateEndDate"
-							@updateEndTime="updateEndTime"
-							@updateEndTimezone="updateEndTimezone"
-							@toggleAllDay="toggleAllDay" />
-
-						<div v-if="!isReadOnlyOrViewing" class="event-popover__date-options">
-							<NcCheckboxRadioSwitch
-								:modelValue="isAllDay"
-								:disabled="isViewedByOrganizer === false || isReadOnlyOrViewing || !canModifyAllDay"
-								@update:modelValue="toggleAllDayPreliminary">
-								{{ $t('calendar', 'All day') }}
-							</NcCheckboxRadioSwitch>
-							<Repeat
-								:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
-								:isEditingBaseInstance="isEditingBaseInstance"
-								:isEditingExceptionInstance="isEditingExceptionInstance"
-								@requireFutureUpdate="requireFutureUpdate" />
-						</div>
-						<div v-if="!isViewing || hasLocation" class="event-popover__location-row">
 							<PropertyText
-								:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
-								:propModel="rfcProps.location"
-								:value="location"
+								:isReadOnly="isReadOnlyOrViewing"
+								:propModel="rfcProps.description"
+								:value="description"
 								:linkifyLinks="true"
-								@update:value="updateLocation" />
-							<NcButton
-								v-if="isCreateTalkRoomButtonVisible && !isReadOnlyOrViewing"
-								variant="secondary"
-								:disabled="isCreateTalkRoomButtonDisabled"
-								:ariaLabel="t('calendar', 'Add Talk conversation')"
-								:title="t('calendar', 'Add Talk conversation')"
-								@click="openTalkModal">
-								<template #icon>
-									<IconVideo :size="20" />
-								</template>
-							</NcButton>
+								:isDescription="true"
+								@update:value="updateDescription" />
+
+							<InviteesList
+								v-if="!isViewing || (isViewing && hasAttendees)"
+								class="event-popover__invitees"
+								:hideButtons="true"
+								:hideErrors="true"
+								:showHeader="true"
+								:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
+								:isSharedWithMe="isSharedWithMe"
+								:calendar="selectedCalendar" />
+
+							<InvitationResponseButtons
+								v-if="isViewedByAttendee && isViewing && !isCancelled"
+								class="event-popover__response-buttons"
+								:attendee="userAsAttendee"
+								@close="closeEditorAndSkipAction" />
+
+							<div v-if="isReadOnlyOrViewing && hasAlarms" class="property-alarm-wrapper">
+								<Bell :size="20" class="property-alarm-icon" />
+								<AlarmList
+									:isReadOnly="isReadOnlyOrViewing" />
+							</div>
+							<AttachmentsList
+								v-if="!isLoading && isViewing"
+								:isReadOnly="true"
+								compact />
 						</div>
-						<AddTalkModal
-							v-if="isTalkModalOpen"
-							:delegatorUserId="delegatorUserId"
-							@close="isTalkModalOpen = false"
-							@updateLocation="updateLocation"
-							@updateDescription="updateDescription" />
 
-						<PropertyText
-							:isReadOnly="isReadOnlyOrViewing"
-							:propModel="rfcProps.description"
-							:value="description"
-							:linkifyLinks="true"
-							:isDescription="true"
-							@update:value="updateDescription" />
-
-						<InviteesList
-							v-if="!isViewing || (isViewing && hasAttendees)"
-							class="event-popover__invitees"
-							:hideButtons="true"
-							:hideErrors="true"
-							:showHeader="true"
-							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
-							:isSharedWithMe="isSharedWithMe"
-							:calendar="selectedCalendar" />
-
-						<InvitationResponseButtons
-							v-if="isViewedByAttendee && isViewing && !isCancelled"
-							class="event-popover__response-buttons"
-							:attendee="userAsAttendee"
-							@close="closeEditorAndSkipAction" />
-
-						<div v-if="isReadOnlyOrViewing && hasAlarms" class="property-alarm-wrapper">
-							<Bell :size="20" class="property-alarm-icon" />
-							<AlarmList
-								:isReadOnly="isReadOnlyOrViewing" />
+						<!-- Footer -->
+						<div class="event-popover__footer">
+							<Actions v-if="!isLoading && !isError && !isNew" :forceMenu="true">
+								<ActionButton v-if="eventLink" @click="copyEventLink()">
+									<template #icon>
+										<ContentCopy :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Copy link') }}
+								</ActionButton>
+								<ActionLink
+									v-if="!hideEventExport && hasDownloadURL"
+									:href="downloadURL">
+									<template #icon>
+										<Download :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Export') }}
+								</ActionLink>
+								<ActionButton v-if="canDuplicate" @click="duplicateEvent()">
+									<template #icon>
+										<ContentDuplicate :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Duplicate') }}
+								</ActionButton>
+								<ActionButton v-if="!isRecurringInstance && canDelete('occurrence')" @click="deleteAndLeave('occurrence')">
+									<template #icon>
+										<Delete :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Delete') }}
+								</ActionButton>
+								<ActionButton v-if="isRecurringInstance && canDelete('occurrence')" @click="deleteAndLeave('occurrence')">
+									<template #icon>
+										<Delete :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Delete this occurrence') }}
+								</ActionButton>
+								<ActionButton v-if="isRecurringInstance && canDelete('future')" @click="deleteAndLeave('future')">
+									<template #icon>
+										<Delete :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Delete this and future occurrences') }}
+								</ActionButton>
+								<ActionButton v-if="isRecurringInstance && canDelete('series')" @click="deleteAndLeave('series')">
+									<template #icon>
+										<Delete :size="20" decorative />
+									</template>
+									{{ $t('calendar', 'Delete entire series') }}
+								</ActionButton>
+							</Actions>
+							<SaveButtons
+								v-if="!isWidget"
+								class="event-popover__buttons"
+								:canUpdateOccurrence="canUpdate('occurrence')"
+								:canUpdateFuture="canUpdate('future')"
+								:canUpdateSeries="canUpdate('series')"
+								:isNew="isNew"
+								:isReadOnly="isReadOnlyOrViewing"
+								:showMoreButton="true"
+								:moreButtonType="isViewing ? 'tertiary' : undefined"
+								:disabled="isSaving"
+								@saveOccurrence="saveAndView('occurrence')"
+								@saveFuture="saveAndView('future')"
+								@saveSeries="saveAndView('series')"
+								@showMore="showMore">
+								<NcButton
+									v-if="!isReadOnly && isViewing"
+									:variant="isViewedByAttendee ? 'tertiary' : undefined"
+									@click="isViewing = false">
+									<template #icon>
+										<EditIcon :size="20" />
+									</template>
+									{{ $t('calendar', 'Edit') }}
+								</NcButton>
+							</SaveButtons>
 						</div>
-						<AttachmentsList
-							v-if="!isLoading && isViewing"
-							:isReadOnly="true"
-							compact />
-					</div>
-
-					<!-- Footer -->
-					<div class="event-popover__footer">
-						<Actions v-if="!isLoading && !isError && !isNew" :forceMenu="true">
-							<ActionButton v-if="eventLink" @click="copyEventLink()">
-								<template #icon>
-									<ContentCopy :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Copy link') }}
-							</ActionButton>
-							<ActionLink
-								v-if="!hideEventExport && hasDownloadURL"
-								:href="downloadURL">
-								<template #icon>
-									<Download :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Export') }}
-							</ActionLink>
-							<ActionButton v-if="canDuplicate" @click="duplicateEvent()">
-								<template #icon>
-									<ContentDuplicate :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Duplicate') }}
-							</ActionButton>
-							<ActionButton v-if="!isRecurringInstance && canDelete('occurrence')" @click="deleteAndLeave('occurrence')">
-								<template #icon>
-									<Delete :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Delete') }}
-							</ActionButton>
-							<ActionButton v-if="isRecurringInstance && canDelete('occurrence')" @click="deleteAndLeave('occurrence')">
-								<template #icon>
-									<Delete :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Delete this occurrence') }}
-							</ActionButton>
-							<ActionButton v-if="isRecurringInstance && canDelete('future')" @click="deleteAndLeave('future')">
-								<template #icon>
-									<Delete :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Delete this and future occurrences') }}
-							</ActionButton>
-							<ActionButton v-if="isRecurringInstance && canDelete('series')" @click="deleteAndLeave('series')">
-								<template #icon>
-									<Delete :size="20" decorative />
-								</template>
-								{{ $t('calendar', 'Delete entire series') }}
-							</ActionButton>
-						</Actions>
-						<SaveButtons
-							v-if="!isWidget"
-							class="event-popover__buttons"
-							:canUpdateOccurrence="canUpdate('occurrence')"
-							:canUpdateFuture="canUpdate('future')"
-							:canUpdateSeries="canUpdate('series')"
-							:isNew="isNew"
-							:isReadOnly="isReadOnlyOrViewing"
-							:showMoreButton="true"
-							:moreButtonType="isViewing ? 'tertiary' : undefined"
-							:disabled="isSaving"
-							@saveOccurrence="saveAndView('occurrence')"
-							@saveFuture="saveAndView('future')"
-							@saveSeries="saveAndView('series')"
-							@showMore="showMore">
-							<NcButton
-								v-if="!isReadOnly && isViewing"
-								:variant="isViewedByAttendee ? 'tertiary' : undefined"
-								@click="isViewing = false">
-								<template #icon>
-									<EditIcon :size="20" />
-								</template>
-								{{ $t('calendar', 'Edit') }}
-							</NcButton>
-						</SaveButtons>
-					</div>
-				</template>
+					</template>
+				</div>
 			</div>
+			<NcDialog
+				:open="showCancelDialog"
+				class="cancel-confirmation-dialog"
+				:name="t('calendar', 'Discard changes?')"
+				:message="t('calendar', 'Are you sure you want to discard the changes made to this event?')"
+				:buttons="cancelButtons"
+				@update:open="showCancelDialog = $event" />
+			<NcDialog
+				:open="!isViewing && needsEditScope"
+				:name="t('calendar', 'Edit recurring event')"
+				size="normal"
+				:message="t('calendar', 'Which occurrences do you want to change?')"
+				:buttons="editScopeButtons"
+				@update:open="editScopeDialogClosed" />
 		</div>
-		<NcDialog
-			:open="showCancelDialog"
-			class="cancel-confirmation-dialog"
-			:name="t('calendar', 'Discard changes?')"
-			:message="t('calendar', 'Are you sure you want to discard the changes made to this event?')"
-			:buttons="cancelButtons"
-			@update:open="showCancelDialog = $event" />
-		<NcDialog
-			:open="!isViewing && needsEditScope"
-			:name="t('calendar', 'Edit recurring event')"
-			size="normal"
-			:message="t('calendar', 'Which occurrences do you want to change?')"
-			:buttons="editScopeButtons"
-			@update:open="editScopeDialogClosed" />
-	</div>
+	</Teleport>
 </template>
 
 <script>
@@ -487,10 +492,6 @@ export default {
 			if (!newVal) {
 				this.popoverReady = false
 				this.focusOnReady = true
-			} else {
-				this.$nextTick(() => {
-					this.ensureElInDom()
-				})
 			}
 		},
 
@@ -549,9 +550,6 @@ export default {
 	},
 
 	async mounted() {
-		this.$nextTick(() => {
-			this.ensureElInDom()
-		})
 		if (this.isWidget) {
 			const objectId = this.widgetEventDetails.object
 			const recurrenceId = this.widgetEventDetails.recurrenceId
@@ -566,7 +564,7 @@ export default {
 			this.repositionPopover()
 
 			// Set up ResizeObserver to check if popover went out of bounds when content changes
-			const popoverEl = this.$el.querySelector('.event-popover')
+			const popoverEl = this.$refs.popover
 			if (popoverEl && 'ResizeObserver' in window) {
 				this.popoverResizeObserver = new ResizeObserver(() => {
 					// Debounce the resize events
@@ -579,10 +577,6 @@ export default {
 				this.popoverResizeObserver.observe(popoverEl)
 			}
 		})
-	},
-
-	updated() {
-		this.ensureElInDom()
 	},
 
 	beforeUnmount() {
@@ -603,21 +597,6 @@ export default {
 	},
 
 	methods: {
-		ensureElInDom() {
-			if (!this.$el) {
-				return
-			}
-			// Append directly to document.body so that position:fixed works relative
-			// to the viewport. NcContent can have backdrop-filter applied (when a
-			// background image is set), which turns it into a containing block for
-			// fixed descendants and clips them via overflow:hidden — cutting off the
-			// footer / save-button row.
-			if (this.$el.parentElement === document.body) {
-				return
-			}
-			document.body.appendChild(this.$el)
-		},
-
 		handleResize() {
 			// Debounce resize events
 			if (this.resizeTimeout) {
