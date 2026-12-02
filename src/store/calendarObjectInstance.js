@@ -47,6 +47,9 @@ export default defineStore('calendarObjectInstance', {
 				objectId: null,
 				recurrenceId: null,
 			},
+			// Scope chosen before editing an occurrence of a recurring event:
+			// 'occurrence', 'future', 'series' or null if not chosen (yet)
+			editScope: null,
 		}
 	},
 	actions: {
@@ -70,6 +73,7 @@ export default defineStore('calendarObjectInstance', {
 			this.calendarObjectInstance = calendarObjectInstance
 			this.existingEvent.objectId = objectId
 			this.existingEvent.recurrenceId = recurrenceId
+			this.editScope = null
 
 			if (this.calendarObjectInstance.eventComponent) {
 				this.calendarObjectInstance.eventComponent = markRaw(this.calendarObjectInstance.eventComponent)
@@ -92,6 +96,7 @@ export default defineStore('calendarObjectInstance', {
 			this.calendarObjectInstance = calendarObjectInstance
 			this.existingEvent.objectId = null
 			this.existingEvent.recurrenceId = null
+			this.editScope = null
 
 			if (this.calendarObjectInstance.eventComponent) {
 				this.calendarObjectInstance.eventComponent = markRaw(this.calendarObjectInstance.eventComponent)
@@ -104,6 +109,16 @@ export default defineStore('calendarObjectInstance', {
 			this.calendarObjectInstance = null
 			this.existingEvent.objectId = null
 			this.existingEvent.recurrenceId = null
+			this.editScope = null
+		},
+
+		/**
+		 * Set the scope chosen before editing an occurrence of a recurring event
+		 *
+		 * @param {string|null} scope Modification scope: 'occurrence', 'future', 'series' or null
+		 */
+		setEditScope(scope) {
+			this.editScope = scope
 		},
 
 		/**

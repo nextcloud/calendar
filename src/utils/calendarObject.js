@@ -43,13 +43,37 @@ function getObjectAtRecurrenceId(calendarObject, recurrenceId) {
 }
 
 /**
- * Checks whether the given event-component represents the primary (first)
- * occurrence of its recurring series, as opposed to any later occurrence.
+ * Returns the first occurrence of the recurring series the given event-component
+ * belongs to, or null if the series' base component cannot be found.
  *
  * The base component's own DTSTART is not necessarily a valid occurrence
- * itself (e.g. it may not match the RRULE's BYDAY), so this compares against
- * the actual first occurrence the recurrence-manager generates, rather than
- * the base component's raw start date.
+ * itself (e.g. it may not match the RRULE's BYDAY), so this is the actual
+ * first occurrence the recurrence-manager generates, rather than the base
+ * component's raw start date.
+ *
+ * @param {object} calendarObject Calendar-object model
+ * @param {AbstractRecurringComponent} eventComponent Any occurrence of the series
+ * @return {AbstractRecurringComponent|null}
+ */
+function getFirstOccurrence(calendarObject, eventComponent) {
+	// Iterate through the occurrence to find one without a RECURRENCE-ID
+	let baseComponent = null
+	for (const component of calendarObject.calendarComponent.getComponentIterator()) {
+		if (component.name === eventComponent.name && !component.hasProperty('RECURRENCE-ID')) {
+			baseComponent = component
+			break
+		}
+	}
+	if (!baseComponent) {
+		return null
+	}
+
+	return baseComponent.recurrenceManager.getClosestOccurrence(baseComponent.startDate)
+}
+
+/**
+ * Checks whether the given event-component represents the primary (first)
+ * occurrence of its recurring series, as opposed to any later occurrence.
  *
  * @param {object} calendarObject Calendar-object model
  * @param {AbstractRecurringComponent} eventComponent The occurrence being edited
@@ -64,21 +88,12 @@ function isBaseOccurrence(calendarObject, eventComponent) {
 	if (eventComponent.isRecurrenceException()) {
 		return false
 	}
-	// Iterate through the occurrence to find one without a RECURRENCE-ID
-	let baseComponent = null
-	for (const component of calendarObject.calendarComponent.getComponentIterator()) {
-		if (component.name === eventComponent.name && !component.hasProperty('RECURRENCE-ID')) {
-			baseComponent = component
-			break
-		}
-	}
-	if (!baseComponent) {
+	const firstOccurrence = getFirstOccurrence(calendarObject, eventComponent)
+	if (!firstOccurrence) {
 		return false
 	}
 	// The first occurrence of the series is the one with the same recurrence-id as the base component's start date
-	const firstOccurrenceRecurrenceId = baseComponent.recurrenceManager
-		.getClosestOccurrence(baseComponent.startDate)
-		.getReferenceRecurrenceId()
+	const firstOccurrenceRecurrenceId = firstOccurrence.getReferenceRecurrenceId()
 
 	return !eventComponent.originalRecurrenceId
 		|| eventComponent.originalRecurrenceId.compare(firstOccurrenceRecurrenceId) === 0
@@ -86,6 +101,7 @@ function isBaseOccurrence(calendarObject, eventComponent) {
 
 export {
 	getAllObjectsInTimeRange,
+	getFirstOccurrence,
 	getObjectAtRecurrenceId,
 	isBaseOccurrence,
 }

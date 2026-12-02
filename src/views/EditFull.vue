@@ -337,6 +337,13 @@
 			:message="t('calendar', 'Are you sure you want to discard the changes made to this event?')"
 			:buttons="cancelButtons"
 			@update:open="showCancelDialog = $event" />
+		<NcDialog
+			:open="needsEditScope"
+			:name="t('calendar', 'Edit recurring event')"
+			size="normal"
+			:message="t('calendar', 'Which occurrences do you want to change?')"
+			:buttons="editScopeButtons"
+			@update:open="editScopeDialogClosed" />
 	</NcModal>
 </template>
 
@@ -716,6 +723,13 @@ export default {
 			// 3) update calendarObject while pending access change
 			// 4) after all access changes, save Event trigger
 			// 5) done
+		},
+
+		/**
+		 * Closes the editor when no edit scope was chosen
+		 */
+		dismissEditScope() {
+			this.cancel(true)
 		},
 
 		closeAttachmentsModal() {

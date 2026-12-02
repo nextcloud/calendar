@@ -162,6 +162,15 @@ describe('mixins/EditorMixin test suite', () => {
 			// "occurrence" (the only scope an exception allows) must not get blocked too.
 			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isEditingBaseInstance: true }, 'occurrence', true],
 			[{ isRecurringInstance: true, isEditingExceptionInstance: true, isEditingBaseInstance: true }, 'series', false],
+			// Once the user chose which occurrences to edit, only that scope can be saved
+			[{ isRecurringInstance: true, editScope: 'occurrence' }, 'occurrence', true],
+			[{ isRecurringInstance: true, editScope: 'occurrence' }, 'future', false],
+			[{ isRecurringInstance: true, editScope: 'occurrence' }, 'series', false],
+			[{ isRecurringInstance: true, editScope: 'future' }, 'occurrence', false],
+			[{ isRecurringInstance: true, editScope: 'future' }, 'future', true],
+			[{ isRecurringInstance: true, editScope: 'future' }, 'series', false],
+			// A change of the recurrence rule still forces "this and future"
+			[{ isRecurringInstance: true, editScope: 'occurrence', requiresFutureUpdate: true }, 'future', true],
 		])('restricts updates by availability, recurrence, and attendee state', (overrides, scope, expected) => {
 			const vm = {
 				calendarObject: { existsOnServer: true },
@@ -176,6 +185,137 @@ describe('mixins/EditorMixin test suite', () => {
 				...overrides,
 			}
 			expect(EditorMixin.methods.canUpdate.call(vm, scope)).toBe(expected)
+		})
+	})
+
+	describe('needsEditScope', () => {
+		it.each([
+			[{ canUpdate: () => true }, true],
+			[{ canUpdate: () => true, editScope: 'future' }, false],
+			// The first occurrence and recurrence exceptions only allow one scope
+			[{ canUpdate: (scope) => scope === 'series' }, false],
+			[{ canUpdate: (scope) => scope === 'occurrence' }, false],
+			[{ canUpdate: () => false }, false],
+		])('asks for the scope only when all scopes are possible and none was chosen', (vm, expected) => {
+			expect(EditorMixin.computed.needsEditScope.call({ editScope: null, ...vm })).toBe(expected)
+		})
+	})
+
+	describe('editScopeButtons', () => {
+		it.each([
+			[0, 'occurrence'],
+			[1, 'future'],
+			[2, 'series'],
+		])('button %i picks the %s scope', (index, scope) => {
+			const vm = { editScopeChoice: null }
+
+			EditorMixin.computed.editScopeButtons.call(vm)[index].callback()
+
+			expect(vm.editScopeChoice).toBe(scope)
+		})
+	})
+
+	describe('editScopeDialogClosed', () => {
+		it('applies the picked scope once the dialog has closed', () => {
+			const vm = { editScopeChoice: 'future', chooseEditScope: vi.fn(), dismissEditScope: vi.fn() }
+
+			EditorMixin.methods.editScopeDialogClosed.call(vm, false)
+
+			expect(vm.chooseEditScope).toHaveBeenCalledWith('future')
+			expect(vm.dismissEditScope).not.toHaveBeenCalled()
+			expect(vm.editScopeChoice).toBeNull()
+		})
+
+		it('leaves editing when the dialog was closed without picking a scope', () => {
+			const vm = { editScopeChoice: null, chooseEditScope: vi.fn(), dismissEditScope: vi.fn() }
+
+			EditorMixin.methods.editScopeDialogClosed.call(vm, false)
+
+			expect(vm.chooseEditScope).not.toHaveBeenCalled()
+			expect(vm.dismissEditScope).toHaveBeenCalled()
+		})
+
+		it('does nothing while the dialog is open', () => {
+			const vm = { editScopeChoice: null, chooseEditScope: vi.fn(), dismissEditScope: vi.fn() }
+
+			EditorMixin.methods.editScopeDialogClosed.call(vm, true)
+
+			expect(vm.chooseEditScope).not.toHaveBeenCalled()
+			expect(vm.dismissEditScope).not.toHaveBeenCalled()
+		})
+	})
+
+	describe('chooseEditScope', () => {
+		/**
+		 * @param {object} firstOccurrence The first occurrence of the series
+		 * @return {object} The editor's vm
+		 */
+		function getVm(firstOccurrence) {
+			return {
+				requiresActionOnRouteLeave: true,
+				calendarObject: {
+					calendarComponent: {
+						* getComponentIterator() {
+							yield {
+								name: 'VEVENT',
+								hasProperty: () => false,
+								startDate: 'master-dtstart',
+								recurrenceManager: { getClosestOccurrence: () => firstOccurrence },
+							}
+						},
+					},
+				},
+				eventComponent: { name: 'VEVENT' },
+				calendarObjectInstanceStore: { setEditScope: vi.fn() },
+				openSeriesEditor: vi.fn(),
+			}
+		}
+
+		it.each(['occurrence', 'future'])('keeps editing the opened occurrence for %s', (scope) => {
+			const vm = getVm(null)
+
+			EditorMixin.methods.chooseEditScope.call(vm, scope)
+
+			expect(vm.calendarObjectInstanceStore.setEditScope).toHaveBeenCalledWith(scope)
+			expect(vm.openSeriesEditor).not.toHaveBeenCalled()
+		})
+
+		it('opens the series itself (its first occurrence) for the entire series', () => {
+			const vm = getVm({
+				isRecurrenceException: () => false,
+				getReferenceRecurrenceId: () => ({ unixTime: 1788775200 }),
+			})
+
+			EditorMixin.methods.chooseEditScope.call(vm, 'series')
+
+			expect(vm.openSeriesEditor).toHaveBeenCalledWith('1788775200')
+		})
+
+		it('keeps editing the opened occurrence when the first occurrence is a recurrence exception', () => {
+			const vm = getVm({ isRecurrenceException: () => true })
+
+			EditorMixin.methods.chooseEditScope.call(vm, 'series')
+
+			expect(vm.calendarObjectInstanceStore.setEditScope).toHaveBeenCalledWith('series')
+			expect(vm.openSeriesEditor).not.toHaveBeenCalled()
+		})
+	})
+
+	describe('openSeriesEditor', () => {
+		it('opens the full editor on the given occurrence without saving', () => {
+			const vm = {
+				requiresActionOnRouteLeave: true,
+				$route: { name: 'EditFullView', params: { object: 'object-1', recurrenceId: '1789898400', view: 'timeGridWeek' } },
+				$router: { push: vi.fn() },
+			}
+
+			EditorMixin.methods.openSeriesEditor.call(vm, '1788775200')
+
+			expect(vm.requiresActionOnRouteLeave).toBe(false)
+			expect(vm.$router.push).toHaveBeenCalledWith({
+				name: 'EditFullView',
+				params: { object: 'object-1', recurrenceId: '1788775200', view: 'timeGridWeek' },
+			})
 		})
 	})
 
@@ -255,6 +395,28 @@ describe('mixins/EditorMixin test suite', () => {
 			})
 			expect(vm.isLoading).toBe(false)
 			expect(vm.isSaving).toBe(false)
+		})
+
+		it('saves with the scope chosen before editing when no scope is given (e.g. when leaving the editor)', async () => {
+			const saveCalendarObjectInstance = vi.fn().mockResolvedValue()
+			const vm = {
+				calendarObject: {},
+				calendarId: 'calendar-1',
+				editScope: 'future',
+				requiresFutureUpdate: false,
+				canUpdate: vi.fn().mockReturnValue(true),
+				calendarObjectInstanceStore: { saveCalendarObjectInstance },
+				isLoading: false,
+				isSaving: false,
+			}
+
+			await EditorMixin.methods.save.call(vm)
+
+			expect(vm.canUpdate).toHaveBeenCalledWith('future')
+			expect(saveCalendarObjectInstance).toHaveBeenCalledWith({
+				scope: 'future',
+				calendarId: 'calendar-1',
+			})
 		})
 	})
 

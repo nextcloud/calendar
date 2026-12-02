@@ -18,7 +18,7 @@ import useSettingsStore from '@/store/settings.js'
 import useWidgetStore from '@/store/widget.js'
 import { updateDefaultAlarm } from '@/utils/alarms.js'
 import { removeMailtoPrefix } from '@/utils/attendee.js'
-import { isBaseOccurrence } from '@/utils/calendarObject.js'
+import { getFirstOccurrence, isBaseOccurrence } from '@/utils/calendarObject.js'
 import { uidToHexColor } from '@/utils/color.js'
 import { dateFactory } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
@@ -71,6 +71,8 @@ export default {
 			isEditingBaseInstance: false,
 			// Whether or not a recurrence-exception is being edited
 			isEditingExceptionInstance: false,
+			// Scope picked in the edit-scope dialog, applied once the dialog has closed
+			editScopeChoice: null,
 			// Whether or not the Talk modal is open
 			isTalkModalOpen: false,
 			// Cleanup functions for hotkeys
@@ -83,7 +85,7 @@ export default {
 		}),
 		...mapState(useSettingsStore, ['talkEnabled']),
 		...mapState(useCalendarsStore, ['initialCalendarsLoaded']),
-		...mapState(useCalendarObjectInstanceStore, ['calendarObject', 'calendarObjectInstance']),
+		...mapState(useCalendarObjectInstanceStore, ['calendarObject', 'calendarObjectInstance', 'editScope']),
 		...mapStores(useCalendarsStore, usePrincipalsStore, useCalendarObjectsStore, useCalendarObjectInstanceStore, useSettingsStore, useWidgetStore),
 		eventComponent() {
 			return this.calendarObjectInstance?.eventComponent
@@ -330,6 +332,38 @@ export default {
 		 */
 		isRecurringInstance() {
 			return this.canCreateRecurrenceException || this.isEditingExceptionInstance
+		},
+		/**
+		 * Returns whether the user has to choose which occurrences to edit
+		 * (this one, this and future ones, or the entire series) before editing
+		 * a later occurrence of a recurring event.
+		 *
+		 * @return {boolean}
+		 */
+		needsEditScope() {
+			return !this.editScope && ['occurrence', 'future', 'series'].every((scope) => this.canUpdate(scope))
+		},
+		/**
+		 * Buttons of the dialog asking which occurrences to edit
+		 *
+		 * @return {Array}
+		 */
+		editScopeButtons() {
+			return [
+				{
+					label: t('calendar', 'This occurrence'),
+					callback: () => { this.editScopeChoice = 'occurrence' },
+				},
+				{
+					label: t('calendar', 'This and future occurrences'),
+					callback: () => { this.editScopeChoice = 'future' },
+				},
+				{
+					label: t('calendar', 'Entire series'),
+					variant: 'primary',
+					callback: () => { this.editScopeChoice = 'series' },
+				},
+			]
 		},
 		/**
 		 * Returns whether or not the user is allowed to create recurrence exceptions for this event
@@ -700,7 +734,7 @@ export default {
 		 * @param {string} scope Modification scope: 'occurrence', 'future', or 'series'
 		 * @return {Promise<void>}
 		 */
-		async save(scope = 'occurrence') {
+		async save(scope = this.editScope ?? 'occurrence') {
 			if (!this.calendarObject) {
 				logger.error('Calendar-object not found')
 				return
@@ -769,8 +803,68 @@ export default {
 			if (!this.isEditingExceptionInstance && this.isEditingBaseInstance && scope !== 'series') {
 				return false
 			}
+			if (this.editScope && scope !== this.editScope) {
+				return false
+			}
 
 			return ['occurrence', 'future', 'series'].includes(scope)
+		},
+
+		/**
+		 * Called once the edit-scope dialog has closed (after its close animation).
+		 * Applies the picked scope, or leaves editing (dismissEditScope) when the
+		 * dialog was closed without picking one.
+		 *
+		 * @param {boolean} open Whether the dialog is open
+		 */
+		editScopeDialogClosed(open) {
+			if (open) {
+				return
+			}
+
+			const scope = this.editScopeChoice
+			this.editScopeChoice = null
+			if (scope) {
+				this.chooseEditScope(scope)
+			} else {
+				this.dismissEditScope()
+			}
+		},
+
+		/**
+		 * Applies the scope chosen before editing a later occurrence of a recurring event.
+		 * For the entire series, the editor is opened on the first occurrence instead, so
+		 * that changes to the date, time and recurrence are made on the series itself.
+		 *
+		 * @param {string} scope Modification scope: 'occurrence', 'future', or 'series'
+		 */
+		chooseEditScope(scope) {
+			this.calendarObjectInstanceStore.setEditScope(scope)
+			if (scope !== 'series') {
+				return
+			}
+
+			// If the first occurrence was changed on its own (a recurrence-exception), it cannot
+			// be used to edit the series - keep editing this occurrence, as before.
+			const firstOccurrence = getFirstOccurrence(this.calendarObject, this.eventComponent)
+			if (!firstOccurrence || firstOccurrence.isRecurrenceException()) {
+				return
+			}
+
+			this.openSeriesEditor(String(firstOccurrence.getReferenceRecurrenceId().unixTime))
+		},
+
+		/**
+		 * Opens the full editor on the first occurrence of the series
+		 *
+		 * @param {string} recurrenceId Recurrence-id of the first occurrence
+		 */
+		openSeriesEditor(recurrenceId) {
+			this.requiresActionOnRouteLeave = false
+			this.$router.push({
+				name: getPrefixedRoute(this.$route.name, 'EditFullView'),
+				params: { ...this.$route.params, recurrenceId },
+			})
 		},
 
 		/**

@@ -277,6 +277,13 @@
 			:message="t('calendar', 'Are you sure you want to discard the changes made to this event?')"
 			:buttons="cancelButtons"
 			@update:open="showCancelDialog = $event" />
+		<NcDialog
+			:open="!isViewing && needsEditScope"
+			:name="t('calendar', 'Edit recurring event')"
+			size="normal"
+			:message="t('calendar', 'Which occurrences do you want to change?')"
+			:buttons="editScopeButtons"
+			@update:open="editScopeDialogClosed" />
 	</div>
 </template>
 
@@ -621,13 +628,21 @@ export default {
 			}, 25)
 		},
 
-		showMore() {
+		/**
+		 * Opens the full editor, optionally on another occurrence
+		 *
+		 * @param {string} [recurrenceId] Recurrence-id of the occurrence to open
+		 */
+		showMore(recurrenceId) {
 			// Do not save yet
 			this.requiresActionOnRouteLeave = false
 			this.showMask = false
 			this.isVisible = false
 
 			const params = { ...this.$route.params }
+			if (recurrenceId) {
+				params.recurrenceId = recurrenceId
+			}
 			if (this.isNew) {
 				this.$router.push({ name: 'NewFullView', params })
 			} else {
@@ -873,10 +888,28 @@ export default {
 			try {
 				await this.save(scope)
 				this.requiresActionOnRouteLeave = false
+				// Ask again when editing this occurrence once more
+				this.calendarObjectInstanceStore.setEditScope(null)
 			} catch (error) {
 				logger.error('Failed to save event, reverting to edit mode', { error })
 				this.isViewing = false
 			}
+		},
+
+		/**
+		 * Opens the full editor on the first occurrence of the series
+		 *
+		 * @param {string} recurrenceId Recurrence-id of the first occurrence
+		 */
+		openSeriesEditor(recurrenceId) {
+			this.showMore(recurrenceId)
+		},
+
+		/**
+		 * Returns to viewing the event when no edit scope was chosen
+		 */
+		dismissEditScope() {
+			this.isViewing = true
 		},
 
 		/**

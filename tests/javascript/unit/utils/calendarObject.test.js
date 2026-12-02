@@ -4,7 +4,7 @@
  */
 import { DurationValue, getParserManager } from '@nextcloud/calendar-js'
 import { describe, expect, it } from 'vitest'
-import { isBaseOccurrence } from '@/utils/calendarObject.js'
+import { getFirstOccurrence, isBaseOccurrence } from '@/utils/calendarObject.js'
 
 /**
  * @param {string} ics Raw ICS text
@@ -198,5 +198,62 @@ describe('utils/calendarObject isBaseOccurrence', () => {
 		const baseComponent = getBaseComponent(calendarObject)
 
 		expect(isBaseOccurrence(calendarObject, baseComponent)).toBe(false)
+	})
+})
+
+describe('utils/calendarObject getFirstOccurrence', () => {
+	it('returns the first occurrence of the series from a later occurrence', () => {
+		const calendarObject = parseCalendarObject([
+			'BEGIN:VCALENDAR',
+			'VERSION:2.0',
+			'PRODID:-//Nextcloud Tests//calendar-js//EN',
+			'BEGIN:VEVENT',
+			'UID:first-occurrence-test',
+			'DTSTART:20260907T100000Z',
+			'DTEND:20260907T110000Z',
+			'DTSTAMP:20260901T000000Z',
+			'SUMMARY:Test',
+			'RRULE:FREQ=WEEKLY;COUNT=5',
+			'END:VEVENT',
+			'END:VCALENDAR',
+		].join('\r\n'))
+		const baseComponent = getBaseComponent(calendarObject)
+		const rangeEnd = baseComponent.startDate.clone()
+		rangeEnd.year += 1
+		const thirdOccurrence = baseComponent.recurrenceManager.getAllOccurrencesBetween(baseComponent.startDate, rangeEnd)[2]
+
+		const firstOccurrence = getFirstOccurrence(calendarObject, thirdOccurrence)
+
+		expect(firstOccurrence.getReferenceRecurrenceId().compare(baseComponent.startDate)).toBe(0)
+		expect(firstOccurrence.isRecurrenceException()).toBe(false)
+		expect(isBaseOccurrence(calendarObject, firstOccurrence)).toBe(true)
+	})
+
+	it('returns the recurrence exception when the first occurrence was changed on its own', () => {
+		const calendarObject = parseCalendarObject([
+			'BEGIN:VCALENDAR',
+			'VERSION:2.0',
+			'PRODID:-//Nextcloud Tests//calendar-js//EN',
+			'BEGIN:VEVENT',
+			'UID:first-occurrence-exception-test',
+			'DTSTART:20260907T100000Z',
+			'DTEND:20260907T110000Z',
+			'DTSTAMP:20260901T000000Z',
+			'SUMMARY:Test',
+			'RRULE:FREQ=WEEKLY;COUNT=5',
+			'END:VEVENT',
+			'BEGIN:VEVENT',
+			'UID:first-occurrence-exception-test',
+			'RECURRENCE-ID:20260907T100000Z',
+			'DTSTART:20260907T120000Z',
+			'DTEND:20260907T130000Z',
+			'DTSTAMP:20260901T000000Z',
+			'SUMMARY:Moved',
+			'END:VEVENT',
+			'END:VCALENDAR',
+		].join('\r\n'))
+		const baseComponent = getBaseComponent(calendarObject)
+
+		expect(getFirstOccurrence(calendarObject, baseComponent).isRecurrenceException()).toBe(true)
 	})
 })

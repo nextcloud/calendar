@@ -108,6 +108,27 @@ describe('store/calendarObjectInstance test suite', () => {
 		vi.mocked(updateRoomParticipantsFromEvent).mockClear()
 	})
 
+	describe('editScope', () => {
+		it('forgets the chosen scope when another occurrence or event is opened', () => {
+			const store = useCalendarObjectInstanceStore()
+
+			store.setEditScope('future')
+			expect(store.editScope).toBe('future')
+
+			store.setCalendarObjectInstanceForExistingEvent({
+				calendarObject: {},
+				calendarObjectInstance: {},
+				objectId: 'object-1',
+				recurrenceId: 1789898400,
+			})
+			expect(store.editScope).toBeNull()
+
+			store.setEditScope('occurrence')
+			store.resetCalendarObjectInstanceObjectIdAndRecurrenceId()
+			expect(store.editScope).toBeNull()
+		})
+	})
+
 	describe('duplicateCalendarObjectInstance', () => {
 		/**
 		 * @param store The calendarObjectInstance store
