@@ -12,7 +12,7 @@
 			variant="primary"
 			class="invitation-response-buttons__button"
 			:disabled="loading"
-			@click="accept">
+			@click="accept()">
 			{{ acceptLabel }}
 		</NcButton>
 		<NcButton
@@ -20,28 +20,53 @@
 			variant="error"
 			class="invitation-response-buttons__button"
 			:disabled="loading"
-			@click="decline">
+			@click="decline()">
 			{{ declineLabel }}
 		</NcButton>
-		<template v-if="!isTentative">
-			<NcButton
-				v-if="!narrow"
-				class="invitation-response-buttons__button"
+		<NcButton
+			v-if="!isTentative && !showActionsMenu"
+			class="invitation-response-buttons__button"
+			:disabled="loading"
+			@click="tentative()">
+			{{ tentativeLabel }}
+		</NcButton>
+		<Actions v-if="showActionsMenu && (!isTentative || canRespondToSeries)">
+			<ActionButton
+				v-if="!isTentative"
 				:disabled="loading"
-				@click="tentative">
+				@click="tentative()">
+				<template #icon>
+					<CalendarQuestionIcon :size="20" />
+				</template>
 				{{ tentativeLabel }}
-			</NcButton>
-			<Actions v-else>
+			</ActionButton>
+			<template v-if="canRespondToSeries">
 				<ActionButton
 					:disabled="loading"
-					@click="tentative">
+					@click="accept('series')">
+					<template #icon>
+						<CalendarCheckIcon :size="20" />
+					</template>
+					{{ t('calendar', 'Accept entire series') }}
+				</ActionButton>
+				<ActionButton
+					:disabled="loading"
+					@click="decline('series')">
+					<template #icon>
+						<CalendarRemoveIcon :size="20" />
+					</template>
+					{{ t('calendar', 'Decline entire series') }}
+				</ActionButton>
+				<ActionButton
+					:disabled="loading"
+					@click="tentative('series')">
 					<template #icon>
 						<CalendarQuestionIcon :size="20" />
 					</template>
-					{{ tentativeLabel }}
+					{{ t('calendar', 'Tentative for entire series') }}
 				</ActionButton>
-			</Actions>
-		</template>
+			</template>
+		</Actions>
 	</div>
 </template>
 
@@ -53,7 +78,9 @@ import {
 	NcButton,
 } from '@nextcloud/vue'
 import { mapStores } from 'pinia'
+import CalendarCheckIcon from 'vue-material-design-icons/CalendarCheckOutline.vue'
 import CalendarQuestionIcon from 'vue-material-design-icons/CalendarQuestionOutline.vue'
+import CalendarRemoveIcon from 'vue-material-design-icons/CalendarRemoveOutline.vue'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import logger from '@/utils/logger.js'
 
@@ -63,7 +90,9 @@ export default {
 		Actions,
 		ActionButton,
 		NcButton,
+		CalendarCheckIcon,
 		CalendarQuestionIcon,
+		CalendarRemoveIcon,
 	},
 
 	props: {
@@ -105,21 +134,45 @@ export default {
 			return this.attendee.participationStatus === 'TENTATIVE'
 		},
 
+		/**
+		 * Scope of the response buttons: null for a single event, otherwise
+		 * 'occurrence' - the buttons answer only the occurrence being viewed.
+		 *
+		 * @return {string|null}
+		 */
 		responseScope() {
 			const eventComponent = this.calendarObjectInstanceStore.calendarObjectInstance?.eventComponent
 			if (!eventComponent?.isPartOfRecurrenceSet()) {
 				return null
 			}
 
-			return eventComponent.isRecurrenceException() ? 'occurrence' : 'series'
+			return 'occurrence'
+		},
+
+		/**
+		 * Whether responding to the entire series is offered as well.
+		 * An existing recurrence exception can only be answered on its own.
+		 *
+		 * @return {boolean}
+		 */
+		canRespondToSeries() {
+			const eventComponent = this.calendarObjectInstanceStore.calendarObjectInstance?.eventComponent
+			return !!eventComponent?.isPartOfRecurrenceSet() && !eventComponent.isRecurrenceException()
+		},
+
+		/**
+		 * Less common responses go into a menu: always in narrow mode, and when
+		 * the series responses need a menu anyway.
+		 *
+		 * @return {boolean}
+		 */
+		showActionsMenu() {
+			return this.narrow || this.canRespondToSeries
 		},
 
 		acceptLabel() {
 			if (this.responseScope === 'occurrence') {
 				return this.t('calendar', 'Accept this occurrence')
-			}
-			if (this.responseScope === 'series') {
-				return this.t('calendar', 'Accept entire series')
 			}
 			return this.t('calendar', 'Accept')
 		},
@@ -128,9 +181,6 @@ export default {
 			if (this.responseScope === 'occurrence') {
 				return this.t('calendar', 'Decline this occurrence')
 			}
-			if (this.responseScope === 'series') {
-				return this.t('calendar', 'Decline entire series')
-			}
 			return this.t('calendar', 'Decline')
 		},
 
@@ -138,17 +188,14 @@ export default {
 			if (this.responseScope === 'occurrence') {
 				return this.t('calendar', 'Tentative for this occurrence')
 			}
-			if (this.responseScope === 'series') {
-				return this.t('calendar', 'Tentative for entire series')
-			}
 			return this.t('calendar', 'Tentative')
 		},
 	},
 
 	methods: {
-		async accept() {
+		async accept(scope = this.responseScope) {
 			try {
-				await this.setParticipationStatus('ACCEPTED')
+				await this.setParticipationStatus('ACCEPTED', scope)
 				showSuccess(this.t('calendar', 'The invitation has been accepted successfully.'))
 				this.$emit('close')
 			} catch (error) {
@@ -157,9 +204,9 @@ export default {
 			}
 		},
 
-		async decline() {
+		async decline(scope = this.responseScope) {
 			try {
-				await this.setParticipationStatus('DECLINED')
+				await this.setParticipationStatus('DECLINED', scope)
 				showSuccess(this.t('calendar', 'The invitation has been declined successfully.'))
 				this.$emit('close')
 			} catch (error) {
@@ -168,9 +215,9 @@ export default {
 			}
 		},
 
-		async tentative() {
+		async tentative(scope = this.responseScope) {
 			try {
-				await this.setParticipationStatus('TENTATIVE')
+				await this.setParticipationStatus('TENTATIVE', scope)
 				showSuccess(this.t('calendar', 'Your participation has been marked as tentative.'))
 				this.$emit('close')
 			} catch (error) {
@@ -183,14 +230,16 @@ export default {
 		 * Set the participation status and save the event
 		 *
 		 * @param {string} participationStatus The new participation status
+		 * @param {string|null} scope 'occurrence', 'series' or null for a single event
 		 * @return {Promise<void>}
 		 */
-		async setParticipationStatus(participationStatus) {
+		async setParticipationStatus(participationStatus, scope) {
 			this.loading = true
 			try {
 				await this.calendarObjectInstanceStore.saveAttendeeParticipationResponse({
 					attendee: this.attendee,
 					participationStatus,
+					scope,
 				})
 			} catch (error) {
 				logger.error('Failed to set participation status', { error, participationStatus })
