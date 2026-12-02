@@ -254,12 +254,18 @@ export default {
 			return removeMailtoPrefix(organizer.uri) === principal
 		},
 		/**
-		 * Returns the attendee property corresponding to the current user
+		 * Returns the attendee property corresponding to the current user.
+		 * The organizer is never treated as an attendee, even when listed
+		 * among the attendees (as some clients, e.g. DAVx5, do).
 		 *
 		 * @return {?object}
 		 */
 		userAsAttendee() {
 			if (!this.calendarObjectInstance || this.isReadOnly || !this.principalsStore.getCurrentUserPrincipalEmail || !this.calendarObjectInstance.organizer) {
+				return null
+			}
+
+			if (this.isViewedByOrganizer) {
 				return null
 			}
 
