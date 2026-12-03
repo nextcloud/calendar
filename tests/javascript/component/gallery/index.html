@@ -8,6 +8,8 @@
 		<!-- Use styles as provided by default by `nextcloud/server`. -->
 		<!-- Load theme like Util::addStyle('theming', 'default'); -->
 		<link href="./assets/server/apps/theming/css/default.css" rel="stylesheet" />
+		<!-- Like the server's automatic theme, follow the browser's color scheme (Playwright's `colorScheme`). -->
+		<link href="./assets/server/apps/theming/css/dark.css" rel="stylesheet" media="(prefers-color-scheme: dark)" />
 		<!-- Load them like Util::addStyle('server', null); -->
 		<link href="./assets/server/core/css/server.css" rel="stylesheet" />
         <style>
