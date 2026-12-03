@@ -97,6 +97,48 @@ describe('mixins/EditorMixin test suite', () => {
 		})
 	})
 
+	describe('userAsAttendee', () => {
+		/**
+		 * @param {string} organizerUri ORGANIZER of the event
+		 * @param {string[]} attendeeUris ATTENDEEs of the event
+		 * @param {string} principalEmail Current user's principal address
+		 */
+		function editor(organizerUri, attendeeUris, principalEmail = 'mailto:user@example.com') {
+			const vm = {
+				isReadOnly: false,
+				principalsStore: { getCurrentUserPrincipalEmail: principalEmail },
+				calendarObjectInstance: {
+					organizer: { uri: organizerUri },
+					attendees: attendeeUris.map((uri) => ({ uri })),
+				},
+			}
+			vm.isViewedByOrganizer = EditorMixin.computed.isViewedByOrganizer.call(vm)
+			vm.userAsAttendee = EditorMixin.computed.userAsAttendee.call(vm)
+			return vm
+		}
+
+		it('returns the attendee matching the current user', () => {
+			const vm = editor('mailto:organizer@example.com', ['mailto:other@example.com', 'mailto:user@example.com'])
+			expect(vm.userAsAttendee).toEqual({ uri: 'mailto:user@example.com' })
+			expect(EditorMixin.computed.isViewedByAttendee.call(vm)).toBe(true)
+		})
+
+		it.each([
+			['mailto:user@example.com'],
+			['MAILTO:user@example.com'],
+			['user@example.com'],
+		])('is null for the organizer listed as an attendee too (%s)', (organizerUri) => {
+			const vm = editor(organizerUri, ['mailto:user@example.com', 'mailto:other@example.com'])
+			expect(vm.isViewedByOrganizer).toBe(true)
+			expect(vm.userAsAttendee).toBeNull()
+			expect(EditorMixin.computed.isViewedByAttendee.call(vm)).toBe(false)
+		})
+
+		it('is null when the current user is not invited', () => {
+			expect(editor('mailto:organizer@example.com', ['mailto:other@example.com']).userAsAttendee).toBeNull()
+		})
+	})
+
 	describe('canDelete', () => {
 		it.each([
 			[{ calendarObject: null }, 'occurrence', false],
@@ -429,6 +471,46 @@ describe('mixins/EditorMixin test suite', () => {
 		})
 	})
 
+	describe('beforeRouteEnter', () => {
+		it('preserves the yearly list when resolving the next recurrence', async () => {
+			const recurrenceId = Date.UTC(2026, 11, 29, 9) / 1000
+			const route = {
+				name: 'EmbedEditFullView',
+				params: {
+					tokens: 'shared-calendar',
+					view: 'listMonth',
+					firstDay: 'now',
+					object: 'event-1',
+					recurrenceId: 'next',
+				},
+				query: { show: 'year' },
+			}
+			const next = vi.fn()
+			const replace = vi.fn()
+			const vm = {
+				$route: route,
+				$router: { replace },
+				resetState: vi.fn(),
+				loadingCalendars: vi.fn().mockResolvedValue(undefined),
+				calendarObjectInstanceStore: {
+					resolveClosestRecurrenceIdForCalendarObject: vi.fn().mockResolvedValue(recurrenceId),
+					getCalendarObjectInstanceByObjectIdAndRecurrenceId: vi.fn().mockResolvedValue(undefined),
+				},
+				calendarObject: { calendarId: 'calendar-1' },
+				eventComponent: { isPartOfRecurrenceSet: () => true, isRecurrenceException: () => true },
+			}
+
+			await EditorMixin.beforeRouteEnter(route, {}, next)
+			await next.mock.calls[0][0](vm)
+
+			expect(replace).toHaveBeenCalledExactlyOnceWith({
+				name: 'EmbedEditFullView',
+				params: { ...route.params, recurrenceId },
+				query: { show: 'year' },
+			})
+		})
+	})
+
 	describe('mounted/beforeUnmount hotkey wiring', () => {
 		it('registers hotkeys on mount and removes them on unmount', () => {
 			const duplicateEvent = vi.fn()
@@ -450,6 +532,31 @@ describe('mixins/EditorMixin test suite', () => {
 
 			document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, bubbles: true }))
 			expect(duplicateEvent).toHaveBeenCalledTimes(1)
+		})
+
+		it.each([
+			[false, 1],
+			[true, 0],
+		])('leaves the shortcuts to the page a widget is embedded in: %s', (isWidget, calls) => {
+			const vm = {
+				isWidget,
+				keyboardCloseEditor: vi.fn(),
+				keyboardSaveEvent: vi.fn(),
+				keyboardDeleteEvent: vi.fn(),
+				keyboardDuplicateEvent: vi.fn(),
+			}
+
+			EditorMixin.mounted.call(vm)
+			for (const key of ['Enter', 'Delete', 'd']) {
+				document.body.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true }))
+			}
+			document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+			EditorMixin.beforeUnmount.call(vm)
+
+			expect(vm.keyboardSaveEvent).toHaveBeenCalledTimes(calls)
+			expect(vm.keyboardDeleteEvent).toHaveBeenCalledTimes(calls)
+			expect(vm.keyboardDuplicateEvent).toHaveBeenCalledTimes(calls)
+			expect(vm.keyboardCloseEditor).toHaveBeenCalledTimes(1)
 		})
 	})
 })

@@ -1,0 +1,16 @@
+--- a/.github/workflows/block-unconventional-commits.yml
++++ b/.github/workflows/block-unconventional-commits.yml
+@@ -32,5 +32,13 @@
+           persist-credentials: false
+ 
+       - uses: webiny/action-conventional-commits@7f91b1595ca1951cdb671ddc9f07a49081ec5b69 # v1.4.2
++        if: ${{ github.base_ref == 'main' }}
+         with:
+           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++
++      # Stable branches: anything but "feat"
++      - uses: webiny/action-conventional-commits@7f91b1595ca1951cdb671ddc9f07a49081ec5b69 # v1.4.2
++        if: ${{ github.base_ref != 'main' }}
++        with:
++          allowed-commit-types: "fix,docs,style,refactor,test,build,perf,ci,chore,revert,merge"
++          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

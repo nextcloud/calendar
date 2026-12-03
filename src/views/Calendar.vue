@@ -151,8 +151,6 @@ import { isAfterVersion } from '@/utils/nextcloudVersion.ts'
 import { getViewMode, ViewMode } from '@/utils/router.js'
 import { getSettingsFromInitialState } from '@/utils/settings.js'
 
-import '@nextcloud/dialogs/style.css'
-
 export default {
 	name: 'Calendar',
 	components: {
@@ -273,7 +271,8 @@ export default {
 		},
 
 		showWidgetEventDetails() {
-			return this.widgetStore.widgetEventDetailsOpen && this.$refs.calendarGridWidget.$el === this.widgetStore.widgetRef
+			// CalendarGrid has multiple root nodes, so its `$el` is not the element of FullCalendar set as `widgetRef`
+			return this.widgetStore.widgetEventDetailsOpen && this.$refs.calendarGridWidget.$refs.fullCalendar.$el === this.widgetStore.widgetRef
 		},
 
 		classNames() {

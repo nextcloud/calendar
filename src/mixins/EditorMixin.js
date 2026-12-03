@@ -261,12 +261,18 @@ export default {
 			return organizerEmail === this.delegatorEmailAddress
 		},
 		/**
-		 * Returns the attendee property corresponding to the current user
+		 * Returns the attendee property corresponding to the current user.
+		 * The organizer is never treated as an attendee, even when listed
+		 * among the attendees (as some clients, e.g. DAVx5, do).
 		 *
 		 * @return {?object}
 		 */
 		userAsAttendee() {
 			if (!this.calendarObjectInstance || this.isReadOnly || !this.principalsStore.getCurrentUserPrincipalEmail || !this.calendarObjectInstance.organizer) {
+				return null
+			}
+
+			if (this.isViewedByOrganizer) {
 				return null
 			}
 
@@ -546,10 +552,16 @@ export default {
 	mounted() {
 		this.hotKeysRegister = [
 			useHotKey('Escape', () => this.keyboardCloseEditor(), { allowInModal: true }),
-			useHotKey('Enter', () => this.keyboardSaveEvent(), { ctrl: true, allowInModal: true, allowInInput: true }),
-			useHotKey('Delete', () => this.keyboardDeleteEvent(), { ctrl: true, allowInModal: true }),
-			useHotKey('d', () => this.keyboardDuplicateEvent(), { ctrl: true, prevent: true, allowInModal: true }),
 		]
+
+		// The other shortcuts belong to the page a widget is embedded in
+		if (!this.isWidget) {
+			this.hotKeysRegister.push(
+				useHotKey('Enter', () => this.keyboardSaveEvent(), { ctrl: true, allowInModal: true, allowInInput: true }),
+				useHotKey('Delete', () => this.keyboardDeleteEvent(), { ctrl: true, allowInModal: true }),
+				useHotKey('d', () => this.keyboardDuplicateEvent(), { ctrl: true, prevent: true, allowInModal: true }),
+			)
+		}
 	},
 
 	beforeUnmount() {
@@ -640,6 +652,7 @@ export default {
 			this.$router.push({
 				name: targetRouteName,
 				params,
+				query: this.$route.query,
 			})
 
 			this.calendarObjectInstanceStore.resetCalendarObjectInstanceObjectIdAndRecurrenceId()
@@ -1102,7 +1115,7 @@ export default {
 							closeToDate,
 						})
 						const params = { ...vm.$route.params, recurrenceId }
-						vm.$router.replace({ name: vm.$route.name, params })
+						vm.$router.replace({ name: vm.$route.name, params, query: vm.$route.query })
 					} catch (error) {
 						logger.debug(error)
 						vm.isError = true

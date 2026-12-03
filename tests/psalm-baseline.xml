@@ -45,11 +45,6 @@
       <code><![CDATA[$userId]]></code>
     </PossiblyNullPropertyAssignmentValue>
   </file>
-  <file src="lib/Dashboard/CalendarWidget.php">
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$startDate]]></code>
-    </PossiblyUndefinedVariable>
-  </file>
   <file src="lib/Db/AppointmentConfig.php">
     <PossiblyFalseArgument>
       <code><![CDATA[json_encode($availability)]]></code>
@@ -195,6 +190,12 @@
       <code><![CDATA[$preparationDuration]]></code>
       <code><![CDATA[$preparationDuration]]></code>
     </PossiblyFalseArgument>
+  </file>
+  <file src="lib/Service/Appointments/Interval.php">
+    <ImpureMethodCall>
+      <code><![CDATA[new DateTimeImmutable()]]></code>
+      <code><![CDATA[new DateTimeImmutable()]]></code>
+    </ImpureMethodCall>
   </file>
   <file src="lib/Service/Appointments/MailService.php">
     <ArgumentTypeCoercion>
