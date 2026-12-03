@@ -46,10 +46,35 @@ jobs:
         with:
           filters: .github/changes-filters.yml
 
+  playwright-version:
+    runs-on: ubuntu-latest-low
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: package-lock.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read installed Playwright version
+        id: version
+        run: |
+          version=$(jq -er '.packages["node_modules/@playwright/test"].version' package-lock.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   test:
     runs-on: ubuntu-latest
+    # Screenshots differ between environments (e.g. installed fonts),
+    # so run in the same image the snapshots are generated in.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
+      options: --ipc=host
 
-    needs: changes
+    needs: [changes, playwright-version]
     if: needs.changes.outputs.frontend != 'false'
 
     steps:
@@ -79,9 +104,6 @@ jobs:
         run: |
           npm ci
           npm run build --if-present
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps
 
       - name: Run component tests
         run: npm run test:component
