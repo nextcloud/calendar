@@ -30,7 +30,7 @@ SPDX-FileCopyrightText = "2020 Nextcloud GmbH and Nextcloud contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
-path = ["tests/javascript/component/snapshots/**", "tests/javascript/component/gallery/assets/server/dist/icons.css"]
+path = ["tests/javascript/component/snapshots/**", "tests/javascript/component/gallery/assets/server/dist/icons.css", "tests/javascript/component/gallery/assets/server/apps/theming/css/default.css", "tests/javascript/component/gallery/assets/server/apps/theming/css/dark.css"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Nextcloud GmbH and Nextcloud contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
