@@ -73,7 +73,7 @@ class MailService {
 		$template->addHeader();
 
 		//Subject
-		$subject = $this->l10n->t('Your appointment "%s" with %s needs confirmation', [$config->getName(),  $user->getDisplayName()]);
+		$subject = $this->l10n->t('Your appointment "%1$s" with %2$s needs confirmation', [$config->getName(),  $user->getDisplayName()]);
 		$template->setSubject($subject);
 
 		// Heading
@@ -144,7 +144,7 @@ class MailService {
 		$template->addHeader();
 
 		// Subject
-		$subject = $this->l10n->t('Your appointment "%s" with %s has been accepted', [$config->getName(), $user->getDisplayName()]);
+		$subject = $this->l10n->t('Your appointment "%1$s" with %2$s has been accepted', [$config->getName(), $user->getDisplayName()]);
 		$template->setSubject($subject);
 
 		// Heading
@@ -262,11 +262,11 @@ class MailService {
 		$lang = $this->userConfig->getUserValue($user->getUID(), 'core', 'lang', null);
 		$l10n = $this->lFactory->get('calendar', $lang);
 		// Subject
-		$subject = $l10n->t('You have a new appointment booking "%s" from %s', [$config->getName(), $booking->getDisplayName()]);
+		$subject = $l10n->t('You have a new appointment booking "%1$s" from %2$s', [$config->getName(), $booking->getDisplayName()]);
 		$template->setSubject($subject);
 
 		// Heading
-		$summary = $l10n->t('Dear %s, %s (%s) booked an appointment with you.', [$user->getDisplayName(), $booking->getDisplayName(), $booking->getEmail()]);
+		$summary = $l10n->t('Dear %1$s, %2$s (%3$s) booked an appointment with you.', [$user->getDisplayName(), $booking->getDisplayName(), $booking->getEmail()]);
 		$template->addHeading($summary);
 
 		$template->addBodyListItem($booking->getDisplayName() . ' (' . $booking->getEmail() . ')', $l10n->t('Appointment with:'));

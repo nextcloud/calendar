@@ -99,7 +99,7 @@ class EmailController extends Controller {
 		$fromAddress = $this->getFromAddress();
 		$displayNameOfUser = $this->userManager->getDisplayName($user->getUID()) ?? $user->getUID();
 		$displayNameOfCalendar = $calendar->getDisplayName() ?? $calendar->getKey();
-		$subject = $this->l10n->t('%s has published the calendar »%s«', [$displayNameOfUser, $displayNameOfCalendar]);
+		$subject = $this->l10n->t('%1$s has published the calendar »%2$s«', [$displayNameOfUser, $displayNameOfCalendar]);
 
 		$template = $this->createTemplate($subject, $displayNameOfUser, $displayNameOfCalendar, $token);
 		$message = $this->createMessage($fromAddress, [$recipient => $recipient], $template);
@@ -170,9 +170,9 @@ class EmailController extends Controller {
 		$emailTemplate->setSubject($subject);
 
 		$emailTemplate->addHeader();
-		$emailTemplate->addHeading($this->l10n->t('%s has published the calendar »%s«', [$displayName, $calendarName]));
+		$emailTemplate->addHeading($this->l10n->t('%1$s has published the calendar »%2$s«', [$displayName, $calendarName]));
 		$emailTemplate->addBodyText($this->l10n->t('Hello,'));
-		$emailTemplate->addBodyText($this->l10n->t('We wanted to inform you that %s has published the calendar »%s«.', [$displayName, $calendarName]));
+		$emailTemplate->addBodyText($this->l10n->t('We wanted to inform you that %1$s has published the calendar »%2$s«.', [$displayName, $calendarName]));
 		$emailTemplate->addBodyButton($this->l10n->t('Open »%s«', [$calendarName]), $url);
 		// TRANSLATORS term at the end of a mail
 		$emailTemplate->addBodyText($this->l10n->t('Cheers!'));
