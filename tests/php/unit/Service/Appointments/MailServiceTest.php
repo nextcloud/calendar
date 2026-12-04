@@ -142,11 +142,13 @@ class MailServiceTest extends TestCase {
 		$emailTemplate->expects(self::exactly(2))
 			->method('addBodyText');
 		$emailTemplate->expects(self::once())
-			->method('addFooter');
+			->method('addFooter')
+			->with('Replies to this email will be sent to the organizer.');
 		$this->mailer->expects(self::once())
 			->method('createEmailTemplate');
-		$this->l10n->expects(self::exactly(10))
-			->method('t');
+		$this->l10n->expects(self::exactly(11))
+			->method('t')
+			->willReturnArgument(0);
 		$this->lFactory->expects(self::once())
 			->method('findGenericLanguage')
 			->willReturn('en');
@@ -230,7 +232,7 @@ class MailServiceTest extends TestCase {
 			->method('addFooter');
 		$this->mailer->expects(self::once())
 			->method('createEmailTemplate');
-		$this->l10n->expects(self::exactly(10))
+		$this->l10n->expects(self::exactly(11))
 			->method('t');
 		$this->lFactory->expects(self::once())
 			->method('findGenericLanguage')
@@ -300,7 +302,7 @@ class MailServiceTest extends TestCase {
 			->method('addFooter');
 		$this->mailer->expects(self::once())
 			->method('createEmailTemplate');
-		$this->l10n->expects(self::exactly(10))
+		$this->l10n->expects(self::exactly(11))
 			->method('t');
 		$this->lFactory->expects(self::once())
 			->method('findGenericLanguage')
@@ -383,13 +385,15 @@ class MailServiceTest extends TestCase {
 		$emailTemplate->expects(self::once())
 			->method('addBodyText');
 		$emailTemplate->expects(self::once())
-			->method('addFooter');
+			->method('addFooter')
+			->with('Replies to this email will be sent to the organizer.');
 		$this->mailer->expects(self::once())
 			->method('createEmailTemplate');
 		$this->mailer->expects(self::once())
 			->method('createAttachment');
-		$this->l10n->expects(self::exactly(8))
-			->method('t');
+		$this->l10n->expects(self::exactly(9))
+			->method('t')
+			->willReturnArgument(0);
 		$this->lFactory->expects(self::once())
 			->method('findGenericLanguage')
 			->willReturn('en');
@@ -461,7 +465,7 @@ class MailServiceTest extends TestCase {
 			->method('createEmailTemplate');
 		$this->mailer->expects(self::once())
 			->method('createAttachment');
-		$this->l10n->expects(self::exactly(8))
+		$this->l10n->expects(self::exactly(9))
 			->method('t');
 		$this->lFactory->expects(self::once())
 			->method('findGenericLanguage')
