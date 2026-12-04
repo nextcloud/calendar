@@ -88,6 +88,10 @@
 							:isViewedByAttendee="isViewedByOrganizer === false"
 							@update:value="changeCalendar" />
 
+						<p v-if="!isViewing && editModeHint" class="event-popover__edit-mode">
+							{{ editModeHint }}
+						</p>
+
 						<PropertyTitle
 							:value="titleOrPlaceholder"
 							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
@@ -126,11 +130,7 @@
 								@update:modelValue="toggleAllDayPreliminary">
 								{{ $t('calendar', 'All day') }}
 							</NcCheckboxRadioSwitch>
-							<Repeat
-								:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
-								:isEditingBaseInstance="isEditingBaseInstance"
-								:isEditingExceptionInstance="isEditingExceptionInstance"
-								@requireFutureUpdate="requireFutureUpdate" />
+							<Repeat :isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false || !canModifyRecurrence" />
 						</div>
 						<div v-if="!isViewing || hasLocation" class="event-popover__location-row">
 							<PropertyText
@@ -241,31 +241,47 @@
 								{{ $t('calendar', 'Delete entire series') }}
 							</ActionButton>
 						</Actions>
-						<SaveButtons
-							v-if="!isWidget"
-							class="event-popover__buttons"
-							:canUpdateOccurrence="canUpdate('occurrence')"
-							:canUpdateFuture="canUpdate('future')"
-							:canUpdateSeries="canUpdate('series')"
-							:isNew="isNew"
-							:isReadOnly="isReadOnlyOrViewing"
-							:showMoreButton="true"
-							:moreButtonType="isViewing ? 'tertiary' : undefined"
-							:disabled="isSaving"
-							@saveOccurrence="saveAndView('occurrence')"
-							@saveFuture="saveAndView('future')"
-							@saveSeries="saveAndView('series')"
-							@showMore="showMore">
+						<template v-if="!isWidget">
 							<NcButton
-								v-if="!isReadOnly && isViewing"
+								:variant="isViewing ? 'tertiary' : undefined"
+								:disabled="isSaving"
+								@click="showMore">
+								{{ $t('calendar', 'More details') }}
+							</NcButton>
+							<NcButton
+								v-if="!isReadOnlyOrViewing"
+								variant="primary"
+								:disabled="isSaving"
+								@click="saveAndView">
+								<template #icon>
+									<CheckIcon :size="20" />
+								</template>
+								{{ saveButtonLabel }}
+							</NcButton>
+							<NcButton
+								v-if="isViewing && editModeOptions.length === 1"
 								:variant="isViewedByAttendee ? 'tertiary' : undefined"
-								@click="isViewing = false">
+								@click="startEditing(editModeOptions[0].mode)">
 								<template #icon>
 									<EditIcon :size="20" />
 								</template>
 								{{ $t('calendar', 'Edit') }}
 							</NcButton>
-						</SaveButtons>
+							<Actions
+								v-else-if="isViewing && editModeOptions.length > 1"
+								:menuName="$t('calendar', 'Edit')">
+								<template #icon>
+									<EditIcon :size="20" />
+								</template>
+								<ActionButton
+									v-for="option in editModeOptions"
+									:key="option.mode"
+									closeAfterClick
+									@click="startEditing(option.mode)">
+									{{ option.label }}
+								</ActionButton>
+							</Actions>
+						</template>
 					</div>
 				</template>
 			</div>
@@ -277,6 +293,12 @@
 			:message="t('calendar', 'Are you sure you want to discard the changes made to this event?')"
 			:buttons="cancelButtons"
 			@update:open="showCancelDialog = $event" />
+		<NcDialog
+			:open="orphanedExceptionsConfirmation !== null"
+			:name="t('calendar', 'Remove modified occurrences?')"
+			:message="n('calendar', '%n modified occurrence no longer matches the new recurrence and will be removed.', '%n modified occurrences no longer match the new recurrence and will be removed.', orphanedExceptionsConfirmation?.count ?? 0)"
+			:buttons="orphanedExceptionsButtons"
+			noClose />
 	</div>
 </template>
 
@@ -296,6 +318,7 @@ import {
 import { mapState, mapStores } from 'pinia'
 import Bell from 'vue-material-design-icons/BellOutline.vue'
 import CalendarBlank from 'vue-material-design-icons/CalendarBlankOutline.vue'
+import CheckIcon from 'vue-material-design-icons/Check.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
 import ContentDuplicate from 'vue-material-design-icons/ContentDuplicate.vue'
@@ -316,7 +339,6 @@ import PropertyTitle from '@/components/Editor/Properties/PropertyTitle.vue'
 import PropertyTitleTimePicker
 	from '@/components/Editor/Properties/PropertyTitleTimePicker.vue'
 import Repeat from '@/components/Editor/Repeat/Repeat.vue'
-import SaveButtons from '@/components/Editor/SaveButtons.vue'
 import EditorMixin from '@/mixins/EditorMixin.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useSettingsStore from '@/store/settings.js'
@@ -328,7 +350,7 @@ export default {
 	name: 'EditSimple',
 	components: {
 		NcCheckboxRadioSwitch,
-		SaveButtons,
+		CheckIcon,
 		PropertyText,
 		PropertyTitleTimePicker,
 		PropertyTitle,
@@ -859,26 +881,44 @@ export default {
 
 		/**
 		 * Save changes and leave when creating a new event or return to viewing mode when editing
-		 * an existing event. Stay in editing mode if an error occurrs.
+		 * an existing event. Stay in editing mode if an error occurrs or saving was cancelled.
 		 *
-		 * @param {string} scope Modification scope: 'occurrence', 'future', or 'series'
 		 * @return {Promise<void>}
 		 */
-		async saveAndView(scope) {
+		async saveAndView() {
 			// Transitioning from new to edit routes is not implemented for now
 			if (this.isNew) {
-				await this.saveAndLeave(scope)
+				await this.saveAndLeave()
 				return
 			}
 
-			this.isViewing = true
 			try {
-				await this.save(scope)
-				this.requiresActionOnRouteLeave = false
+				if (!(await this.save())) {
+					return
+				}
 			} catch (error) {
-				logger.error('Failed to save event, reverting to edit mode', { error })
-				this.isViewing = false
+				logger.error('Failed to save event, staying in edit mode', { error })
+				return
 			}
+
+			this.requiresActionOnRouteLeave = false
+			// The occurrence is gone e.g. after splitting the series or moving its dates
+			if (!this.calendarObjectInstanceStore.finishEdit()) {
+				this.closeEditor()
+				return
+			}
+			this.isViewing = true
+		},
+
+		/**
+		 * Switches from viewing to editing in the given edit mode
+		 *
+		 * @param {string} mode Edit mode: 'occurrence', 'future', or 'series'
+		 */
+		startEditing(mode) {
+			this.beginEdit(mode)
+			this.requiresActionOnRouteLeave = true
+			this.isViewing = false
 		},
 
 		/**
@@ -967,6 +1007,10 @@ export default {
 
 		.event-popover__cancelled {
 			opacity: .7;
+		}
+
+		.event-popover__edit-mode {
+			color: var(--color-text-maxcontrast);
 		}
 	}
 

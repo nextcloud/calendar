@@ -34,18 +34,18 @@
 			<div class="property-repeat__options">
 				<h2>{{ $t('calendar', 'Repeat event') }}</h2>
 				<RepeatFreqInterval
-					v-if="!isEditingExceptionInstance && !isReadOnly"
+					v-if="!isReadOnly"
 					:frequency="recurrenceRule.frequency"
 					:interval="recurrenceRule.interval"
 					@changeInterval="changeInterval"
 					@changeFrequency="changeFrequency" />
 				<RepeatFreqWeeklyOptions
-					v-if="isFreqWeekly && !isEditingExceptionInstance && !isReadOnly"
+					v-if="isFreqWeekly && !isReadOnly"
 					:byDay="recurrenceRule.byDay"
 					@addByDay="addByDay"
 					@removeByDay="removeByDay" />
 				<RepeatFreqMonthlyOptions
-					v-if="isFreqMonthly && !isEditingExceptionInstance && !isReadOnly"
+					v-if="isFreqMonthly && !isReadOnly"
 					:byDay="recurrenceRule.byDay"
 					:byMonthDay="recurrenceRule.byMonthDay"
 					:bySetPosition="recurrenceRule.bySetPosition"
@@ -56,7 +56,7 @@
 					@changeToBySetPosition="changeToBySetPositionMonthly"
 					@changeToByMonthDay="changeToByDayMonthly" />
 				<RepeatFreqYearlyOptions
-					v-if="isFreqYearly && !isEditingExceptionInstance && !isReadOnly"
+					v-if="isFreqYearly && !isReadOnly"
 					:byDay="recurrenceRule.byDay"
 					:byMonth="recurrenceRule.byMonth"
 					:byMonthDay="recurrenceRule.byMonthDay"
@@ -70,7 +70,7 @@
 					@changeToBySetPosition="changeToBySetPositionYearly"
 					@changeToByMonthDay="changeToByDayYearly" />
 				<RepeatEndRepeat
-					v-if="isRepeating && !isEditingExceptionInstance && !isReadOnly"
+					v-if="isRepeating && !isReadOnly"
 					:until="recurrenceRule.until"
 					:count="recurrenceRule.count"
 					@setInfinite="setInfinite"
@@ -78,11 +78,10 @@
 					@setCount="setCount"
 					@changeToCount="changeToCount"
 					@changeToUntil="changeToUntil" />
-				<RepeatUnsupportedWarning v-if="recurrenceRule.isUnsupported && !isEditingExceptionInstance" />
-				<RepeatExceptionWarning v-if="isEditingExceptionInstance" />
+				<RepeatUnsupportedWarning v-if="recurrenceRule.isUnsupported" />
 			</div>
 			<div
-				v-if="!isEditingExceptionInstance && !isReadOnly"
+				v-if="!isReadOnly"
 				class="property-repeat__options__footer">
 				<NcButton variant="primary" @click="saveAndClose">
 					{{ $t('calendar', 'Set repetition') }}
@@ -99,7 +98,6 @@ import Check from 'vue-material-design-icons/Check.vue'
 import Pencil from 'vue-material-design-icons/PencilOutline.vue'
 import RepeatIcon from 'vue-material-design-icons/Repeat.vue'
 import RepeatEndRepeat from '@/components/Editor/Repeat/RepeatEndRepeat.vue'
-import RepeatExceptionWarning from '@/components/Editor/Repeat/RepeatExceptionWarning.vue'
 import RepeatFreqInterval from '@/components/Editor/Repeat/RepeatFreqInterval.vue'
 import RepeatFreqMonthlyOptions from '@/components/Editor/Repeat/RepeatFreqMonthlyOptions.vue'
 import RepeatFreqWeeklyOptions from '@/components/Editor/Repeat/RepeatFreqWeeklyOptions.vue'
@@ -112,7 +110,6 @@ export default {
 	name: 'Repeat',
 	components: {
 		RepeatSummary,
-		RepeatExceptionWarning,
 		RepeatFreqInterval,
 		RepeatFreqYearlyOptions,
 		RepeatFreqMonthlyOptions,
@@ -136,27 +133,7 @@ export default {
 			type: Boolean,
 			required: true,
 		},
-
-		/**
-		 * Whether or not the user is editing the base instance.
-		 * Recurrence-rule changes on a non-base instance require a future update.
-		 */
-		isEditingBaseInstance: {
-			type: Boolean,
-			required: true,
-		},
-
-		/**
-		 * Whether or not the user is editing a recurrence-exception.
-		 * If yes, you can't modify the recurrence-rule
-		 */
-		isEditingExceptionInstance: {
-			type: Boolean,
-			required: true,
-		},
 	},
-
-	emits: ['requireFutureUpdate'],
 
 	data() {
 		return {
@@ -466,10 +443,6 @@ export default {
 				this.calendarObjectInstanceStore.markRecurrenceRuleAsSupported({
 					recurrenceRule: this.recurrenceRule,
 				})
-			}
-
-			if (!this.isEditingBaseInstance) {
-				this.$emit('requireFutureUpdate')
 			}
 
 			this.calendarObjectInstanceStore.calendarObjectInstance.canModifyAllDay = this.calendarObjectInstanceStore.calendarObjectInstance.eventComponent.canModifyAllDay()

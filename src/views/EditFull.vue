@@ -33,6 +33,10 @@
 			</template>
 
 			<div v-if="!isLoading && !isError">
+				<p v-if="editModeHint" class="app-full__edit-mode">
+					{{ editModeHint }}
+				</p>
+
 				<div class="app-full__header__top">
 					<div class="app-full__header__top__first">
 						<div class="app-full__header__top-close-icon">
@@ -41,22 +45,36 @@
 
 						<PropertyTitle
 							:value="title"
-							:isReadOnly="isReadOnly || isViewedByOrganizer === false"
+							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
 							@update:value="updateTitle" />
 					</div>
 
 					<div v-if="!isLoading && !isError" class="app-full__actions">
-						<SaveButtons
-							v-if="showSaveButtons"
-							class="app-full-tab__buttons"
-							:canUpdateOccurrence="canUpdate('occurrence')"
-							:canUpdateFuture="canUpdate('future')"
-							:canUpdateSeries="canUpdate('series')"
-							:isNew="isNew"
-							:isReadOnly="isReadOnly"
-							@saveOccurrence="prepareAccessForAttachments('occurrence')"
-							@saveFuture="prepareAccessForAttachments('future')"
-							@saveSeries="prepareAccessForAttachments('series')" />
+						<NcActions
+							v-if="isViewing && editModeOptions.length > 1"
+							:primary="true"
+							:menuName="t('calendar', 'Edit')">
+							<template #icon>
+								<EditIcon :size="20" />
+							</template>
+							<NcActionButton
+								v-for="option in editModeOptions"
+								:key="option.mode"
+								closeAfterClick
+								@click="beginEdit(option.mode)">
+								{{ option.label }}
+							</NcActionButton>
+						</NcActions>
+						<NcButton
+							v-if="showSaveButtons && !isViewing"
+							variant="primary"
+							:disabled="isSaving"
+							@click="prepareAccessForAttachments">
+							<template #icon>
+								<CheckIcon :size="20" />
+							</template>
+							{{ saveButtonLabel }}
+						</NcButton>
 						<div class="app-full__actions__inner" :class="[{ 'app-full__actions__inner__readonly': isReadOnly }]">
 							<NcActions>
 								<NcActionButton v-if="eventLink && !isNew" @click="copyEventLink()">
@@ -113,7 +131,7 @@
 						:endDate="endDate"
 						:endTimezone="endTimezone"
 						:isAllDay="isAllDay"
-						:isReadOnly="isReadOnly || isViewedByOrganizer === false"
+						:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
 						:canModifyAllDay="canModifyAllDay"
 						:userTimezone="currentUserTimezone"
 						:appendToBody="true"
@@ -127,27 +145,21 @@
 					<div class="app-full__header__details">
 						<div class="app-full__header__details-time">
 							<NcCheckboxRadioSwitch
-								v-if="!isReadOnly && !isViewedByAttendee"
+								v-if="!isReadOnlyOrViewing && !isViewedByAttendee"
 								:modelValue="isAllDay"
 								:disabled="!canModifyAllDay"
 								@update:modelValue="toggleAllDayPreliminary">
 								{{ $t('calendar', 'All day') }}
 							</NcCheckboxRadioSwitch>
 
-							<!-- TODO: If not editing the base instance, force updating this and all future   -->
-							<!-- TODO: You can't edit recurrence-rule of no-range recurrence-exception -->
-							<Repeat
-								:isReadOnly="isReadOnly || isViewedByOrganizer === false"
-								:isEditingBaseInstance="isEditingBaseInstance"
-								:isEditingExceptionInstance="isEditingExceptionInstance"
-								@requireFutureUpdate="requireFutureUpdate" />
+							<Repeat :isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false || !canModifyRecurrence" />
 						</div>
 
 						<div class="app-full__header__details-calendar">
 							<CalendarPickerHeader
 								:value="selectedCalendar"
 								:calendars="calendars"
-								:isReadOnly="isReadOnly || !canModifyCalendar"
+								:isReadOnly="isReadOnlyOrViewing || !canModifyCalendar"
 								:isViewedByAttendee="isViewedByOrganizer === false"
 								@update:value="changeCalendar" />
 							<NcPopover v-if="isViewedByOrganizer === false" :noFocusTrap="true">
@@ -179,14 +191,14 @@
 					<div class="app-full-body__left">
 						<PropertyText
 							class="property-location"
-							:isReadOnly="isReadOnly || isViewedByOrganizer === false"
+							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
 							:propModel="rfcProps.location"
 							:value="location"
 							:linkifyLinks="true"
 							@update:value="updateLocation" />
 						<PropertyText
 							class="property-description"
-							:isReadOnly="isReadOnly"
+							:isReadOnly="isReadOnlyOrViewing"
 							:propModel="rfcProps.description"
 							:value="description"
 							:isDescription="true"
@@ -194,16 +206,16 @@
 							@update:value="updateDescription" />
 
 						<AlarmList
-							:isReadOnly="isReadOnly" />
+							:isReadOnly="isReadOnlyOrViewing" />
 
 						<AttachmentsList
 							v-if="!isLoading"
-							:isReadOnly="isReadOnly" />
+							:isReadOnly="isReadOnlyOrViewing" />
 					</div>
 
 					<div class="app-full-body__right">
 						<div
-							v-if="isCreateTalkRoomButtonVisible"
+							v-if="isCreateTalkRoomButtonVisible && !isViewing"
 							class="property-add-talk">
 							<IconVideo :size="20" class="property-text__icon property-add-talk__icon" />
 							<AddTalkModal
@@ -221,38 +233,38 @@
 							</NcButton>
 						</div>
 						<PropertySelect
-							:isReadOnly="isReadOnly"
+							:isReadOnly="isReadOnlyOrViewing"
 							:propModel="rfcProps.status"
 							:value="status"
 							@update:value="updateStatus" />
 						<PropertySelect
-							:isReadOnly="isReadOnly || isViewedByOrganizer === false"
+							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
 							:propModel="rfcProps.accessClass"
 							:value="accessClass"
 							@update:value="updateAccessClass" />
 						<PropertySelect
-							:isReadOnly="isReadOnly"
+							:isReadOnly="isReadOnlyOrViewing"
 							:propModel="rfcProps.timeTransparency"
 							:value="timeTransparency"
 							@update:value="updateTimeTransparency" />
 						<PropertySelectMultiple
 							class="property-categories"
 							:coloredOptions="true"
-							:isReadOnly="isReadOnly"
+							:isReadOnly="isReadOnlyOrViewing"
 							:propModel="rfcProps.categories"
 							:value="categories"
 							@addSingleValue="addCategory"
 							@removeSingleValue="removeCategory" />
 						<PropertyColor
 							:calendarColor="selectedCalendarColor"
-							:showIcon="!(isReadOnly && color === null)"
-							:isReadOnly="isReadOnly"
+							:showIcon="!(isReadOnlyOrViewing && color === null)"
+							:isReadOnly="isReadOnlyOrViewing"
 							:propModel="rfcProps.color"
 							:value="color"
 							@update:value="updateColor" />
 						<PropertySelect
 							v-if="showInvitationForwarding"
-							:isReadOnly="isReadOnly || isViewedByOrganizer === false"
+							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
 							:propModel="propInvitationForwarding"
 							:value="invitationForwarding"
 							@update:value="updateInvitationForwarding" />
@@ -317,7 +329,7 @@
 						<InviteesList
 							v-if="!isLoading"
 							:calendar="selectedCalendar"
-							:isReadOnly="isReadOnly || isViewedByOrganizer === false"
+							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
 							:isSharedWithMe="isSharedWithMe"
 							:showHeader="true"
 							@updateDates="updateDates" />
@@ -326,7 +338,7 @@
 					<div class="app-full-footer__right">
 						<ResourceList
 							v-if="!isLoading"
-							:isReadOnly="isReadOnly || isViewedByOrganizer === false" />
+							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false" />
 					</div>
 				</div>
 			</div>
@@ -337,6 +349,12 @@
 			:message="t('calendar', 'Are you sure you want to discard the changes made to this event?')"
 			:buttons="cancelButtons"
 			@update:open="showCancelDialog = $event" />
+		<NcDialog
+			:open="orphanedExceptionsConfirmation !== null"
+			:name="t('calendar', 'Remove modified occurrences?')"
+			:message="n('calendar', '%n modified occurrence no longer matches the new recurrence and will be removed.', '%n modified occurrences no longer match the new recurrence and will be removed.', orphanedExceptionsConfirmation?.count ?? 0)"
+			:buttons="orphanedExceptionsButtons"
+			noClose />
 	</NcModal>
 </template>
 
@@ -361,10 +379,12 @@ import {
 } from '@nextcloud/vue'
 import { mapState, mapStores } from 'pinia'
 import CalendarBlank from 'vue-material-design-icons/CalendarBlank.vue'
+import CheckIcon from 'vue-material-design-icons/Check.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
 import ContentDuplicate from 'vue-material-design-icons/ContentDuplicate.vue'
 import HelpCircleIcon from 'vue-material-design-icons/HelpCircleOutline.vue'
+import EditIcon from 'vue-material-design-icons/PencilOutline.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import Download from 'vue-material-design-icons/TrayArrowDown.vue'
 import IconVideo from 'vue-material-design-icons/VideoOutline.vue'
@@ -382,7 +402,6 @@ import PropertyTitle from '@/components/Editor/Properties/PropertyTitle.vue'
 import PropertyTitleTimePicker from '@/components/Editor/Properties/PropertyTitleTimePicker.vue'
 import Repeat from '@/components/Editor/Repeat/Repeat.vue'
 import ResourceList from '@/components/Editor/Resources/ResourceList.vue'
-import SaveButtons from '@/components/Editor/SaveButtons.vue'
 import EditorMixin from '@/mixins/EditorMixin.js'
 import { shareFile } from '@/services/attachmentService.js'
 import getTimezoneManager from '@/services/timezoneDataProviderService.js'
@@ -399,7 +418,7 @@ export default {
 		ResourceList,
 		PropertyColor,
 		PropertySelectMultiple,
-		SaveButtons,
+		CheckIcon,
 		AlarmList,
 		NcActionButton,
 		NcActionLink,
@@ -426,6 +445,7 @@ export default {
 		PropertyTitle,
 		IconVideo,
 		HelpCircleIcon,
+		EditIcon,
 		NcActions,
 		Close,
 	},
@@ -436,7 +456,6 @@ export default {
 
 	data() {
 		return {
-			saveScope: 'occurrence',
 			doNotShare: false,
 			showModal: false,
 			showModalNewAttachments: [],
@@ -537,6 +556,57 @@ export default {
 
 		showInvitationForwarding() {
 			return isAfterVersion(34)
+		},
+
+		/**
+		 * Returns whether the event is loaded but its edit mode has not been chosen yet
+		 *
+		 * @return {boolean}
+		 */
+		requiresEditMode() {
+			return !this.isLoading && !this.isError && !!this.calendarObjectInstance && this.editMode === null
+		},
+
+		/**
+		 * Returns whether the event is only viewed, because no edit mode has been chosen yet
+		 *
+		 * @return {boolean}
+		 */
+		isViewing() {
+			return this.editMode === null
+		},
+
+		/**
+		 * Returns true if the current event is read only or the user is viewing the event
+		 *
+		 * @return {boolean}
+		 */
+		isReadOnlyOrViewing() {
+			return this.isReadOnly || this.isViewing
+		},
+
+		/**
+		 * Returns the only mode the event can be edited in, which needs no choice, or null
+		 *
+		 * @return {string|null}
+		 */
+		singleEditMode() {
+			if (!this.requiresEditMode || this.allowedEditModes.length !== 1) {
+				return null
+			}
+
+			return this.allowedEditModes[0]
+		},
+	},
+
+	watch: {
+		singleEditMode: {
+			immediate: true,
+			handler(mode) {
+				if (mode !== null) {
+					this.beginEdit(mode)
+				}
+			},
 		},
 	},
 
@@ -708,7 +778,7 @@ export default {
 				this.showModal = false
 				this.showModalNewAttachments = []
 				this.showModalUsers = []
-				this.saveEvent(this.saveScope)
+				this.saveEvent()
 			}, 500)
 			// trigger save event after make each attachment access
 			// 1) if !isPrivate get attachments NOT SHARED  and SharedType is empry -> API ADD SHARE
@@ -732,8 +802,7 @@ export default {
 			return name.split('/').pop()
 		},
 
-		prepareAccessForAttachments(scope) {
-			this.saveScope = scope
+		prepareAccessForAttachments() {
 			const newAttachments = this.calendarObjectInstance.attachments.filter((attachment) => {
 				// get only new attachments
 				// TODO get NOT only new attachments =) Maybe we should filter all attachments without share-type, 'cause event can be private and AFTER save owner could add new participant
@@ -753,14 +822,14 @@ export default {
 					return false
 				})
 			} else {
-				this.saveEvent(this.saveScope)
+				this.saveEvent()
 			}
 		},
 
-		saveEvent(scope) {
+		saveEvent() {
 			// if there is new attachments and !private, then make modal with users and files/
 			// maybe check shared access before add file
-			this.saveAndLeave(scope)
+			this.saveAndLeave()
 			this.calendarObjectInstance.attachments = this.calendarObjectInstance.attachments.map((attachment) => {
 				if (attachment.isNew) {
 					delete attachment.isNew
@@ -784,6 +853,10 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.app-full__edit-mode {
+	color: var(--color-text-maxcontrast);
+}
+
 .calendar-edit-full {
 	&__default-close {
 		z-index: 1;
