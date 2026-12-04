@@ -2,11 +2,9 @@
     "Provided email-address is too long" : "Alamat-mel yang diberikan terlalu panjang",
     "User-Session unexpectedly expired" : "Sesi-Pengguna tamat secara tidak dijangka.",
     "Provided email-address is not valid" : "Alamat-mel yang diberikan tidak sah",
-    "%s has published the calendar »%s«" : "%stelah telah menerbitkan kalendar%s",
     "Unexpected error sending email. Please contact your administrator." : "Ralat tidak dijangka ketika menghantar e-mel. Sila hubungi admin anda.",
     "Successfully sent email to %1$s" : "Berjaya menghantar e-mel ke %1$s",
     "Hello," : "Helo,",
-    "We wanted to inform you that %s has published the calendar »%s«." : "Kami ingin memaklumkan kepada anda yang %s telah menerbitkan kalendar %s.",
     "Open »%s«" : "Buka %s",
     "Cheers!" : "Cheers!",
     "Upcoming events" : "Acara yang akan datang",
@@ -77,6 +75,8 @@
     "Daily" : "Setiap hari",
     "Weekly" : "Setiap minggu",
     "second" : "kedua",
-    "Other" : "Lain"
+    "Other" : "Lain",
+    "%s has published the calendar »%s«" : "%stelah telah menerbitkan kalendar%s",
+    "We wanted to inform you that %s has published the calendar »%s«." : "Kami ingin memaklumkan kepada anda yang %s telah menerbitkan kalendar %s."
 },"pluralForm" :"nplurals=1; plural=0;"
 }

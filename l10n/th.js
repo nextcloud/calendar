@@ -2,7 +2,6 @@ OC.L10N.register(
     "calendar",
     {
     "Provided email-address is not valid" : "ที่อยู่อีเมลที่ระบุไว้ไม่ถูกต้อง",
-    "%s has published the calendar »%s«" : "%s ได้เผยแพร่ปฏิทิน »%s«",
     "Unexpected error sending email. Please contact your administrator." : "เกิดข้อผิดพลาดไม่คาดคิดขณะส่งอีเมล โปรดติดต่อผู้ดูแลระบบของคุณ",
     "Successfully sent email to %1$s" : "ส่งอีเมลถึง %1$s สำเร็จ",
     "Hello," : "สวัสดี",
@@ -113,6 +112,7 @@ OC.L10N.register(
     "Private" : "ส่วนตัว",
     "Confirmed" : "ยืนยันแล้ว",
     "Categories" : "หมวดหมู่",
+    "%s has published the calendar »%s«" : "%s ได้เผยแพร่ปฏิทิน »%s«",
     "Filename" : "ชื่อไฟล์",
     "Global" : "ทั่วไป",
     "When shared show full event" : "เมื่อแชร์จะแสดงกิจกรรมเต็ม",

@@ -1,9 +1,7 @@
 OC.L10N.register(
     "calendar",
     {
-    "%s has published the calendar »%s«" : "%s მომხმარებელმა გამოაქვეყნა კალენდარი »%s«",
     "Hello," : "გამარჯობა,",
-    "We wanted to inform you that %s has published the calendar »%s«." : "გვსურს შეგატყობინოთ, რომ %s მომხმარებელმა გამოაქყვენა კალენდარი »%s«.",
     "Open »%s«" : "გახნსნა »%s«",
     "Cheers!" : "წარმატებები!",
     "Calendar" : "კალენდარი",
@@ -103,6 +101,8 @@ OC.L10N.register(
     "Private" : "პირადი",
     "Confirmed" : "დადასტურებლია",
     "Categories" : "კატეგორიები",
+    "%s has published the calendar »%s«" : "%s მომხმარებელმა გამოაქვეყნა კალენდარი »%s«",
+    "We wanted to inform you that %s has published the calendar »%s«." : "გვსურს შეგატყობინოთ, რომ %s მომხმარებელმა გამოაქყვენა კალენდარი »%s«.",
     "Filename" : "ფაილის სახელი",
     "Room name" : "ოთახის სახელი",
     "Global" : "გლობალური",

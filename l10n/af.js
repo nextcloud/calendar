@@ -1,9 +1,7 @@
 OC.L10N.register(
     "calendar",
     {
-    "%s has published the calendar »%s«" : "%s het die kalender »%s« gepubliseer",
     "Hello," : "Dag,",
-    "We wanted to inform you that %s has published the calendar »%s«." : "Ons wil u graag inlig dat %s die kalender »%s« gepubliseer het.",
     "Open »%s«" : "Open »%s«",
     "Cheers!" : "Geluk!",
     "Calendar" : "Kalender",
@@ -98,6 +96,8 @@ OC.L10N.register(
     "Other" : "Ander",
     "Confirmed" : "Bevestig",
     "Categories" : "Kategorieë",
+    "%s has published the calendar »%s«" : "%s het die kalender »%s« gepubliseer",
+    "We wanted to inform you that %s has published the calendar »%s«." : "Ons wil u graag inlig dat %s die kalender »%s« gepubliseer het.",
     "Filename" : "Lêernaam",
     "Global" : "Globaal"
 },
