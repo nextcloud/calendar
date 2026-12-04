@@ -1,9 +1,7 @@
 OC.L10N.register(
     "calendar",
     {
-    "%s has published the calendar »%s«" : "%s ka publikuar kalendarin %s",
     "Hello," : "Përshëndetje,",
-    "We wanted to inform you that %s has published the calendar »%s«." : "Donim t'ju informonim se %s ka publikuar kalendarin »%s«",
     "Open »%s«" : "Hap »%s«",
     "Cheers!" : "Gëzuar!",
     "Calendar" : "Kalendar",
@@ -124,6 +122,8 @@ OC.L10N.register(
     "Categories" : "Kategoritë",
     "Selected calendar not found" : "Kalendari i përzgjedhur nuk gjendet",
     "Import failed" : "Importimi dështoi",
+    "%s has published the calendar »%s«" : "%s ka publikuar kalendarin %s",
+    "We wanted to inform you that %s has published the calendar »%s«." : "Donim t'ju informonim se %s ka publikuar kalendarin »%s«",
     "Filename" : "Emri i skedarit",
     "Room name" : "Emri i dhomës",
     "Global" : "Globale",

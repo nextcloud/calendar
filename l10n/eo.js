@@ -1,9 +1,7 @@
 OC.L10N.register(
     "calendar",
     {
-    "%s has published the calendar »%s«" : "%s publikigis la kalendaron „%s“",
     "Hello," : "Saluton,",
-    "We wanted to inform you that %s has published the calendar »%s«." : "Ni volis sciigi vin, ke %s publikigis la kalendaron „%s“.",
     "Open »%s«" : "Malfermi „%s“",
     "Cheers!" : "Ĝis!",
     "Upcoming events" : "Venontaj eventoj",
@@ -151,6 +149,8 @@ OC.L10N.register(
     "Categories" : "Kategorioj",
     "Add this as a new category" : "Aldoni tion kiel novan kategorion",
     "User not found" : "Netrovita uzanto",
+    "%s has published the calendar »%s«" : "%s publikigis la kalendaron „%s“",
+    "We wanted to inform you that %s has published the calendar »%s«." : "Ni volis sciigi vin, ke %s publikigis la kalendaron „%s“.",
     "Filename" : "Dosiernomo",
     "Global" : "Monda",
     "When shared show full event" : "Kiam kunhavigita, montri plenajn detalojn",

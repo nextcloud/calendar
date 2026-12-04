@@ -1,9 +1,7 @@
 OC.L10N.register(
     "calendar",
     {
-    "%s has published the calendar »%s«" : "%s has lagt ut  kalenderen »%s«",
     "Hello," : "Hallo,",
-    "We wanted to inform you that %s has published the calendar »%s«." : "Me vil sei ifrå om at %shar lagt ut kalenderen »%s«.",
     "Open »%s«" : "Opna »%s«",
     "Cheers!" : "Tudelu!",
     "Calendar" : "Kalender",
@@ -97,6 +95,8 @@ OC.L10N.register(
     "Confirmed" : "Stadfesta",
     "Categories" : "Kategoriar",
     "Import failed" : "Importen mislukkast",
+    "%s has published the calendar »%s«" : "%s has lagt ut  kalenderen »%s«",
+    "We wanted to inform you that %s has published the calendar »%s«." : "Me vil sei ifrå om at %shar lagt ut kalenderen »%s«.",
     "Filename" : "Filnamn",
     "Global" : "Global",
     "When shared show full event" : "Når delt, vis heile hendinga",
