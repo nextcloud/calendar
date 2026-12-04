@@ -62,12 +62,13 @@ export default function(router) {
 		if (name !== 'setMomentLocale') {
 			return
 		}
-		if (!router.currentRoute.params?.firstDay) {
+		const currentRoute = router.currentRoute.value
+		if (!currentRoute?.params?.firstDay) {
 			return
 		}
 
-		const date = getDateFromFirstdayParam(router.currentRoute.params.firstDay)
-		const view = router.currentRoute.params.view
+		const date = getDateFromFirstdayParam(currentRoute.params.firstDay)
+		const view = currentRoute.params.view
 		const { locale } = args[0] // JavaScript, I love it ...
 
 		updateTitle(date, view, locale)
