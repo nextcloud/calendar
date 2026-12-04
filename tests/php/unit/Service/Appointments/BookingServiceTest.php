@@ -9,13 +9,14 @@ declare(strict_types=1);
 namespace OCA\Calendar\Tests\Unit\Service\Appointments;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
-use DateTimeImmutable;
 use InvalidArgumentException;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Db\Booking;
 use OCA\Calendar\Db\BookingMapper;
+use OCA\Calendar\Events\BeforeAppointmentBookedEvent;
 use OCA\Calendar\Exception\ClientException;
 use OCA\Calendar\Exception\NoSlotFoundException;
+use OCA\Calendar\Exception\ServiceException;
 use OCA\Calendar\Service\Appointments\AvailabilityGenerator;
 use OCA\Calendar\Service\Appointments\BookingCalendarWriter;
 use OCA\Calendar\Service\Appointments\BookingService;
@@ -25,12 +26,17 @@ use OCA\Calendar\Service\Appointments\Interval;
 use OCA\Calendar\Service\Appointments\MailService;
 use OCA\Calendar\Service\Appointments\SlotExtrapolator;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Http;
 use OCP\Calendar\ICalendarQuery;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
+use OCP\Security\RateLimiting\ILimiter;
+use OCP\Security\RateLimiting\IRateLimitExceededException;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 
 class BookingServiceTest extends TestCase {
 	/** @var AvailabilityGenerator|MockObject */
@@ -63,6 +69,15 @@ class BookingServiceTest extends TestCase {
 	/** @var MockObject|LoggerInterface */
 	private $logger;
 
+	/** @var ILimiter|MockObject */
+	private $limiter;
+
+	/** @var IUserManager|MockObject */
+	private $userManager;
+
+	/** @var IUser|MockObject */
+	private $organizer;
+
 	/** @var BookingService */
 	private $service;
 
@@ -83,6 +98,11 @@ class BookingServiceTest extends TestCase {
 		$this->mailService = $this->createMock(MailService::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->limiter = $this->createMock(ILimiter::class);
+		$this->organizer = $this->createMock(IUser::class);
+		$this->userManager = $this->createMock(IUserManager::class);
+		$this->userManager->method('get')
+			->willReturnCallback(fn (?string $uid) => $uid === 'organizer' ? $this->organizer : null);
 
 		$this->service = new BookingService(
 			$this->availabilityGenerator,
@@ -95,7 +115,42 @@ class BookingServiceTest extends TestCase {
 			$this->mailService,
 			$this->eventDispatcher,
 			$this->logger,
+			$this->limiter,
+			$this->userManager,
 		);
+	}
+
+	private function createConfig(): AppointmentConfig {
+		$config = new AppointmentConfig();
+		$config->setId(5);
+		$config->setUserId('organizer');
+		return $config;
+	}
+
+	private function createPendingBooking(): Booking {
+		$booking = new Booking();
+		$booking->setId(9);
+		$booking->setStart(1891378800);
+		$booking->setEnd(1891382400);
+		$booking->setTimezone('Europe/Vienna');
+		$booking->setDisplayName('Test');
+		$booking->setEmail('anna@banana.com');
+		$booking->setConfirmed(false);
+		return $booking;
+	}
+
+	/**
+	 * @param Interval[] $intervals
+	 */
+	private function mockAvailableSlots(array $intervals): void {
+		$this->availabilityGenerator->method('generate')
+			->willReturn($intervals);
+		$this->extrapolator->method('extrapolate')
+			->willReturnArgument(1);
+		$this->dailyLimitFilter->method('filter')
+			->willReturnArgument(1);
+		$this->eventConflictFilter->method('filter')
+			->willReturnArgument(1);
 	}
 
 	public function testGetAvailableSlots(): void {
@@ -116,7 +171,7 @@ class BookingServiceTest extends TestCase {
 
 	public function testBookInvalid(): void {
 		$this->expectException(ClientException::class);
-		$this->service->book(new AppointmentConfig(), 0, 0, 'sjf', 'Test', 'test@test.com', 'Test');
+		$this->service->book($this->createConfig(), 0, 0, 'sjf', 'Test', 'test@test.com', 'Test');
 	}
 
 	public function testBookInvalidTimestamp(): void {
@@ -137,7 +192,7 @@ class BookingServiceTest extends TestCase {
 			->method('generate');
 
 		$this->expectException(ClientException::class);
-		$this->service->book(new AppointmentConfig(), 4054546654, 44545454, 'Europe/Vienna', 'Test', 'test@test.com', 'Test');
+		$this->service->book($this->createConfig(), 4054546654, 44545454, 'Europe/Vienna', 'Test', 'test@test.com', 'Test');
 	}
 
 	public function testBookInvalidTimezone(): void {
@@ -162,40 +217,123 @@ class BookingServiceTest extends TestCase {
 			->method('generate');
 
 		$this->expectExceptionObject(new InvalidArgumentException('Could not make sense of the timezone'));
-		$this->service->book(new AppointmentConfig(), 1891378800, 1891382400, 'Nighttime/DAYTIME!', 'Test', 'test@test.com', 'Test');
+		$this->service->book($this->createConfig(), 1891378800, 1891382400, 'Nighttime/DAYTIME!', 'Test', 'test@test.com', 'Test');
 	}
 
 	public function testBook(): void {
-		$start = (new DateTimeImmutable('now'))->setTimestamp(1891382400);
-		$end = (new DateTimeImmutable('now'))->setTimestamp(1891386000);
-		$intervals = [
+		$this->mockAvailableSlots([
 			new Interval(1891378800, 1891382400),
 			new Interval(1891382400, 1891386000),
-			new Interval(1891386000, 1891389600)
-		];
-
-		$this->availabilityGenerator->expects(self::once())
-			->method('generate')
-			->willReturn($intervals);
-		$this->extrapolator->expects(self::once())
-			->method('extrapolate')
-			->willReturnArgument(1);
-		$this->dailyLimitFilter->expects(self::once())
-			->method('filter')
-			->willReturnArgument(1);
-		$this->eventConflictFilter->expects(self::once())
-			->method('filter')
-			->willReturnArgument(1);
+		]);
+		$config = $this->createConfig();
+		$this->limiter->expects(self::once())
+			->method('registerUserRequest')
+			->with('calendar-appointment-booking-5', BookingService::CONFIG_RATE_LIMIT, BookingService::CONFIG_RATE_PERIOD, $this->organizer);
 		$this->bookingMapper->expects(self::once())
-			->method('insert');
-		$this->mailService->expects(self::once())
-			->method('sendConfirmationEmail');
+			->method('tallyByEmail')
+			->with(5, 'test@test.com')
+			->willReturn(BookingService::MAX_TALLY_PER_EMAIL - 1);
 		$this->random->expects(self::once())
 			->method('generate')
-			->with(32, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789')
+			->with(32, ISecureRandom::CHAR_ALPHANUMERIC)
 			->willReturn('abc');
+		$this->bookingMapper->expects(self::once())
+			->method('insert');
+		$this->bookingCalendarWriter->expects(self::once())
+			->method('write')
+			->with($config, self::callback(static fn (Booking $booking) => $booking->isConfirmed() === false
+				&& $booking->getStart() === 1891382400
+				&& $booking->getToken() === 'abc'));
+		$this->mailService->expects(self::once())
+			->method('sendOrganizerBookingRequestNotification');
+		$this->mailService->expects(self::never())
+			->method('sendBookingInformationEmail');
+		$this->eventDispatcher->expects(self::never())
+			->method('dispatchTyped');
 
-		$this->service->book(new AppointmentConfig(), $start->getTimestamp(), $end->getTimestamp(), 'Europe/Berlin', 'Test', 'test@test.com');
+		$booking = $this->service->book($config, 1891382400, 1891386000, 'Europe/Berlin', 'Test', 'test@test.com');
+
+		self::assertFalse($booking->isConfirmed());
+	}
+
+	public function testBookRateLimited(): void {
+		$this->limiter->expects(self::once())
+			->method('registerUserRequest')
+			->willThrowException($this->createMock(IRateLimitExceededException::class));
+		$this->bookingMapper->expects(self::never())
+			->method('insert');
+		$this->bookingCalendarWriter->expects(self::never())
+			->method('write');
+
+		$this->expectException(IRateLimitExceededException::class);
+		$this->service->book($this->createConfig(), 1891382400, 1891386000, 'Europe/Berlin', 'Test', 'test@test.com');
+	}
+
+	public function testBookTooManyUpcomingBookingsForEmail(): void {
+		$this->bookingMapper->expects(self::once())
+			->method('tallyByEmail')
+			->with(5, 'test@test.com')
+			->willReturn(BookingService::MAX_TALLY_PER_EMAIL);
+		$this->availabilityGenerator->expects(self::never())
+			->method('generate');
+		$this->bookingMapper->expects(self::never())
+			->method('insert');
+
+		try {
+			$this->service->book($this->createConfig(), 1891382400, 1891386000, 'Europe/Berlin', 'Test', 'test@test.com');
+			self::fail('Expected a ClientException');
+		} catch (ClientException $e) {
+			self::assertSame(Http::STATUS_TOO_MANY_REQUESTS, $e->getHttpCode());
+		}
+	}
+
+	public function testBookOrganizerMissing(): void {
+		$config = $this->createConfig();
+		$config->setUserId('deleted');
+		$this->limiter->expects(self::never())
+			->method('registerUserRequest');
+		$this->bookingMapper->expects(self::never())
+			->method('insert');
+
+		$this->expectException(ServiceException::class);
+		$this->service->book($config, 1891382400, 1891386000, 'Europe/Berlin', 'Test', 'test@test.com');
+	}
+
+	public function testBookCalendarWriteFails(): void {
+		$this->mockAvailableSlots([new Interval(1891382400, 1891386000)]);
+		$this->random->method('generate')
+			->willReturn('abc');
+		$this->bookingMapper->expects(self::once())
+			->method('insert');
+		$this->bookingCalendarWriter->expects(self::once())
+			->method('write')
+			->willThrowException(new RuntimeException('no calendar'));
+		$this->bookingCalendarWriter->expects(self::once())
+			->method('delete');
+		$this->bookingMapper->expects(self::once())
+			->method('delete');
+		$this->mailService->expects(self::never())
+			->method('sendOrganizerBookingRequestNotification');
+
+		$this->expectException(ServiceException::class);
+		$this->service->book($this->createConfig(), 1891382400, 1891386000, 'Europe/Berlin', 'Test', 'test@test.com');
+	}
+
+	public function testBookNotificationFailureKeepsBooking(): void {
+		$this->mockAvailableSlots([new Interval(1891382400, 1891386000)]);
+		$this->random->method('generate')
+			->willReturn('abc');
+		$this->bookingCalendarWriter->expects(self::once())
+			->method('write');
+		$this->mailService->expects(self::once())
+			->method('sendOrganizerBookingRequestNotification')
+			->willThrowException(new InvalidArgumentException('broken notifier'));
+		$this->bookingMapper->expects(self::never())
+			->method('delete');
+
+		$booking = $this->service->book($this->createConfig(), 1891382400, 1891386000, 'Europe/Berlin', 'Test', 'test@test.com');
+
+		self::assertSame('abc', $booking->getToken());
 	}
 
 	public function testBookSlotMismatch(): void {
@@ -222,129 +360,164 @@ class BookingServiceTest extends TestCase {
 			->method('insert');
 
 		$this->expectException(NoSlotFoundException::class);
-		$this->service->book(new AppointmentConfig(), $start, $end, 'Europe/Berlin', 'Test', 'test@test.com');
+		$this->service->book($this->createConfig(), $start, $end, 'Europe/Berlin', 'Test', 'test@test.com');
 	}
 
-	public function testConfirmBooking(): void {
-		$booking = new Booking();
-		$booking->setStart(1891378800);
-		$booking->setEnd(1891382400);
-		$booking->setTimezone('Europe/Vienna');
-		$booking->setDisplayName('Test');
-		$booking->setDescription('Testing');
-		$booking->setEmail('anna@banana.com');
-		$config = new AppointmentConfig();
-		$interval = [
-			new Interval(1891378800, 1891382400)
-		];
+	public function testApprove(): void {
+		$booking = $this->createPendingBooking();
+		$config = $this->createConfig();
 
-		$this->availabilityGenerator->expects(self::once())
-			->method('generate')
-			->willReturn($interval);
-		$this->extrapolator->expects(self::once())
-			->method('extrapolate')
-			->willReturnArgument(1);
-		$this->dailyLimitFilter->expects(self::once())
-			->method('filter')
-			->willReturnArgument(1);
-		$this->eventConflictFilter->expects(self::once())
-			->method('filter')
-			->willReturnArgument(1);
+		$this->eventDispatcher->expects(self::once())
+			->method('dispatchTyped')
+			->with(self::isInstanceOf(BeforeAppointmentBookedEvent::class));
 		$this->bookingCalendarWriter->expects(self::once())
-			->method('write')
-			->willReturn('abc');
+			->method('confirm')
+			->with($config, $booking)
+			->willReturn('ics');
 		$this->bookingMapper->expects(self::once())
-			->method('update');
+			->method('update')
+			->with(self::callback(static fn (Booking $b) => $b->isConfirmed() === true));
+		$this->mailService->expects(self::once())
+			->method('dismissOrganizerBookingRequestNotification')
+			->with($booking, $config);
 		$this->mailService->expects(self::once())
 			->method('sendBookingInformationEmail')
-			->with($booking, $config, 'abc');
+			->with($booking, $config, 'ics');
 
-		$this->service->confirmBooking($booking, $config);
+		$result = $this->service->approve($booking, $config);
+
+		self::assertTrue($result->isConfirmed());
 	}
 
-	public function testConfirmBookingNoSlot(): void {
-		$booking = new Booking();
-		$booking->setStart(1891378800);
-		$booking->setEnd(1891382400);
-		$config = new AppointmentConfig();
-		$interval = [];
+	public function testApproveAlreadyApproved(): void {
+		$booking = $this->createPendingBooking();
+		$booking->setConfirmed(true);
 
-		$this->availabilityGenerator->expects(self::once())
-			->method('generate')
-			->willReturn($interval);
-		$this->extrapolator->expects(self::once())
-			->method('extrapolate')
-			->willReturnArgument(1);
-		$this->dailyLimitFilter->expects(self::once())
-			->method('filter')
-			->willReturnArgument(1);
-		$this->eventConflictFilter->expects(self::once())
-			->method('filter')
-			->willReturnArgument(1);
+		$this->eventDispatcher->expects(self::never())
+			->method('dispatchTyped');
 		$this->bookingCalendarWriter->expects(self::never())
-			->method('write');
+			->method('confirm');
+		$this->mailService->expects(self::never())
+			->method('sendBookingInformationEmail');
+
+		$this->service->approve($booking, $this->createConfig());
+	}
+
+	public function testApproveCalendarEventMissing(): void {
+		$booking = $this->createPendingBooking();
+		$this->bookingCalendarWriter->expects(self::once())
+			->method('confirm')
+			->willThrowException(new ClientException('gone', 0, null, Http::STATUS_CONFLICT));
 		$this->bookingMapper->expects(self::never())
-			->method('delete');
+			->method('update');
 		$this->mailService->expects(self::never())
 			->method('sendBookingInformationEmail');
 
 		$this->expectException(ClientException::class);
-		$this->service->confirmBooking($booking, $config);
+		$this->service->approve($booking, $this->createConfig());
 	}
 
-	public function testConfirmBookingSlotMismatch(): void {
-		// The persisted booking's start/end no longer match any currently available slot,
-		// even though the availability check itself returns a non-empty list.
-		$booking = new Booking();
-		$booking->setStart(1891378800);
-		$booking->setEnd(1891382400);
-		$config = new AppointmentConfig();
-		$interval = [
-			new Interval(1891382400, 1891386000),
-		];
-
-		$this->availabilityGenerator->expects(self::once())
-			->method('generate')
-			->willReturn($interval);
-		$this->extrapolator->expects(self::once())
-			->method('extrapolate')
-			->willReturnArgument(1);
-		$this->dailyLimitFilter->expects(self::once())
-			->method('filter')
-			->willReturnArgument(1);
-		$this->eventConflictFilter->expects(self::once())
-			->method('filter')
-			->willReturnArgument(1);
-		$this->bookingCalendarWriter->expects(self::never())
-			->method('write');
+	public function testApproveCalendarError(): void {
+		$booking = $this->createPendingBooking();
+		$this->bookingCalendarWriter->expects(self::once())
+			->method('confirm')
+			->willThrowException(new RuntimeException('dav broken'));
 		$this->bookingMapper->expects(self::never())
 			->method('update');
 
-		$this->expectException(NoSlotFoundException::class);
-		$this->service->confirmBooking($booking, $config);
+		$this->expectException(ServiceException::class);
+		$this->service->approve($booking, $this->createConfig());
 	}
 
-	public function testFindByToken() {
-		$token = 'test';
-
+	public function testApproveMailFailureStillApproves(): void {
+		$booking = $this->createPendingBooking();
+		$this->bookingCalendarWriter->method('confirm')
+			->willReturn('ics');
 		$this->bookingMapper->expects(self::once())
-			->method('findByToken')
-			->with($token)
-			->willReturn(new Booking());
+			->method('update');
+		$this->mailService->method('sendBookingInformationEmail')
+			->willThrowException(new ServiceException('smtp down'));
 
-		$this->service->findByToken($token);
+		$result = $this->service->approve($booking, $this->createConfig());
+
+		self::assertTrue($result->isConfirmed());
 	}
 
-	public function testFindByTokenNoToken() {
-		$token = 'iDontExists';
+	public function testDecline(): void {
+		$booking = $this->createPendingBooking();
+		$config = $this->createConfig();
 
+		$this->bookingCalendarWriter->expects(self::once())
+			->method('delete')
+			->with($config, $booking)
+			->willReturn('ics');
 		$this->bookingMapper->expects(self::once())
-			->method('findByToken')
-			->with($token)
+			->method('delete')
+			->with($booking);
+		$this->mailService->expects(self::once())
+			->method('dismissOrganizerBookingRequestNotification')
+			->with($booking, $config);
+		$this->mailService->expects(self::once())
+			->method('sendBookingDeclinedEmail')
+			->with($booking, $config, 'ics');
+		$this->eventDispatcher->expects(self::never())
+			->method('dispatchTyped');
+
+		$this->service->decline($booking, $config);
+	}
+
+	public function testDeclineAlreadyApproved(): void {
+		$booking = $this->createPendingBooking();
+		$booking->setConfirmed(true);
+
+		$this->bookingCalendarWriter->expects(self::never())
+			->method('delete');
+		$this->bookingMapper->expects(self::never())
+			->method('delete');
+
+		try {
+			$this->service->decline($booking, $this->createConfig());
+			self::fail('Expected a ClientException');
+		} catch (ClientException $e) {
+			self::assertSame(Http::STATUS_CONFLICT, $e->getHttpCode());
+		}
+	}
+
+	public function testDeclineCalendarError(): void {
+		$booking = $this->createPendingBooking();
+		$this->bookingCalendarWriter->expects(self::once())
+			->method('delete')
+			->willThrowException(new RuntimeException('dav broken'));
+		$this->bookingMapper->expects(self::never())
+			->method('delete');
+		$this->mailService->expects(self::never())
+			->method('sendBookingDeclinedEmail');
+
+		$this->expectException(ServiceException::class);
+		$this->service->decline($booking, $this->createConfig());
+	}
+
+	public function testFindById(): void {
+		$booking = new Booking();
+		$this->bookingMapper->expects(self::once())
+			->method('findById')
+			->with(9)
+			->willReturn($booking);
+
+		self::assertSame($booking, $this->service->findById(9));
+	}
+
+	public function testFindByIdNotFound(): void {
+		$this->bookingMapper->expects(self::once())
+			->method('findById')
 			->willThrowException(new DoesNotExistException(''));
 
-		$this->expectException(ClientException::class);
-		$this->service->findByToken($token);
+		try {
+			$this->service->findById(9);
+			self::fail('Expected a ClientException');
+		} catch (ClientException $e) {
+			self::assertSame(Http::STATUS_NOT_FOUND, $e->getHttpCode());
+		}
 	}
 
 	public function testDeleteByUser(): void {
@@ -360,7 +533,6 @@ class BookingServiceTest extends TestCase {
 	public function testDeleteOutdated(): void {
 		$this->bookingMapper->expects(self::once())
 			->method('deleteOutdated')
-			->with(24 * 60 * 60)
 			->willReturn(1);
 
 		$this->service->deleteOutdated();

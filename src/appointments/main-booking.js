@@ -23,6 +23,7 @@ __webpack_public_path__ = linkTo('calendar', 'js/')
 
 const config = loadState('calendar', 'config')
 const userInfo = loadState('calendar', 'userInfo')
+const guardToken = loadState('calendar', 'guardToken')
 const visitorInfo = loadState('calendar', 'visitorInfo', {
 	displayName: '',
 	email: '',
@@ -32,6 +33,7 @@ const app = createApp(Booking, {
 	config,
 	userInfo,
 	visitorInfo,
+	guardToken,
 })
 
 app.config.globalProperties.$t = translate

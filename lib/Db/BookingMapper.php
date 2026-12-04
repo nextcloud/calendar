@@ -27,19 +27,6 @@ class BookingMapper extends QBMapper {
 		parent::__construct($db, 'calendar_appt_bookings');
 	}
 
-	/**
-	 * @param string $token
-	 * @return Booking
-	 * @throws DoesNotExistException
-	 */
-	public function findByToken(string $token) : Booking {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('*')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('token', $qb->createNamedParameter($token, IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR));
-		return $this->findEntity($qb);
-	}
-
 	public function deleteByUserId(string $uid) {
 		$subQuery = $this->db->getQueryBuilder();
 		$delete = $this->db->getQueryBuilder();
@@ -58,14 +45,43 @@ class BookingMapper extends QBMapper {
 	}
 
 	/**
-	 * @param int $validFor is subtracted from time() and then compared against 'created_at'.
+	 * @throws DoesNotExistException
+	 */
+	public function findById(int $id): Booking {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT), IQueryBuilder::PARAM_INT));
+		return $this->findEntity($qb);
+	}
+
+	/**
+	 * Count the bookings of an email address for an appointment config that have not ended yet
+	 *
 	 * @throws DbException
 	 */
-	public function deleteOutdated(int $validFor) : int {
-		$limit = $this->time->getTime() - $validFor;
+	public function tallyByEmail(int $apptConfigId, string $email): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'count'))
+			->from($this->getTableName())
+			->where($qb->expr()->eq('appt_config_id', $qb->createNamedParameter($apptConfigId, IQueryBuilder::PARAM_INT), IQueryBuilder::PARAM_INT))
+			->andWhere($qb->expr()->eq($qb->func()->lower('email'), $qb->createNamedParameter(mb_strtolower($email), IQueryBuilder::PARAM_STR), IQueryBuilder::PARAM_STR))
+			->andWhere($qb->expr()->gt('end', $qb->createNamedParameter($this->time->getTime(), IQueryBuilder::PARAM_INT), IQueryBuilder::PARAM_INT));
+		$result = $qb->executeQuery();
+		$count = (int)$result->fetchOne();
+		$result->closeCursor();
+		return $count;
+	}
+
+	/**
+	 * Delete all bookings whose appointment has ended
+	 *
+	 * @throws DbException
+	 */
+	public function deleteOutdated(): int {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())
-			->where($qb->expr()->lt('created_at', $qb->createNamedParameter($limit, IQueryBuilder::PARAM_INT), IQueryBuilder::PARAM_INT));
+			->where($qb->expr()->lt('end', $qb->createNamedParameter($this->time->getTime(), IQueryBuilder::PARAM_INT), IQueryBuilder::PARAM_INT));
 		return $qb->executeStatement();
 	}
 }

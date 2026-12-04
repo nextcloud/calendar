@@ -17,14 +17,16 @@ use OCP\IConfig;
 use OCP\IDateTimeFormatter;
 use OCP\IL10N;
 use OCP\IURLGenerator;
-use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IMailer;
+use OCP\Mail\IMessage;
 use OCP\Notification\IManager;
 use OCP\Util;
 use Psr\Log\LoggerInterface;
+use Sabre\VObject\ParseException;
+use Sabre\VObject\Reader;
 use function htmlspecialchars;
 use function implode;
 
@@ -42,78 +44,6 @@ class MailService {
 		private IManager $notificationManager,
 		private IConfig $userConfig,
 	) {
-	}
-
-	/**
-	 * @param Booking $booking
-	 * @param AppointmentConfig $config
-	 * @throws ServiceException
-	 */
-	public function sendConfirmationEmail(Booking $booking, AppointmentConfig $config): void {
-
-		$user = $this->userManager->get($config->getUserId());
-
-		if ($user === null) {
-			throw new ServiceException('Could not find organizer');
-		}
-
-		$fromEmail = $user->getEMailAddress();
-		if ($fromEmail === null) {
-			throw new ServiceException('Organizer has no email set');
-		}
-		$fromName = $user->getDisplayName();
-
-		$sys = $this->getSysEmail();
-		$message = $this->mailer->createMessage()
-			->setFrom([$sys => $fromName])
-			->setTo([$booking->getEmail() => $booking->getDisplayName()])
-			->setReplyTo([$fromEmail => $fromName]);
-
-		$template = $this->mailer->createEMailTemplate('calendar.confirmAppointment');
-		$template->addHeader();
-
-		//Subject
-		$subject = $this->l10n->t('Your appointment "%1$s" with %2$s needs confirmation', [$config->getName(),  $user->getDisplayName()]);
-		$template->setSubject($subject);
-
-		// Heading
-		$summary = $this->l10n->t('Dear %s, please confirm your booking', [$booking->getDisplayName()]);
-		$template->addHeading($summary);
-
-		$bookingUrl = $this->urlGenerator->linkToRouteAbsolute('calendar.booking.confirmBooking', ['token' => $booking->getToken()]);
-		$template->addBodyButton($this->l10n->t('Confirm'), $bookingUrl);
-
-		$template->addBodyListItem($user->getDisplayName(), $this->l10n->t('Appointment with:'));
-		if (!empty($config->getDescription())) {
-			$template->addBodyListItem($config->getDescription(), $this->l10n->t('Description:'));
-		}
-
-		// Create Booking overview
-		$this->addBulletList($template, $this->l10n, $booking, $config, false);
-
-		$bodyText = $this->l10n->t('This confirmation link expires in %s hours.', [(BookingService::EXPIRY / 3600)]);
-		$template->addBodyText($bodyText);
-
-		$bodyText = $this->l10n->t('If you wish to cancel the appointment after all, please contact your organizer by replying to this email or by visiting their profile page.');
-		$template->addBodyText($bodyText);
-
-		$template->addFooter();
-
-		$message->useTemplate($template);
-
-		try {
-			$failed = $this->mailer->send($message);
-			if (count($failed) > 0) {
-				$this->logger->warning('Mail delivery failed for some recipients.', ['app' => 'calendar-appointments']);
-				foreach ($failed as $fail) {
-					$this->logger->debug('Failed to deliver email to ' . $fail, ['app' => 'calendar-appointments']);
-				}
-				throw new ServiceException('Could not send mail for recipient(s) ' . implode(', ', $failed));
-			}
-		} catch (Exception $ex) {
-			$this->logger->error($ex->getMessage(), ['exception' => $ex, 'app' => 'calendar-appointments']);
-			throw new ServiceException('Could not send mail: ' . $ex->getMessage(), $ex->getCode(), $ex);
-		}
 	}
 
 	/**
@@ -140,26 +70,28 @@ class MailService {
 			->setTo([$booking->getEmail() => $booking->getDisplayName()])
 			->setReplyTo([$fromEmail => $fromName]);
 
+		$l10n = $this->getAttendeeL10n($calendar);
+
 		$template = $this->mailer->createEMailTemplate('calendar.confirmAppointment');
 		$template->addHeader();
 
 		// Subject
-		$subject = $this->l10n->t('Your appointment "%1$s" with %2$s has been accepted', [$config->getName(), $user->getDisplayName()]);
+		$subject = $l10n->t('Your appointment "%1$s" with %2$s has been accepted', [$config->getName(), $user->getDisplayName()]);
 		$template->setSubject($subject);
 
 		// Heading
-		$summary = $this->l10n->t('Dear %s, your booking has been accepted.', [$booking->getDisplayName()]);
+		$summary = $l10n->t('Dear %s, your booking has been accepted.', [$booking->getDisplayName()]);
 		$template->addHeading($summary);
 
-		$template->addBodyListItem($user->getDisplayName(), $this->l10n->t('Appointment with:'));
+		$template->addBodyListItem($user->getDisplayName(), $l10n->t('Appointment with:'));
 		if (!empty($config->getDescription())) {
-			$template->addBodyListItem($config->getDescription(), $this->l10n->t('Description:'));
+			$template->addBodyListItem($config->getDescription(), $l10n->t('Description:'));
 		}
 
 		// Create Booking overview
-		$this->addBulletList($template, $this->l10n, $booking, $config, false);
+		$this->addBulletList($template, $l10n, $booking, $config, false);
 
-		$bodyText = $this->l10n->t('If you wish to cancel the appointment after all, please contact your organizer by replying to this email or by visiting their profile page.');
+		$bodyText = $l10n->t('If you wish to cancel the appointment after all, please contact your organizer by replying to this email or by visiting their profile page.');
 		$template->addBodyText($bodyText);
 
 		$template->addFooter();
@@ -168,6 +100,58 @@ class MailService {
 		$message->attach($attachment);
 		$message->useTemplate($template);
 
+		$this->send($message);
+	}
+
+	/**
+	 * @param string|null $calendar the declined appointment as iCalendar data, used to determine the attendee's language
+	 * @throws ServiceException
+	 */
+	public function sendBookingDeclinedEmail(Booking $booking, AppointmentConfig $config, ?string $calendar): void {
+		$user = $this->userManager->get($config->getUserId());
+
+		if ($user === null) {
+			throw new ServiceException('Could not find organizer');
+		}
+
+		$fromEmail = $user->getEMailAddress();
+		if ($fromEmail === null) {
+			throw new ServiceException('Organizer has no email set');
+		}
+		$fromName = $user->getDisplayName();
+
+		$sys = $this->getSysEmail();
+		$message = $this->mailer->createMessage()
+			->setFrom([$sys => $fromName])
+			->setTo([$booking->getEmail() => $booking->getDisplayName()])
+			->setReplyTo([$fromEmail => $fromName]);
+
+		$l10n = $this->getAttendeeL10n($calendar);
+
+		$template = $this->mailer->createEMailTemplate('calendar.declineAppointment');
+		$template->addHeader();
+
+		$template->setSubject($l10n->t('Your appointment "%1$s" with %2$s has been declined', [$config->getName(), $user->getDisplayName()]));
+		$template->addHeading($l10n->t('Dear %s, unfortunately your booking has been declined.', [$booking->getDisplayName()]));
+
+		$template->addBodyListItem($user->getDisplayName(), $l10n->t('Appointment with:'));
+		$this->addBulletList($template, $l10n, $booking, $config, false);
+
+		$template->addBodyButton(
+			$l10n->t('Book another slot'),
+			$this->urlGenerator->linkToRouteAbsolute('calendar.appointment.show', ['token' => $config->getToken()])
+		);
+
+		$template->addFooter();
+		$message->useTemplate($template);
+
+		$this->send($message);
+	}
+
+	/**
+	 * @throws ServiceException
+	 */
+	private function send(IMessage $message): void {
 		try {
 			$failed = $this->mailer->send($message);
 			if (count($failed) > 0) {
@@ -209,18 +193,14 @@ class MailService {
 
 		$template->addBodyListItem($timestring, $l10n->t('Date:'));
 
-		if (!$booking->isConfirmed() && $config->getCreateTalkRoom()) {
-			$template->addBodyListItem($l10n->t('You will receive a link with the confirmation email'), $l10n->t('Where:'));
-		} elseif (!$booking->isConfirmed() && !empty($config->getLocation())) {
-			$template->addBodyListItem($config->getLocation(), $l10n->t('Where:'));
-		} elseif ($booking->isConfirmed() && $booking->getTalkUrl() !== null) {
+		if ($booking->getTalkUrl() !== null) {
 			$template->addBodyListItem(
 				'<a href="' . htmlspecialchars($booking->getTalkUrl()) . '">' . $booking->getTalkUrl() . '</a>',
 				$l10n->t('Where:'),
 				'',
 				$booking->getTalkUrl(),
 			);
-		} elseif ($booking->isConfirmed() && !empty($config->getLocation())) {
+		} elseif (!empty($config->getLocation())) {
 			$template->addBodyListItem($config->getLocation(), $l10n->t('Where:'));
 		}
 
@@ -237,67 +217,26 @@ class MailService {
 		return Util::getDefaultEmailAddress('appointments-noreply');
 	}
 
-	public function sendOrganizerBookingInformationEmail(Booking $booking, AppointmentConfig $config, string $calendar): void {
-		/** @var IUser $user */
-		$user = $this->userManager->get($config->getUserId());
-		if ($user === null) {
-			throw new ServiceException('Could not find organizer');
+	/**
+	 * Get the translations for the attendee's language, as recorded on the ATTENDEE of the appointment
+	 */
+	private function getAttendeeL10n(?string $calendar): IL10N {
+		if ($calendar === null) {
+			return $this->l10n;
 		}
-
-		$toEmail = $user->getEMailAddress();
-		if ($toEmail === null) {
-			throw new ServiceException('Organizer has no email set');
-		}
-		$toName = $user->getDisplayName();
-
-		$sys = $this->getSysEmail();
-		$message = $this->mailer->createMessage()
-			->setFrom([$sys => $booking->getDisplayName()])
-			->setTo([$toEmail => $toName])
-			->setReplyTo([$booking->getEmail() => $booking->getDisplayName()]);
-
-		$template = $this->mailer->createEMailTemplate('calendar.confirmOrganizer');
-		$template->addHeader();
-
-		$lang = $this->userConfig->getUserValue($user->getUID(), 'core', 'lang', null);
-		$l10n = $this->lFactory->get('calendar', $lang);
-		// Subject
-		$subject = $l10n->t('You have a new appointment booking "%1$s" from %2$s', [$config->getName(), $booking->getDisplayName()]);
-		$template->setSubject($subject);
-
-		// Heading
-		$summary = $l10n->t('Dear %1$s, %2$s (%3$s) booked an appointment with you.', [$user->getDisplayName(), $booking->getDisplayName(), $booking->getEmail()]);
-		$template->addHeading($summary);
-
-		$template->addBodyListItem($booking->getDisplayName() . ' (' . $booking->getEmail() . ')', $l10n->t('Appointment with:'));
-		if (!empty($config->getDescription())) {
-			$template->addBodyListItem($config->getDescription(), $l10n->t('Description:'));
-		}
-
-		// Create Booking overview
-		$this->addBulletList($template, $l10n, $booking, $config, true);
-		$template->addFooter();
-
-		$attachment = $this->mailer->createAttachment($calendar, 'appointment.ics', 'text/calendar');
-		$message->attach($attachment);
-		$message->useTemplate($template);
-
 		try {
-			$failed = $this->mailer->send($message);
-			if (count($failed) > 0) {
-				$this->logger->warning('Mail delivery failed for some recipients.', ['app' => 'calendar-appointments']);
-				foreach ($failed as $fail) {
-					$this->logger->debug('Failed to deliver email to ' . $fail, ['app' => 'calendar-appointments']);
-				}
-				throw new ServiceException('Could not send mail for recipient(s) ' . implode(', ', $failed));
-			}
-		} catch (Exception $ex) {
-			$this->logger->error('Could not send appointment organizer email: ' . $ex->getMessage(), ['exception' => $ex, 'app' => 'calendar-appointments']);
-			throw new ServiceException('Could not send mail: ' . $ex->getMessage(), $ex->getCode(), $ex);
+			$vCalendar = Reader::read($calendar);
+		} catch (ParseException $e) {
+			return $this->l10n;
 		}
+		$attendee = $vCalendar->VEVENT?->ATTENDEE;
+		if ($attendee === null || !isset($attendee['LANGUAGE'])) {
+			return $this->l10n;
+		}
+		return $this->lFactory->get('calendar', $attendee['LANGUAGE']->getValue());
 	}
 
-	public function sendOrganizerBookingInformationNotification(Booking $booking, AppointmentConfig $config): void {
+	public function sendOrganizerBookingRequestNotification(Booking $booking, AppointmentConfig $config): void {
 		$tzid = $config->getAvailabilityAsArray()['timezoneId']; // extract time zone from appointment configuration
 		$dtstart = new \DateTime('now', new \DateTimeZone($booking->getTimezone())); // generate DateTime with booking time zone
 		$dtstart->setTimestamp($booking->getStart()); // set booking time stamp
@@ -315,7 +254,7 @@ class MailService {
 			->setApp('calendar')
 			->setUser($config->getUserId())
 			->setObject('booking', (string)$booking->getId())
-			->setSubject('booking_accepted',
+			->setSubject('booking_request',
 				[
 					'type' => 'highlight',
 					'id' => $booking->getId(),
@@ -323,7 +262,7 @@ class MailService {
 					'link' => $config->getPrincipalUri()
 				])
 			->setDateTime(new \DateTime())
-			->setMessage('booking_accepted_message',
+			->setMessage('booking_request_message',
 				[
 					'type' => 'highlight',
 					'id' => $booking->getId(),
@@ -335,5 +274,14 @@ class MailService {
 				]
 			);
 		$this->notificationManager->notify($notification);
+	}
+
+	public function dismissOrganizerBookingRequestNotification(Booking $booking, AppointmentConfig $config): void {
+		$notification = $this->notificationManager->createNotification();
+		$notification
+			->setApp('calendar')
+			->setUser($config->getUserId())
+			->setObject('booking', (string)$booking->getId());
+		$this->notificationManager->markProcessed($notification);
 	}
 }

@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Service\Appointments;
 
-use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use OCA\Calendar\Db\AppointmentConfig;
@@ -23,13 +22,18 @@ use OCP\AppFramework\Http;
 use OCP\DB\Exception as DbException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
+use OCP\Security\RateLimiting\ILimiter;
+use OCP\Security\RateLimiting\IRateLimitExceededException;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use function count;
 
 class BookingService {
-	/** @var int the expiry of a booking confirmation */
-	public const EXPIRY = 86400;
+	public const CONFIG_RATE_LIMIT = 10;
+	public const CONFIG_RATE_PERIOD = 3600;
+	public const MAX_TALLY_PER_EMAIL = 3;
 
 	public function __construct(
 		private AvailabilityGenerator $availabilityGenerator,
@@ -42,62 +46,33 @@ class BookingService {
 		private MailService $mailService,
 		private IEventDispatcher $eventDispatcher,
 		private LoggerInterface $logger,
+		private ILimiter $limiter,
+		private IUserManager $userManager,
 	) {
 	}
 
 	/**
-	 * @throws NoSlotFoundException|ClientException|DbException
-	 */
-	public function confirmBooking(Booking $booking, AppointmentConfig $config): Booking {
-		$availableSlots = $this->getAvailableSlots($config, $booking->getStart(), $booking->getEnd());
-		$selectedSlot = $this->findMatchingSlot(
-			$availableSlots,
-			$booking->getStart(),
-			$booking->getEnd(),
-		);
-
-		if ($selectedSlot === null) {
-			throw new NoSlotFoundException('Slot for booking is not available any more');
-		}
-
-		$tz = new DateTimeZone($booking->getTimezone());
-		$startObj = (new DateTimeImmutable())->setTimestamp($booking->getStart())->setTimezone($tz);
-		if (!$startObj) {
-			throw new ClientException('Could not make sense of booking times');
-		}
-
-		// TODO: inject broker here and remove indirection
-		$this->eventDispatcher->dispatchTyped(
-			new BeforeAppointmentBookedEvent(
-				$booking,
-				$config,
-			)
-		);
-
-		$calendar = $this->calendarWriter->write($config, $booking);
-		$booking->setConfirmed(true);
-		$this->bookingMapper->update($booking);
-
-		try {
-			$this->mailService->sendBookingInformationEmail($booking, $config, $calendar);
-			$this->mailService->sendOrganizerBookingInformationEmail($booking, $config, $calendar);
-		} catch (ServiceException $e) {
-			$this->logger->info('Could not send booking emails after confirmation from user ' . $booking->getEmail(), ['exception' => $e, 'app' => 'calendar-appointments']);
-		}
-
-		try {
-			$this->mailService->sendOrganizerBookingInformationNotification($booking, $config);
-		} catch (\InvalidArgumentException $e) {
-			$this->logger->warning('Could not send booking information notification after confirmation by user ' . $booking->getEmail(), ['exception' => $e, 'app' => 'calendar-appointments']);
-		}
-
-		return $booking;
-	}
-
-	/**
-	 * @throws ServiceException|DbException|NoSlotFoundException|InvalidArgumentException
+	 * Request a booking: the slot is reserved with a tentative event in the
+	 * organizer's calendar and the organizer is asked to approve it
+	 *
+	 * @throws ServiceException|DbException|ClientException|InvalidArgumentException|IRateLimitExceededException
 	 */
 	public function book(AppointmentConfig $config, int $start, int $end, string $timeZone, string $displayName, string $email, ?string $description = null): Booking {
+		$organizer = $this->userManager->get($config->getUserId());
+		if ($organizer === null) {
+			throw new ServiceException('Could not find organizer');
+		}
+		$this->limiter->registerUserRequest(
+			'calendar-appointment-booking-' . $config->getId(),
+			self::CONFIG_RATE_LIMIT,
+			self::CONFIG_RATE_PERIOD,
+			$organizer,
+		);
+
+		if ($this->bookingMapper->tallyByEmail($config->getId(), $email) >= self::MAX_TALLY_PER_EMAIL) {
+			throw new ClientException('Too many upcoming bookings for this email address', 0, null, Http::STATUS_TOO_MANY_REQUESTS);
+		}
+
 		$availableSlots = $this->getAvailableSlots($config, $start, $end);
 		$selectedSlot = $this->findMatchingSlot(
 			$availableSlots,
@@ -125,6 +100,7 @@ class BookingService {
 		$booking->setStart($selectedSlot->getStart());
 		$booking->setEnd($selectedSlot->getEnd());
 		$booking->setTimezone($tz->getName());
+		$booking->setConfirmed(false);
 		try {
 			$this->bookingMapper->insert($booking);
 		} catch (DbException $e) {
@@ -132,13 +108,87 @@ class BookingService {
 		}
 
 		try {
-			$this->mailService->sendConfirmationEmail($booking, $config);
-		} catch (ServiceException $e) {
+			$this->calendarWriter->write($config, $booking);
+		} catch (RuntimeException $e) {
+			try {
+				$this->calendarWriter->delete($config, $booking);
+			} catch (RuntimeException $deleteException) {
+				$this->logger->warning('Could not remove partially written appointment of booking ' . $booking->getId(), ['exception' => $deleteException, 'app' => 'calendar-appointments']);
+			}
 			$this->bookingMapper->delete($booking);
-			throw $e;
+			throw new ServiceException('Could not write tentative appointment to calendar', 0, $e);
+		}
+
+		try {
+			$this->mailService->sendOrganizerBookingRequestNotification($booking, $config);
+		} catch (InvalidArgumentException $e) {
+			$this->logger->warning('Could not notify the organizer about booking request ' . $booking->getId(), ['exception' => $e, 'app' => 'calendar-appointments']);
 		}
 
 		return $booking;
+	}
+
+	/**
+	 * Approve a pending booking: confirm the calendar events and inform the attendee
+	 *
+	 * @throws ClientException|ServiceException|DbException
+	 */
+	public function approve(Booking $booking, AppointmentConfig $config): Booking {
+		if ($booking->isConfirmed()) {
+			return $booking;
+		}
+
+		// TODO: inject broker here and remove indirection
+		$this->eventDispatcher->dispatchTyped(
+			new BeforeAppointmentBookedEvent(
+				$booking,
+				$config,
+			)
+		);
+
+		try {
+			$calendar = $this->calendarWriter->confirm($config, $booking);
+		} catch (RuntimeException $e) {
+			throw new ServiceException('Could not confirm appointment in calendar', 0, $e);
+		}
+		$booking->setConfirmed(true);
+		$this->bookingMapper->update($booking);
+
+		$this->mailService->dismissOrganizerBookingRequestNotification($booking, $config);
+
+		try {
+			$this->mailService->sendBookingInformationEmail($booking, $config, $calendar);
+		} catch (ServiceException $e) {
+			$this->logger->info('Could not send booking email after approval to ' . $booking->getEmail(), ['exception' => $e, 'app' => 'calendar-appointments']);
+		}
+
+		return $booking;
+	}
+
+	/**
+	 * Decline a pending booking: remove its tentative calendar events and inform the attendee
+	 *
+	 * @throws ClientException|ServiceException|DbException
+	 */
+	public function decline(Booking $booking, AppointmentConfig $config): void {
+		if ($booking->isConfirmed()) {
+			throw new ClientException('Booking ' . $booking->getId() . ' has already been approved', 0, null, Http::STATUS_CONFLICT);
+		}
+
+		try {
+			$calendar = $this->calendarWriter->delete($config, $booking);
+		} catch (RuntimeException $e) {
+			throw new ServiceException('Could not remove tentative appointment from calendar', 0, $e);
+		}
+		$this->bookingMapper->delete($booking);
+
+		$this->mailService->dismissOrganizerBookingRequestNotification($booking, $config);
+
+		try {
+			$this->mailService->sendBookingDeclinedEmail($booking, $config, $calendar);
+		} catch (ServiceException $e) {
+			$this->logger->info('Could not send booking declined email to ' . $booking->getEmail(), ['exception' => $e, 'app' => 'calendar-appointments']);
+		}
 	}
 
 	/**
@@ -197,12 +247,12 @@ class BookingService {
 	/**
 	 * @throws ClientException
 	 */
-	public function findByToken(string $token): Booking {
+	public function findById(int $id): Booking {
 		try {
-			return $this->bookingMapper->findByToken($token);
+			return $this->bookingMapper->findById($id);
 		} catch (DoesNotExistException $e) {
 			throw new ClientException(
-				"Booking $token does not exist",
+				"Booking $id does not exist",
 				0,
 				$e,
 				Http::STATUS_NOT_FOUND
@@ -218,6 +268,6 @@ class BookingService {
 	 * @throws DbException
 	 */
 	public function deleteOutdated(): int {
-		return $this->bookingMapper->deleteOutdated(self::EXPIRY);
+		return $this->bookingMapper->deleteOutdated();
 	}
 }

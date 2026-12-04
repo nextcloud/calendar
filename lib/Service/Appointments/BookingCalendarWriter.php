@@ -12,6 +12,9 @@ use DateTimeImmutable;
 use OCA\Calendar\AppInfo\Application;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Db\Booking;
+use OCA\Calendar\Exception\ClientException;
+use OCA\DAV\CalDAV\InvitationResponse\InvitationResponseServer;
+use OCP\AppFramework\Http;
 use OCP\Calendar\Exceptions\CalendarException;
 use OCP\Calendar\ICreateFromString;
 use OCP\Calendar\IManager;
@@ -21,13 +24,18 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory as L10NFactory;
 use RuntimeException;
+use Sabre\DAV\ICollection;
+use Sabre\DAV\IFile;
 use Sabre\VObject\Component\VAlarm;
 use Sabre\VObject\Component\VCalendar;
 use Sabre\VObject\Component\VEvent;
-use Symfony\Component\Uid\Uuid;
+use Sabre\VObject\Reader;
 use function abs;
 
 class BookingCalendarWriter {
+	private const OBJECT_APPOINTMENT = '';
+	private const OBJECT_PREPARATION = '-preparation';
+	private const OBJECT_FOLLOWUP = '-followup';
 
 	private IL10N $l10n;
 
@@ -78,7 +86,7 @@ class BookingCalendarWriter {
 
 		$vAppointmentObject = $this->generateAppointment($user, $config, $booking);
 		try {
-			$this->createFromString($calendar, Uuid::v4()->toRfc4122() . '.ics', $vAppointmentObject->serialize());
+			$calendar->createFromStringMinimal($this->buildObjectName($booking, self::OBJECT_APPOINTMENT), $vAppointmentObject->serialize());
 		} catch (CalendarException $e) {
 			throw new RuntimeException('Could not write event  for appointment config id ' . $config->getId() . ' to calendar: ' . $e->getMessage(), 0, $e);
 		}
@@ -86,7 +94,7 @@ class BookingCalendarWriter {
 		if ($config->getPreparationDuration() !== 0) {
 			$vPreAppointmentObject = $this->generatePreAppointment($config, $vAppointmentObject);
 			try {
-				$this->createFromString($calendar, Uuid::v4()->toRfc4122() . '.ics', $vPreAppointmentObject->serialize());
+				$calendar->createFromStringMinimal($this->buildObjectName($booking, self::OBJECT_PREPARATION), $vPreAppointmentObject->serialize());
 			} catch (CalendarException $e) {
 				throw new RuntimeException('Could not write event for appointment config id ' . $config->getId() . ' to calendar: ' . $e->getMessage(), 0, $e);
 			}
@@ -95,13 +103,80 @@ class BookingCalendarWriter {
 		if ($config->getFollowupDuration() !== 0) {
 			$vPostAppointmentObject = $this->generatePostAppointment($config, $vAppointmentObject);
 			try {
-				$this->createFromString($calendar, Uuid::v4()->toRfc4122() . '.ics', $vPostAppointmentObject->serialize());
+				$calendar->createFromStringMinimal($this->buildObjectName($booking, self::OBJECT_FOLLOWUP), $vPostAppointmentObject->serialize());
 			} catch (CalendarException $e) {
 				throw new RuntimeException('Could not write event for appointment config id ' . $config->getId() . ' to calendar: ' . $e->getMessage(), 0, $e);
 			}
 		}
 
 		return $vAppointmentObject->serialize();
+	}
+
+	/**
+	 * Mark the calendar events of a pending booking as confirmed and add the Talk link, if any
+	 *
+	 * @return string the confirmed appointment as iCalendar data
+	 * @throws ClientException if the appointment event does not exist any more
+	 * @throws RuntimeException
+	 */
+	public function confirm(AppointmentConfig $config, Booking $booking): string {
+		$calendar = $this->findCalendarNode($config);
+
+		$appointment = $this->findCalendarObject($calendar, $this->buildObjectName($booking, self::OBJECT_APPOINTMENT));
+		if ($appointment === null) {
+			throw new ClientException('Calendar event for booking ' . $booking->getId() . ' does not exist', 0, null, Http::STATUS_CONFLICT);
+		}
+
+		try {
+			$vAppointmentObject = Reader::read($appointment->get());
+			$vAppointmentObject->VEVENT->STATUS = 'CONFIRMED';
+			if (!empty($booking->getTalkUrl())) {
+				$vAppointmentObject->VEVENT->LOCATION = $booking->getTalkUrl();
+			}
+			$appointment->put($vAppointmentObject->serialize());
+
+			foreach ([self::OBJECT_PREPARATION, self::OBJECT_FOLLOWUP] as $type) {
+				$object = $this->findCalendarObject($calendar, $this->buildObjectName($booking, $type));
+				if ($object === null) {
+					continue;
+				}
+				$vObject = Reader::read($object->get());
+				$vObject->VEVENT->STATUS = 'CONFIRMED';
+				$object->put($vObject->serialize());
+			}
+		} catch (\Exception $e) {
+			throw new RuntimeException('Could not confirm calendar events for booking ' . $booking->getId() . ': ' . $e->getMessage(), 0, $e);
+		}
+
+		return $vAppointmentObject->serialize();
+	}
+
+	/**
+	 * Delete the calendar events of a booking. Events that do not exist any more are skipped.
+	 *
+	 * @return string|null the deleted appointment as iCalendar data, or null if it did not exist
+	 * @throws RuntimeException
+	 */
+	public function delete(AppointmentConfig $config, Booking $booking): ?string {
+		$calendar = $this->findCalendarNode($config);
+		$appointmentData = null;
+
+		try {
+			foreach ([self::OBJECT_APPOINTMENT, self::OBJECT_PREPARATION, self::OBJECT_FOLLOWUP] as $type) {
+				$object = $this->findCalendarObject($calendar, $this->buildObjectName($booking, $type));
+				if ($object === null) {
+					continue;
+				}
+				if ($type === self::OBJECT_APPOINTMENT) {
+					$appointmentData = (string)$object->get();
+				}
+				$object->delete();
+			}
+		} catch (\Exception $e) {
+			throw new RuntimeException('Could not delete calendar events for booking ' . $booking->getId() . ': ' . $e->getMessage(), 0, $e);
+		}
+
+		return $appointmentData;
 	}
 
 	public function generateAppointment(IUser $user, AppointmentConfig $config, Booking $booking): VCalendar {
@@ -124,7 +199,7 @@ class BookingCalendarWriter {
 		$vEvent = $vCalendar->add('VEVENT');
 		$vEvent->add('DTSTART', $start);
 		$vEvent->add('DTEND', $end);
-		$vEvent->add('STATUS', 'CONFIRMED');
+		$vEvent->add('STATUS', $booking->isConfirmed() ? 'CONFIRMED' : 'TENTATIVE');
 		$vEvent->add('X-NC-APPOINTMENT', $config->getToken());
 
 		if (!empty($booking->getDisplayName())) {
@@ -206,7 +281,7 @@ class BookingCalendarWriter {
 			'VEVENT' => [
 				'DTSTART' => (clone $anchorDate)->modify('-' . $config->getPreparationDuration() . ' seconds'),
 				'DTEND' => $anchorDate,
-				'STATUS' => 'CONFIRMED',
+				'STATUS' => $vAppointmentObject->VEVENT->STATUS->getValue(),
 				'SUMMARY' => $this->l10n->t('Prepare for %s', [$config->getName()]),
 				'DESCRIPTION' => $config->getDescription(),
 				'RELATED-TO' => $vAppointmentObject->VEVENT->UID->getValue(),
@@ -228,7 +303,7 @@ class BookingCalendarWriter {
 			'VEVENT' => [
 				'DTSTART' => $anchorDate,
 				'DTEND' => (clone $anchorDate)->modify('+' . $config->getFollowupDuration() . ' seconds'),
-				'STATUS' => 'CONFIRMED',
+				'STATUS' => $vAppointmentObject->VEVENT->STATUS->getValue(),
 				'SUMMARY' => $this->l10n->t('Follow up for %s', [$config->getName()]),
 				'RELATED-TO' => $vAppointmentObject->VEVENT->UID->getValue(),
 				'RELTYPE' => 'PARENT',
@@ -242,23 +317,33 @@ class BookingCalendarWriter {
 	}
 
 	/**
-	 * Compatibility adapter for Nextcloud >= 32 for the ICreateFromString interface in OCP.
+	 * Find the appointment's target calendar in the DAV tree, which allows
+	 * updating and deleting objects without sending scheduling messages
 	 *
-	 * @throws CalendarException
+	 * @throws RuntimeException
 	 */
-	private function createFromString(
-		ICreateFromString $calendar,
-		string $fileName,
-		string $ics,
-	): void {
-		// TODO: drop condition once we only support Nextcloud >= 32
-		// Need to use the new minimal method here since the original one was fixed starting
-		// from Nextcloud 32. The behavior differs a bit. The old, unpatched one and the minimal
-		// one are not sending email invitations which we want to leverage here.
-		if (method_exists($calendar, 'createFromStringMinimal')) {
-			$calendar->createFromStringMinimal($fileName . '.ics', $ics);
-		} else {
-			$calendar->createFromString($fileName . '.ics', $ics);
+	protected function findCalendarNode(AppointmentConfig $config): ICollection {
+		$server = new InvitationResponseServer(false);
+		try {
+			$node = $server->getServer()->tree->getNodeForPath('calendars/' . $config->getUserId() . '/' . $config->getTargetCalendarUri());
+		} catch (\Exception $e) {
+			throw new RuntimeException('Could not find the target calendar for appointment config id ' . $config->getId(), 0, $e);
 		}
+		if (!($node instanceof ICollection)) {
+			throw new RuntimeException('Target calendar for appointment config id ' . $config->getId() . ' is not a calendar');
+		}
+		return $node;
+	}
+
+	private function findCalendarObject(ICollection $calendar, string $name): ?IFile {
+		if (!$calendar->childExists($name)) {
+			return null;
+		}
+		$object = $calendar->getChild($name);
+		return $object instanceof IFile ? $object : null;
+	}
+
+	private function buildObjectName(Booking $booking, string $type): string {
+		return 'appointment-' . $booking->getToken() . $type . '.ics';
 	}
 }

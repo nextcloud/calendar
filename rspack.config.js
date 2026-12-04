@@ -62,7 +62,6 @@ module.exports = defineConfig((env) => {
 			reference: path.join(__dirname, 'src', 'reference.js'),
 			'contacts-menu': path.join(__dirname, 'src', 'contactsMenu.js'),
 			'appointments-booking': path.join(__dirname, 'src', 'appointments', 'main-booking.js'),
-			'appointments-confirmation': path.join(__dirname, 'src', 'appointments', 'main-confirmation.js'),
 			'appointments-overview': path.join(__dirname, 'src', 'appointments', 'main-overview.js'),
 			'proposal-public': path.join(__dirname, 'src', 'proposal-public.ts'),
 		},

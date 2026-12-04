@@ -11,39 +11,42 @@ namespace OCA\Calendar\Controller;
 use DateTime;
 use DateTimeZone;
 use InvalidArgumentException;
-use OCA\Calendar\AppInfo\Application;
 use OCA\Calendar\Exception\ClientException;
 use OCA\Calendar\Exception\NoSlotFoundException;
 use OCA\Calendar\Exception\ServiceException;
 use OCA\Calendar\Http\JsonResponse;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
+use OCA\Calendar\Service\Appointments\BookingGuard;
 use OCA\Calendar\Service\Appointments\BookingService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\AnonRateLimit;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
-use OCP\AppFramework\Http\TemplateResponse;
-use OCP\AppFramework\Services\IInitialState;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\DB\Exception as DbException;
 use OCP\IConfig;
 use OCP\IRequest;
-use OCP\IURLGenerator;
 use OCP\Mail\IMailer;
+use OCP\Security\RateLimiting\IRateLimitExceededException;
 use Psr\Log\LoggerInterface;
 
 class BookingController extends Controller {
+	public const DISPLAY_NAME_MAX_LENGTH = 128;
+	public const EMAIL_MAX_LENGTH = 255;
+	public const DESCRIPTION_MAX_LENGTH = 2000;
 
 	public function __construct(
 		string $appName,
 		IRequest $request,
 		private ITimeFactory $timeFactory,
-		private IInitialState $initialState,
 		private BookingService $bookingService,
 		private AppointmentConfigService $appointmentConfigService,
-		private IURLGenerator $urlGenerator,
+		private BookingGuard $bookingGuard,
 		private LoggerInterface $logger,
 		private IMailer $mailer,
 		private IConfig $systemConfig,
+		private ?string $userId,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -126,15 +129,40 @@ class BookingController extends Controller {
 	 */
 	#[AnonRateLimit(limit: 10, period: 1200)]
 	#[UserRateLimit(limit: 10, period: 300)]
-	public function bookSlot(string $appointmentConfigToken,
+	public function bookSlot(
+		string $appointmentConfigToken,
 		int $start,
 		int $end,
 		string $displayName,
 		string $email,
 		string $description,
-		string $timeZone): JsonResponse {
-		if (!$this->mailer->validateMailAddress($email)) {
+		string $timeZone,
+		string $guardToken = '',
+		string $website = '',
+	): JsonResponse {
+		if ($website !== '') {
+			$this->logger->info('Rejected booking for config token ' . $appointmentConfigToken . ' because the honeypot field was filled');
+			return JsonResponse::fail('Invalid booking', Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+
+		if (!$this->bookingGuard->isValid($appointmentConfigToken, $guardToken)) {
+			$this->logger->info('Rejected booking for config token ' . $appointmentConfigToken . ' because of an invalid guard token');
+			return JsonResponse::fail('Invalid guard token', Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+
+		$displayName = trim($displayName);
+		if ($displayName === ''
+			|| mb_strlen($displayName) > self::DISPLAY_NAME_MAX_LENGTH
+			|| preg_match('/(:\/\/|www\.)/i', $displayName) === 1) {
+			return JsonResponse::fail('Invalid name', Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+
+		if (mb_strlen($email) > self::EMAIL_MAX_LENGTH || !$this->mailer->validateMailAddress($email)) {
 			return JsonResponse::fail('Invalid email address', Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+
+		if (mb_strlen($description) > self::DESCRIPTION_MAX_LENGTH) {
+			return JsonResponse::fail('Description too long', Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
 
 		if ($start > $end) {
@@ -148,10 +176,16 @@ class BookingController extends Controller {
 			return JsonResponse::fail(null, Http::STATUS_NOT_FOUND);
 		}
 		try {
-			$booking = $this->bookingService->book($config, $start, $end, $timeZone, $displayName, $email, $description);
+			$this->bookingService->book($config, $start, $end, $timeZone, $displayName, $email, $description);
+		} catch (IRateLimitExceededException $e) {
+			$this->logger->warning('Booking rate limit reached for config token ' . $appointmentConfigToken, ['exception' => $e]);
+			return JsonResponse::fail(null, Http::STATUS_TOO_MANY_REQUESTS);
 		} catch (NoSlotFoundException $e) {
 			$this->logger->warning('No slot available for start: ' . $start . ', end: ' . $end . ', config token: ' . $appointmentConfigToken, ['exception' => $e]);
 			return JsonResponse::fail(null, Http::STATUS_NOT_FOUND);
+		} catch (ClientException $e) {
+			$this->logger->warning($e->getMessage(), ['exception' => $e]);
+			return JsonResponse::fail(null, $e->getHttpCode() ?? Http::STATUS_UNPROCESSABLE_ENTITY);
 		} catch (InvalidArgumentException $e) {
 			$this->logger->warning($e->getMessage(), ['exception' => $e]);
 			return JsonResponse::fail(null, Http::STATUS_UNPROCESSABLE_ENTITY);
@@ -174,87 +208,49 @@ class BookingController extends Controller {
 	}
 
 	/**
-	 * @PublicPage
-	 * @NoCSRFRequired
-	 *
-	 * @param string $token
-	 * @return TemplateResponse
+	 * Approve a pending booking of one of the current user's appointment configs
 	 */
-	public function showConfirmBooking(string $token): TemplateResponse {
-		try {
-			$booking = $this->bookingService->findByToken($token);
-		} catch (ClientException $e) {
-			$this->logger->warning($e->getMessage(), ['exception' => $e]);
-			return new TemplateResponse(
-				Application::APP_ID,
-				'appointments/404-booking',
-				[],
-				TemplateResponse::RENDER_AS_GUEST
-			);
-		}
-
-		try {
-			$config = $this->appointmentConfigService->findById($booking->getApptConfigId());
-		} catch (ClientException $e) {
-			$this->logger->error($e->getMessage(), ['exception' => $e]);
-			return new TemplateResponse(
-				Application::APP_ID,
-				'appointments/404-booking',
-				[],
-				TemplateResponse::RENDER_AS_GUEST
-			);
-		}
-
-		$link = $this->urlGenerator->linkToRouteAbsolute('calendar.appointment.show', ['token' => $config->getToken()]);
-
-		$this->initialState->provideInitialState('appointment-link', $link);
-		$this->initialState->provideInitialState('booking', $booking);
-		$this->initialState->provideInitialState('booking-token', $token);
-
-		return new TemplateResponse(
-			Application::APP_ID,
-			'appointments/confirmation',
-			[],
-			TemplateResponse::RENDER_AS_GUEST
-		);
+	#[NoAdminRequired]
+	public function approveBooking(int $id): JsonResponse {
+		return $this->handleBookingDecision($id, true);
 	}
 
 	/**
-	 * @PublicPage
-	 * @NoCSRFRequired
-	 *
-	 * @param string $token
-	 * @return JsonResponse
+	 * Decline a pending booking of one of the current user's appointment configs
 	 */
-	public function confirmBooking(string $token): JsonResponse {
+	#[NoAdminRequired]
+	public function declineBooking(int $id): JsonResponse {
+		return $this->handleBookingDecision($id, false);
+	}
+
+	private function handleBookingDecision(int $id, bool $approve): JsonResponse {
+		if ($this->userId === null) {
+			return JsonResponse::fail(null, Http::STATUS_UNAUTHORIZED);
+		}
+
 		try {
-			$booking = $this->bookingService->findByToken($token);
+			$booking = $this->bookingService->findById($id);
+			// Throws if the booking's config does not belong to the current user
+			$config = $this->appointmentConfigService->findByIdAndUser($booking->getApptConfigId(), $this->userId);
 		} catch (ClientException $e) {
-			$this->logger->warning($e->getMessage(), ['exception' => $e]);
+			$this->logger->info($e->getMessage(), ['exception' => $e]);
 			return JsonResponse::fail(null, Http::STATUS_NOT_FOUND);
 		}
 
-		if ($booking->isConfirmed()) {
-			return JsonResponse::success(['confirmed' => true]);
-		}
-
 		try {
-			$config = $this->appointmentConfigService->findById($booking->getApptConfigId());
+			if ($approve) {
+				$this->bookingService->approve($booking, $config);
+			} else {
+				$this->bookingService->decline($booking, $config);
+			}
 		} catch (ClientException $e) {
+			$this->logger->warning($e->getMessage(), ['exception' => $e]);
+			return JsonResponse::fail(null, $e->getHttpCode() ?? Http::STATUS_UNPROCESSABLE_ENTITY);
+		} catch (ServiceException|DbException $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
-			return JsonResponse::fail(null, Http::STATUS_NOT_FOUND);
+			return JsonResponse::error('Server error', Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
 
-		try {
-			$booking = $this->bookingService->confirmBooking($booking, $config);
-		} catch (NoSlotFoundException $e) {
-			$this->logger->warning($e->getMessage(), ['exception' => $e]);
-			return JsonResponse::fail('slot_unavailable', Http::STATUS_CONFLICT);
-		} catch (ClientException $e) {
-			$this->logger->warning($e->getMessage(), ['exception' => $e]);
-			return JsonResponse::fail(null, Http::STATUS_UNPROCESSABLE_ENTITY);
-		}
-
-		return JsonResponse::success(['confirmed' => $booking->isConfirmed()]);
+		return JsonResponse::success();
 	}
 }

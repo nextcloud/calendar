@@ -13,6 +13,7 @@ use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Exception\ClientException;
 use OCA\Calendar\Exception\ServiceException;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
+use OCA\Calendar\Service\Appointments\BookingGuard;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Response;
@@ -29,6 +30,7 @@ class AppointmentController extends Controller {
 		private IUserManager $userManager,
 		private AppointmentConfigService $configService,
 		private IInitialState $initialState,
+		private BookingGuard $bookingGuard,
 		private ?string $userId,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -107,6 +109,10 @@ class AppointmentController extends Controller {
 		$this->initialState->provideInitialState(
 			'config',
 			$config
+		);
+		$this->initialState->provideInitialState(
+			'guardToken',
+			$this->bookingGuard->issue($token)
 		);
 
 		if ($this->userId !== null) {
