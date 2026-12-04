@@ -3,9 +3,7 @@ OC.L10N.register(
     {
     "User-Session unexpectedly expired" : "La sesión de usuario ha expirado inesperadamente",
     "Provided email-address is not valid" : "El email provisto no es valido",
-    "%s has published the calendar »%s«" : "%s ha publicado el calendario »%s«",
     "Hello," : "Hola,",
-    "We wanted to inform you that %s has published the calendar »%s«." : "Queremos informarte que %s ha publicado el calendario »%s«.",
     "Open »%s«" : "Abrir »%s«",
     "Cheers!" : "¡Saludos!",
     "Calendar" : "Calendario",
@@ -108,6 +106,8 @@ OC.L10N.register(
     "Confirmed" : "Confirmado",
     "Categories" : "Categorías",
     "User not found" : "No se encontró el usuario",
+    "%s has published the calendar »%s«" : "%s ha publicado el calendario »%s«",
+    "We wanted to inform you that %s has published the calendar »%s«." : "Queremos informarte que %s ha publicado el calendario »%s«.",
     "Filename" : "Nombre del archivo",
     "Global" : "Global",
     "When shared show full event" : "Al compartir, mostrar el evento completo",

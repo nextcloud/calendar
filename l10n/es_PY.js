@@ -1,9 +1,7 @@
 OC.L10N.register(
     "calendar",
     {
-    "%s has published the calendar »%s«" : "%s ha publicado el calendario »%s«",
     "Hello," : "Hola,",
-    "We wanted to inform you that %s has published the calendar »%s«." : "Queremos informarte que %s ha publicado el calendario »%s«.",
     "Open »%s«" : "Abrir »%s«",
     "Cheers!" : "¡Saludos!",
     "Calendar" : "Calendario",
@@ -103,6 +101,8 @@ OC.L10N.register(
     "Private" : "Privado",
     "Confirmed" : "Confirmado",
     "Categories" : "Categorías",
+    "%s has published the calendar »%s«" : "%s ha publicado el calendario »%s«",
+    "We wanted to inform you that %s has published the calendar »%s«." : "Queremos informarte que %s ha publicado el calendario »%s«.",
     "Filename" : "Nombre del archivo",
     "Global" : "Global",
     "When shared show full event" : "Al compartir, mostrar el evento completo",
