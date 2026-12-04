@@ -6,10 +6,15 @@ declare(strict_types=1);
  * SPDX-FileCopyrightText: 2023 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+use OCA\Calendar\Db\Booking;
+use OCA\Calendar\Db\BookingMapper;
 use OCA\Calendar\Notification\Notifier;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
+use OCP\Notification\AlreadyProcessedException;
+use OCP\Notification\IAction;
 use OCP\Notification\INotification;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -23,6 +28,8 @@ class NotifierTest extends TestCase {
 	protected $url;
 	/** @var IL10N|MockObject */
 	protected $l;
+	/** @var BookingMapper|MockObject */
+	protected $bookingMapper;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -39,9 +46,12 @@ class NotifierTest extends TestCase {
 			->method('get')
 			->willReturn($this->l);
 
+		$this->bookingMapper = $this->createMock(BookingMapper::class);
+
 		$this->notifier = new Notifier(
 			$this->factory,
-			$this->url
+			$this->url,
+			$this->bookingMapper,
 		);
 	}
 
@@ -169,6 +179,120 @@ class NotifierTest extends TestCase {
 
 		$return = $this->notifier->prepare($notification, 'de');
 		$this->assertEquals($notification, $return);
+	}
+
+	private function createBookingRequestNotification(): INotification&MockObject {
+		$notification = $this->createMock(INotification::class);
+		$notification->method('getApp')
+			->willReturn('calendar');
+		$notification->method('getSubject')
+			->willReturn('booking_request');
+		$notification->method('getObjectId')
+			->willReturn('123');
+		$notification->method('getSubjectParameters')
+			->willReturn(['id' => 123, 'type' => 'highlight', 'name' => 'Consultation', 'link' => 'principals/users/test']);
+		$notification->method('getMessageParameters')
+			->willReturn([
+				'type' => 'highlight',
+				'id' => 123,
+				'display_name' => 'Bob',
+				'config_display_name' => 'Consultation',
+				'link' => 'principals/users/test',
+				'email' => 'bob@test.com',
+				'date_time' => 'Tomorrow at 10:00',
+			]);
+		return $notification;
+	}
+
+	public function testPrepareBookingRequest(): void {
+		$booking = new Booking();
+		$booking->setConfirmed(false);
+		$this->bookingMapper->expects(self::once())
+			->method('findById')
+			->with(123)
+			->willReturn($booking);
+		$this->url->method('linkToRouteAbsolute')
+			->willReturnCallback(static fn (string $route, array $params = []) => $route . (isset($params['id']) ? '/' . $params['id'] : ''));
+
+		$notification = $this->createBookingRequestNotification();
+		$notification->expects(self::once())
+			->method('setRichSubject')
+			->with('New booking request {booking}', self::callback(static fn (array $p) => $p['booking']['name'] === 'Consultation'));
+		$notification->expects(self::once())
+			->method('setRichMessage')
+			->with(self::stringContains('requested the appointment'), self::callback(static fn (array $p) => $p['email']['name'] === 'bob@test.com'));
+
+		$notification->method('createAction')
+			->willReturnCallback(function () {
+				$action = $this->createMock(IAction::class);
+				$action->method('setLabel')->willReturnSelf();
+				$action->method('setParsedLabel')->willReturnSelf();
+				$action->method('setPrimary')->willReturnSelf();
+				$action->method('setLink')->willReturnSelf();
+				return $action;
+			});
+		$notification->expects(self::exactly(2))
+			->method('addParsedAction')
+			->willReturnSelf();
+
+		$this->notifier->prepare($notification, 'en');
+	}
+
+	public function testPrepareBookingRequestActionLinks(): void {
+		$booking = new Booking();
+		$booking->setConfirmed(false);
+		$this->bookingMapper->method('findById')
+			->willReturn($booking);
+		$this->url->method('linkToRouteAbsolute')
+			->willReturnCallback(static fn (string $route, array $params = []) => $route . (isset($params['id']) ? '/' . $params['id'] : ''));
+
+		$notification = $this->createBookingRequestNotification();
+		$links = [];
+		$notification->method('createAction')
+			->willReturnCallback(function () use (&$links) {
+				$action = $this->createMock(IAction::class);
+				$action->method('setLabel')->willReturnSelf();
+				$action->method('setParsedLabel')->willReturnSelf();
+				$action->method('setPrimary')->willReturnSelf();
+				$action->method('setLink')
+					->willReturnCallback(function (string $link, string $method) use (&$links, $action) {
+						$links[] = [$link, $method];
+						return $action;
+					});
+				return $action;
+			});
+		$notification->method('addParsedAction')->willReturnSelf();
+
+		$this->notifier->prepare($notification, 'en');
+
+		self::assertSame([
+			['calendar.booking.approveBooking/123', 'POST'],
+			['calendar.booking.declineBooking/123', 'POST'],
+		], $links);
+	}
+
+	public function testPrepareBookingRequestBookingGone(): void {
+		$this->bookingMapper->method('findById')
+			->willThrowException(new DoesNotExistException(''));
+		$notification = $this->createBookingRequestNotification();
+		$notification->expects(self::never())
+			->method('addParsedAction');
+
+		$this->expectException(AlreadyProcessedException::class);
+		$this->notifier->prepare($notification, 'en');
+	}
+
+	public function testPrepareBookingRequestAlreadyApproved(): void {
+		$booking = new Booking();
+		$booking->setConfirmed(true);
+		$this->bookingMapper->method('findById')
+			->willReturn($booking);
+		$notification = $this->createBookingRequestNotification();
+		$notification->expects(self::never())
+			->method('addParsedAction');
+
+		$this->expectException(AlreadyProcessedException::class);
+		$this->notifier->prepare($notification, 'en');
 	}
 
 	public function testPrepareProposalResponse(): void {

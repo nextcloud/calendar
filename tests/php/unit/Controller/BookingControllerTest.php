@@ -11,7 +11,6 @@ namespace OCA\Calendar\Controller;
 use ChristophWurst\Nextcloud\Testing\TestCase;
 use DateTime;
 use InvalidArgumentException;
-use OC\URLGenerator;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Db\Booking;
 use OCA\Calendar\Exception\ClientException;
@@ -19,18 +18,18 @@ use OCA\Calendar\Exception\NoSlotFoundException;
 use OCA\Calendar\Exception\ServiceException;
 use OCA\Calendar\Http\JsonResponse;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
+use OCA\Calendar\Service\Appointments\BookingGuard;
 use OCA\Calendar\Service\Appointments\BookingService;
 use OCP\AppFramework\Http;
-use OCP\AppFramework\Http\TemplateResponse;
-use OCP\AppFramework\Services\IInitialState;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Calendar\ICalendarQuery;
 use OCP\Contacts\IManager;
 use OCP\IConfig;
-use OCP\IInitialStateService;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\Mail\IMailer;
+use OCP\Security\RateLimiting\IRateLimitExceededException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -43,9 +42,6 @@ class BookingControllerTest extends TestCase {
 
 	/** @var IManager|MockObject */
 	protected $manager;
-
-	/** @var IInitialStateService|MockObject */
-	protected $initialState;
 
 	/** @var IUser|MockObject */
 	protected $user;
@@ -65,8 +61,8 @@ class BookingControllerTest extends TestCase {
 	/** @var AppointmentConfigService|MockObject */
 	private $apptService;
 
-	/** @var URLGenerator|MockObject */
-	private $urlGenerator;
+	/** @var BookingGuard|MockObject */
+	private $bookingGuard;
 
 	/** @var mixed|MockObject|LoggerInterface */
 	private $logger;
@@ -87,24 +83,27 @@ class BookingControllerTest extends TestCase {
 		$this->appName = 'calendar';
 		$this->request = $this->createMock(IRequest::class);
 		$this->time = $this->createMock(ITimeFactory::class);
-		$this->initialState = $this->createMock(IInitialState::class);
 		$this->bookingService = $this->createMock(BookingService::class);
 		$this->apptService = $this->createMock(AppointmentConfigService::class);
-		$this->urlGenerator = $this->createMock(URLGenerator::class);
+		$this->bookingGuard = $this->createMock(BookingGuard::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->systemConfig = $this->createMock(IConfig::class);
-		$this->controller = new BookingController(
+		$this->controller = $this->createController('organizer');
+	}
+
+	private function createController(?string $userId): BookingController {
+		return new BookingController(
 			$this->appName,
 			$this->request,
 			$this->time,
-			$this->initialState,
 			$this->bookingService,
 			$this->apptService,
-			$this->urlGenerator,
+			$this->bookingGuard,
 			$this->logger,
 			$this->mailer,
 			$this->systemConfig,
+			$userId,
 		);
 	}
 
@@ -294,14 +293,24 @@ class BookingControllerTest extends TestCase {
 		$this->controller->getBookableSlots($apptConfg->getToken(), $selectedDate, $timezone);
 	}
 
-	public function testBook(): void {
-		$email = 'penny@stardewvalley.edu';
-		$config = new AppointmentConfig();
+	private function expectValidForm(): void {
+		$this->bookingGuard->method('isValid')
+			->with('abc123', 'guard-token')
+			->willReturn(true);
+	}
 
+	private function expectValidEmail(string $email): void {
 		$this->mailer->expects(self::once())
 			->method('validateMailAddress')
 			->with($email)
 			->willReturn(true);
+	}
+
+	public function testBook(): void {
+		$email = 'penny@stardewvalley.edu';
+		$config = new AppointmentConfig();
+		$this->expectValidForm();
+		$this->expectValidEmail($email);
 		$this->apptService->expects(self::once())
 			->method('findByToken')
 			->willReturn($config);
@@ -310,17 +319,127 @@ class BookingControllerTest extends TestCase {
 			->with($config, 1, 1, 'Hook/Neverland', 'Test', $email, 'Test')
 			->willReturn(new Booking());
 
-		$this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Hook/Neverland');
+		$response = $this->controller->bookSlot('abc123', 1, 1, ' Test ', $email, 'Test', 'Hook/Neverland', 'guard-token');
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+	}
+
+	public function testBookHoneypotFilled(): void {
+		$this->bookingGuard->expects(self::never())
+			->method('isValid');
+		$this->bookingService->expects(self::never())
+			->method('book');
+
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', 'penny@stardewvalley.edu', 'Test', 'Europe/Berlin', 'guard-token', 'https://spam.example');
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+	}
+
+	public function testBookInvalidGuardToken(): void {
+		$this->bookingGuard->expects(self::once())
+			->method('isValid')
+			->with('abc123', 'forged')
+			->willReturn(false);
+		$this->apptService->expects(self::never())
+			->method('findByToken');
+		$this->bookingService->expects(self::never())
+			->method('book');
+
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', 'penny@stardewvalley.edu', 'Test', 'Europe/Berlin', 'forged');
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+	}
+
+	public static function invalidDisplayNameProvider(): array {
+		return [
+			'empty' => ['   '],
+			'too long' => [str_repeat('a', BookingController::DISPLAY_NAME_MAX_LENGTH + 1)],
+			'url with scheme' => ['Visit https://spam.example'],
+			'url without scheme' => ['www.spam.example'],
+		];
+	}
+
+	#[DataProvider('invalidDisplayNameProvider')]
+	public function testBookInvalidDisplayName(string $displayName): void {
+		$this->expectValidForm();
+		$this->bookingService->expects(self::never())
+			->method('book');
+
+		$response = $this->controller->bookSlot('abc123', 1, 1, $displayName, 'penny@stardewvalley.edu', 'Test', 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+	}
+
+	public function testBookDisplayNameAtMaxLength(): void {
+		$displayName = str_repeat('ä', BookingController::DISPLAY_NAME_MAX_LENGTH);
+		$this->expectValidForm();
+		$this->expectValidEmail('penny@stardewvalley.edu');
+		$this->apptService->method('findByToken')
+			->willReturn(new AppointmentConfig());
+		$this->bookingService->expects(self::once())
+			->method('book');
+
+		$response = $this->controller->bookSlot('abc123', 1, 1, $displayName, 'penny@stardewvalley.edu', 'Test', 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+	}
+
+	public function testBookEmailTooLong(): void {
+		$this->expectValidForm();
+		$this->bookingService->expects(self::never())
+			->method('book');
+
+		$email = str_repeat('a', BookingController::EMAIL_MAX_LENGTH) . '@example.com';
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+	}
+
+	public function testBookDescriptionTooLong(): void {
+		$this->expectValidForm();
+		$this->expectValidEmail('penny@stardewvalley.edu');
+		$this->bookingService->expects(self::never())
+			->method('book');
+
+		$description = str_repeat('a', BookingController::DESCRIPTION_MAX_LENGTH + 1);
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', 'penny@stardewvalley.edu', $description, 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+	}
+
+	public function testBookConfigRateLimited(): void {
+		$this->expectValidForm();
+		$this->expectValidEmail('penny@stardewvalley.edu');
+		$this->apptService->method('findByToken')
+			->willReturn(new AppointmentConfig());
+		$this->bookingService->expects(self::once())
+			->method('book')
+			->willThrowException($this->createMock(IRateLimitExceededException::class));
+
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', 'penny@stardewvalley.edu', 'Test', 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_TOO_MANY_REQUESTS, $response->getStatus());
+	}
+
+	public function testBookTooManyBookingsForEmail(): void {
+		$this->expectValidForm();
+		$this->expectValidEmail('penny@stardewvalley.edu');
+		$this->apptService->method('findByToken')
+			->willReturn(new AppointmentConfig());
+		$this->bookingService->expects(self::once())
+			->method('book')
+			->willThrowException(new ClientException('Too many', 0, null, Http::STATUS_TOO_MANY_REQUESTS));
+
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', 'penny@stardewvalley.edu', 'Test', 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_TOO_MANY_REQUESTS, $response->getStatus());
 	}
 
 	public function testBookInvalidTimeZone(): void {
 		$email = 'penny@stardewvalley.edu';
 		$config = new AppointmentConfig();
-
-		$this->mailer->expects(self::once())
-			->method('validateMailAddress')
-			->with($email)
-			->willReturn(true);
+		$this->expectValidForm();
+		$this->expectValidEmail($email);
 		$this->apptService->expects(self::once())
 			->method('findByToken')
 			->willReturn($config);
@@ -329,17 +448,16 @@ class BookingControllerTest extends TestCase {
 			->with($config, 1, 1, 'Hook/Neverland', 'Test', $email, 'Test')
 			->willThrowException(new InvalidArgumentException());
 
-		$this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Hook/Neverland');
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Hook/Neverland', 'guard-token');
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
 	}
 
 	public function testBookInvalidSlot(): void {
 		$email = 'penny@stardewvalley.edu';
 		$config = new AppointmentConfig();
-
-		$this->mailer->expects(self::once())
-			->method('validateMailAddress')
-			->with($email)
-			->willReturn(true);
+		$this->expectValidForm();
+		$this->expectValidEmail($email);
 		$this->apptService->expects(self::once())
 			->method('findByToken')
 			->willReturn($config);
@@ -348,17 +466,16 @@ class BookingControllerTest extends TestCase {
 			->with($config, 1, 1, 'Europe/Berlin', 'Test', $email, 'Test')
 			->willThrowException(new NoSlotFoundException());
 
-		$this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin');
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
 	}
 
 	public function testBookInvalidBooking(): void {
 		$email = 'penny@stardewvalley.edu';
 		$config = new AppointmentConfig();
-
-		$this->mailer->expects(self::once())
-			->method('validateMailAddress')
-			->with($email)
-			->willReturn(true);
+		$this->expectValidForm();
+		$this->expectValidEmail($email);
 		$this->apptService->expects(self::once())
 			->method('findByToken')
 			->willReturn($config);
@@ -371,27 +488,29 @@ class BookingControllerTest extends TestCase {
 			->with('debug')
 			->willReturn(false);
 
-		$this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin');
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_INTERNAL_SERVER_ERROR, $response->getStatus());
 	}
 
 	public function testBookInvalidId(): void {
 		$email = 'penny@stardewvalley.edu';
-		$this->mailer->expects(self::once())
-			->method('validateMailAddress')
-			->with($email)
-			->willReturn(true);
+		$this->expectValidForm();
+		$this->expectValidEmail($email);
 		$this->apptService->expects(self::once())
 			->method('findByToken')
 			->willThrowException(new ServiceException());
 		$this->bookingService->expects(self::never())
 			->method('book');
 
-		$this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin');
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin', 'guard-token');
+
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
 	}
 
 	public function testBookInvalidEmail(): void {
 		$email = 'testing-abcdef';
-
+		$this->expectValidForm();
 		$this->mailer->expects(self::once())
 			->method('validateMailAddress')
 			->with($email)
@@ -401,193 +520,120 @@ class BookingControllerTest extends TestCase {
 		$this->bookingService->expects(self::never())
 			->method('book');
 
-		$this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin');
-	}
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin', 'guard-token');
 
-	public function testShowConfirmBookingBookingNotFound(): void {
-		$this->bookingService->expects(self::once())
-			->method('findByToken')
-			->with('tok')
-			->willThrowException(new ClientException());
-		$this->apptService->expects(self::never())
-			->method('findById');
-		$this->initialState->expects(self::never())
-			->method('provideInitialState');
-
-		$response = $this->controller->showConfirmBooking('tok');
-
-		self::assertInstanceOf(TemplateResponse::class, $response);
-		self::assertSame('appointments/404-booking', $response->getTemplateName());
-	}
-
-	public function testShowConfirmBookingConfigNotFound(): void {
-		$booking = new Booking();
-		$booking->setApptConfigId(42);
-		$this->bookingService->expects(self::once())
-			->method('findByToken')
-			->willReturn($booking);
-		$this->apptService->expects(self::once())
-			->method('findById')
-			->with(42)
-			->willThrowException(new ClientException());
-		$this->initialState->expects(self::never())
-			->method('provideInitialState');
-
-		$response = $this->controller->showConfirmBooking('tok');
-
-		self::assertInstanceOf(TemplateResponse::class, $response);
-		self::assertSame('appointments/404-booking', $response->getTemplateName());
-	}
-
-	public function testShowConfirmBooking(): void {
-		$booking = new Booking();
-		$booking->setApptConfigId(42);
-		$config = new AppointmentConfig();
-		$config->setToken('cfg-tok');
-		$this->bookingService->expects(self::once())
-			->method('findByToken')
-			->with('tok')
-			->willReturn($booking);
-		$this->apptService->expects(self::once())
-			->method('findById')
-			->with(42)
-			->willReturn($config);
-		$this->urlGenerator->expects(self::once())
-			->method('linkToRouteAbsolute')
-			->with('calendar.appointment.show', ['token' => 'cfg-tok'])
-			->willReturn('https://example.test/appt');
-		$matcher = self::exactly(3);
-		$this->initialState->expects($matcher)
-			->method('provideInitialState')
-			->willReturnCallback(function (string $key, $value) use ($matcher, $booking): void {
-				match ($matcher->numberOfInvocations()) {
-					1 => self::assertSame(['appointment-link', 'https://example.test/appt'], [$key, $value]),
-					2 => self::assertSame(['booking', $booking], [$key, $value]),
-					3 => self::assertSame(['booking-token', 'tok'], [$key, $value]),
-				};
-			});
-
-		$response = $this->controller->showConfirmBooking('tok');
-
-		self::assertInstanceOf(TemplateResponse::class, $response);
-		self::assertSame('appointments/confirmation', $response->getTemplateName());
-	}
-
-	public function testConfirmBookingNotFound(): void {
-		$this->bookingService->expects(self::once())
-			->method('findByToken')
-			->with('tok')
-			->willThrowException(new ClientException());
-		$this->bookingService->expects(self::never())
-			->method('confirmBooking');
-
-		$response = $this->controller->confirmBooking('tok');
-
-		self::assertInstanceOf(JsonResponse::class, $response);
-		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
-	}
-
-	public function testConfirmBookingAlreadyConfirmed(): void {
-		$booking = new Booking();
-		$booking->setApptConfigId(42);
-		$booking->setConfirmed(true);
-		$this->bookingService->expects(self::once())
-			->method('findByToken')
-			->willReturn($booking);
-		$this->apptService->expects(self::never())
-			->method('findById');
-		$this->bookingService->expects(self::never())
-			->method('confirmBooking');
-
-		$response = $this->controller->confirmBooking('tok');
-
-		self::assertInstanceOf(JsonResponse::class, $response);
-		self::assertSame(Http::STATUS_OK, $response->getStatus());
-		self::assertSame(['status' => 'success', 'data' => ['confirmed' => true]], $response->getData());
-	}
-
-	public function testConfirmBookingConfigNotFound(): void {
-		$booking = new Booking();
-		$booking->setApptConfigId(42);
-		$this->bookingService->expects(self::once())
-			->method('findByToken')
-			->willReturn($booking);
-		$this->apptService->expects(self::once())
-			->method('findById')
-			->with(42)
-			->willThrowException(new ClientException());
-		$this->bookingService->expects(self::never())
-			->method('confirmBooking');
-
-		$response = $this->controller->confirmBooking('tok');
-
-		self::assertInstanceOf(JsonResponse::class, $response);
-		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
-	}
-
-	public function testConfirmBookingSlotUnavailable(): void {
-		$booking = new Booking();
-		$booking->setApptConfigId(42);
-		$config = new AppointmentConfig();
-		$this->bookingService->expects(self::once())
-			->method('findByToken')
-			->willReturn($booking);
-		$this->apptService->expects(self::once())
-			->method('findById')
-			->willReturn($config);
-		$this->bookingService->expects(self::once())
-			->method('confirmBooking')
-			->with($booking, $config)
-			->willThrowException(new NoSlotFoundException());
-
-		$response = $this->controller->confirmBooking('tok');
-
-		self::assertInstanceOf(JsonResponse::class, $response);
-		self::assertSame(Http::STATUS_CONFLICT, $response->getStatus());
-		self::assertSame(['status' => 'fail', 'data' => 'slot_unavailable'], $response->getData());
-	}
-
-	public function testConfirmBookingClientError(): void {
-		$booking = new Booking();
-		$booking->setApptConfigId(42);
-		$config = new AppointmentConfig();
-		$this->bookingService->expects(self::once())
-			->method('findByToken')
-			->willReturn($booking);
-		$this->apptService->expects(self::once())
-			->method('findById')
-			->willReturn($config);
-		$this->bookingService->expects(self::once())
-			->method('confirmBooking')
-			->willThrowException(new ClientException());
-
-		$response = $this->controller->confirmBooking('tok');
-
-		self::assertInstanceOf(JsonResponse::class, $response);
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
 	}
 
-	public function testConfirmBooking(): void {
+	public function testApproveBooking(): void {
 		$booking = new Booking();
-		$booking->setApptConfigId(42);
+		$booking->setApptConfigId(7);
 		$config = new AppointmentConfig();
-		$confirmed = new Booking();
-		$confirmed->setConfirmed(true);
 		$this->bookingService->expects(self::once())
-			->method('findByToken')
+			->method('findById')
+			->with(42)
 			->willReturn($booking);
 		$this->apptService->expects(self::once())
-			->method('findById')
+			->method('findByIdAndUser')
+			->with(7, 'organizer')
 			->willReturn($config);
 		$this->bookingService->expects(self::once())
-			->method('confirmBooking')
-			->with($booking, $config)
-			->willReturn($confirmed);
+			->method('approve')
+			->with($booking, $config);
+		$this->bookingService->expects(self::never())
+			->method('decline');
 
-		$response = $this->controller->confirmBooking('tok');
+		$response = $this->controller->approveBooking(42);
 
-		self::assertInstanceOf(JsonResponse::class, $response);
 		self::assertSame(Http::STATUS_OK, $response->getStatus());
-		self::assertSame(['status' => 'success', 'data' => ['confirmed' => true]], $response->getData());
+	}
+
+	public function testDeclineBooking(): void {
+		$booking = new Booking();
+		$booking->setApptConfigId(7);
+		$config = new AppointmentConfig();
+		$this->bookingService->method('findById')
+			->willReturn($booking);
+		$this->apptService->method('findByIdAndUser')
+			->with(7, 'organizer')
+			->willReturn($config);
+		$this->bookingService->expects(self::once())
+			->method('decline')
+			->with($booking, $config);
+		$this->bookingService->expects(self::never())
+			->method('approve');
+
+		$response = $this->controller->declineBooking(42);
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+	}
+
+	public function testApproveBookingNotLoggedIn(): void {
+		$this->bookingService->expects(self::never())
+			->method('findById');
+		$this->bookingService->expects(self::never())
+			->method('approve');
+
+		$response = $this->createController(null)->approveBooking(42);
+
+		self::assertSame(Http::STATUS_UNAUTHORIZED, $response->getStatus());
+	}
+
+	public function testApproveBookingNotFound(): void {
+		$this->bookingService->method('findById')
+			->willThrowException(new ClientException('not found', 0, null, Http::STATUS_NOT_FOUND));
+		$this->bookingService->expects(self::never())
+			->method('approve');
+
+		$response = $this->controller->approveBooking(42);
+
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+	}
+
+	public function testDeclineBookingOfOtherUser(): void {
+		$booking = new Booking();
+		$booking->setApptConfigId(7);
+		$this->bookingService->method('findById')
+			->willReturn($booking);
+		$this->apptService->expects(self::once())
+			->method('findByIdAndUser')
+			->with(7, 'organizer')
+			->willThrowException(new ClientException('not found', 0, null, Http::STATUS_NOT_FOUND));
+		$this->bookingService->expects(self::never())
+			->method('decline');
+
+		$response = $this->controller->declineBooking(42);
+
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+	}
+
+	public function testDeclineBookingAlreadyApproved(): void {
+		$booking = new Booking();
+		$booking->setApptConfigId(7);
+		$this->bookingService->method('findById')
+			->willReturn($booking);
+		$this->apptService->method('findByIdAndUser')
+			->willReturn(new AppointmentConfig());
+		$this->bookingService->method('decline')
+			->willThrowException(new ClientException('approved', 0, null, Http::STATUS_CONFLICT));
+
+		$response = $this->controller->declineBooking(42);
+
+		self::assertSame(Http::STATUS_CONFLICT, $response->getStatus());
+	}
+
+	public function testApproveBookingServiceError(): void {
+		$booking = new Booking();
+		$booking->setApptConfigId(7);
+		$this->bookingService->method('findById')
+			->willReturn($booking);
+		$this->apptService->method('findByIdAndUser')
+			->willReturn(new AppointmentConfig());
+		$this->bookingService->method('approve')
+			->willThrowException(new ServiceException('calendar broken'));
+
+		$response = $this->controller->approveBooking(42);
+
+		self::assertSame(Http::STATUS_INTERNAL_SERVER_ERROR, $response->getStatus());
 	}
 }

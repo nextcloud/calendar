@@ -47,6 +47,7 @@ const description = ref('')
 const email = ref(props.visitorInfo.email)
 const displayName = ref(props.visitorInfo.displayName)
 const timeZone = ref(props.timeZoneId)
+const website = ref('')
 
 const startTime = computed<string>(() => timeStampToLocaleTime(props.timeSlot.start, props.timeZoneId))
 const endTime = computed<string>(() => timeStampToLocaleTime(props.timeSlot.end, props.timeZoneId))
@@ -59,6 +60,7 @@ function save(): void {
 		email: email.value,
 		displayName: displayName.value,
 		timeZone: timeZone.value,
+		website: website.value,
 	})
 }
 </script>
@@ -101,6 +103,7 @@ function save(): void {
 					<NcTextField
 						v-model="displayName"
 						:label="$t('calendar', 'Your name')"
+						:maxlength="128"
 						required
 						:disabled="isLoading" />
 				</div>
@@ -111,6 +114,7 @@ function save(): void {
 						:label="$t('calendar', 'Your email address')"
 						autocapitalize="none"
 						autocomplete="on"
+						:maxlength="128"
 						:disabled="isLoading"
 						required />
 				</div>
@@ -119,10 +123,21 @@ function save(): void {
 						v-model="description"
 						:label="$t('calendar', 'Please share anything that will help prepare for our meeting')"
 						:rows="8"
+						:maxlength="2000"
 						autocapitalize="none"
 						autocomplete="off"
 						:disabled="isLoading"
 						resize="vertical" />
+				</div>
+				<div class="appointment-details__website" aria-hidden="true">
+					<label for="appointment-website">Website</label>
+					<input
+						id="appointment-website"
+						v-model="website"
+						type="text"
+						name="website"
+						tabindex="-1"
+						autocomplete="off">
 				</div>
 				<NcNoteCard
 					v-if="showRateLimitingWarning"
@@ -199,6 +214,14 @@ h3 {
 	input {
 		width: 100%;
 	}
+}
+
+.appointment-details__website {
+	position: absolute;
+	inset-inline-start: -10000px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
 }
 
 .buttons .loading-icon {

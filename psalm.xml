@@ -42,9 +42,13 @@
 				<referencedClass name="OCA\DAV\CalDAV\InvitationResponse\InvitationResponseServer" />
 				<referencedClass name="OCA\NotifyPush\Queue\IQueue" />
 				<referencedClass name="Psr\Http\Client\ClientExceptionInterface" />
+				<referencedClass name="Sabre\DAV\ICollection" />
+				<referencedClass name="Sabre\DAV\IFile" />
 				<referencedClass name="Sabre\VObject\Component\VCalendar" />
 				<referencedClass name="Sabre\VObject\Component\VEvent" />
 				<referencedClass name="Sabre\VObject\Component\VTimezone" />
+				<referencedClass name="Sabre\VObject\Reader" />
+				<referencedClass name="Sabre\VObject\ParseException" />
 				<referencedClass name="Sabre\VObject\TimeZoneUtil" />
 				<referencedClass name="Symfony\Component\HttpFoundation\IpUtils" />
 				<referencedClass name="Symfony\Component\Console\Command\Command" />
@@ -63,6 +67,8 @@
 				<referencedClass name="Doctrine\DBAL\Schema\SchemaException" />
 				<referencedClass name="Doctrine\DBAL\Schema\Table" />
 				<referencedClass name="OC\Security\CSP\ContentSecurityPolicyNonceManager" />
+				<referencedClass name="Sabre\DAV\ICollection" />
+				<referencedClass name="Sabre\DAV\IFile" />
 				<referencedClass name="Sabre\VObject\Component\VAlarm" />
 				<referencedClass name="Sabre\VObject\Component\VEvent" />
 				<referencedClass name="Sabre\VObject\Component\VTimezone" />

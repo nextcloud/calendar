@@ -33,6 +33,7 @@ const props = defineProps<{
 	config: PublicAppointmentConfig
 	userInfo: AppointmentUserInfo
 	visitorInfo: AppointmentVisitorInfo
+	guardToken: string
 }>()
 
 // Try to determine the current timezone, and fall back to UTC otherwise
@@ -96,7 +97,7 @@ async function fetchSlots(): Promise<void> {
 	}
 }
 
-async function onSave({ slot, displayName, email, description, timeZone: slotTimeZone }: AppointmentSavePayload): Promise<void> {
+async function onSave({ slot, displayName, email, description, timeZone: slotTimeZone, website }: AppointmentSavePayload): Promise<void> {
 	bookingLoading.value = true
 	logger.info('slot will be booked', {
 		slot,
@@ -109,7 +110,7 @@ async function onSave({ slot, displayName, email, description, timeZone: slotTim
 	bookingError.value = false
 	bookingRateLimit.value = false
 	try {
-		await bookSlot(props.config, slot, displayName, email, description, slotTimeZone)
+		await bookSlot(props.config, slot, displayName, email, description, slotTimeZone, props.guardToken, website)
 
 		logger.info('appointment booked')
 

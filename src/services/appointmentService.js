@@ -31,7 +31,7 @@ export async function findSlots(config, date, timeZone) {
  * @param {string} description description for the booked appointment
  * @param {string} timeZone time zone the slot was selected in
  */
-export async function bookSlot(config, slot, displayName, email, description, timeZone) {
+export async function bookSlot(config, slot, displayName, email, description, timeZone, guardToken, website) {
 	const url = generateUrl('/apps/calendar/appointment/{token}/book', {
 		token: config.token,
 	})
@@ -43,6 +43,8 @@ export async function bookSlot(config, slot, displayName, email, description, ti
 		email,
 		description,
 		timeZone,
+		guardToken,
+		website,
 	})
 
 	return response.data.data

@@ -13,6 +13,7 @@ use OC\AppFramework\Services\InitialState;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Exception\ClientException;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
+use OCA\Calendar\Service\Appointments\BookingGuard;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Calendar\ICalendarQuery;
 use OCP\Contacts\IManager;
@@ -49,6 +50,9 @@ class AppointmentControllerTest extends TestCase {
 	/** @var null */
 	private $userId;
 
+	/** @var BookingGuard|MockObject */
+	private $bookingGuard;
+
 	protected function setUp():void {
 		parent::setUp();
 
@@ -60,12 +64,14 @@ class AppointmentControllerTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->service = $this->createMock(AppointmentConfigService::class);
 		$this->initialState = $this->createMock(IInitialState::class);
+		$this->bookingGuard = $this->createMock(BookingGuard::class);
 		$this->userId = null;
 		$this->controller = new AppointmentController(
 			$this->request,
 			$this->userManager,
 			$this->service,
 			$this->initialState,
+			$this->bookingGuard,
 			$this->userId
 		);
 	}
@@ -113,8 +119,17 @@ class AppointmentControllerTest extends TestCase {
 			->willReturn($this->createConfiguredMock(IUser::class, [
 				'getUID' => 'testuser'
 			]));
-		$this->initialState->expects($this->exactly(2))
-			->method('provideInitialState');
+		$this->bookingGuard->expects($this->once())
+			->method('issue')
+			->with('sdklfhkld')
+			->willReturn('guard-token');
+		$this->initialState->expects($this->exactly(3))
+			->method('provideInitialState')
+			->willReturnCallback(function (string $key, mixed $value): void {
+				if ($key === 'guardToken') {
+					$this->assertSame('guard-token', $value);
+				}
+			});
 
 		$this->controller->show('sdklfhkld');
 	}

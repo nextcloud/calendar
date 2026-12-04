@@ -62,6 +62,7 @@ export interface AppointmentSavePayload {
 	email: string
 	displayName: string
 	timeZone: string
+	website: string
 }
 
 /**
