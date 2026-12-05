@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { createPinia, setActivePinia } from 'pinia'
+import { ref } from 'vue'
 import dateRangeFormat from '@/filters/dateRangeFormat.js'
 import windowTitleService from '@/services/windowTitleService.js'
 import useSettingsStore from '@/store/settings.js'
@@ -114,12 +115,12 @@ describe('services/windowTitleService', () => {
 
 		const router = {
 			beforeEach: vi.fn(),
-			currentRoute: {
+			currentRoute: ref({
 				params: {
 					firstDay: 'first-day-param-of-current-route',
 					view: 'view-param-of-current-route',
 				},
-			},
+			}),
 		}
 
 		dateRangeFormat
