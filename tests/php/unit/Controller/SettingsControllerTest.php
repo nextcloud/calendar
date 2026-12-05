@@ -182,6 +182,33 @@ class SettingsControllerTest extends TestCase {
 	}
 
 	/**
+	 * @dataProvider setShowWeekendsWithAllowedValueDataProvider
+	 */
+	public function testSetShowPhotosWithAllowedValue(string $value,
+		int $expectedStatusCode):void {
+		if ($expectedStatusCode === 200) {
+			$this->config->expects($this->once())
+				->method('setUserValue')
+				->with('user123', $this->appName, 'showPhotos', $value);
+		}
+
+		$actual = $this->controller->setConfig('showPhotos', $value);
+
+		$this->assertEquals($expectedStatusCode, $actual->getStatus());
+	}
+
+	public function testSetShowPhotosWithException():void {
+		$this->config->expects($this->once())
+			->method('setUserValue')
+			->with('user123', $this->appName, 'showPhotos', 'no')
+			->will($this->throwException(new \Exception));
+
+		$actual = $this->controller->setConfig('showPhotos', 'no');
+
+		$this->assertEquals(500, $actual->getStatus());
+	}
+
+	/**
 	 * @param string $value
 	 * @param int $expectedStatusCode
 	 *

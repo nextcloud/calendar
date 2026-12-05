@@ -62,6 +62,7 @@ class CalendarInitialStateService {
 		$skipPopover = $this->config->getUserValue($this->userId, $this->appName, 'skipPopover', $defaultSkipPopover) === 'yes';
 		$slotDuration = $this->config->getUserValue($this->userId, $this->appName, 'slotDuration', $defaultSlotDuration);
 		$showTasks = $this->config->getUserValue($this->userId, $this->appName, 'showTasks', $defaultShowTasks) === 'yes';
+		$showPhotos = $this->config->getUserValue($this->userId, $this->appName, 'showPhotos', 'yes') === 'yes';
 		$showDeclined = $this->config->getUserValue($this->userId, $this->appName, 'showDeclined', 'yes') === 'yes';
 		$tasksSidebar = $this->config->getUserValue($this->userId, $this->appName, 'tasksSidebar', $defaultTasksSidebar) === 'yes';
 		$disableAppointments = $this->config->getAppValue($this->appName, 'disableAppointments', 'no') === 'yes';
@@ -69,6 +70,9 @@ class CalendarInitialStateService {
 		$publicCalendars = $this->config->getAppValue($this->appName, 'publicCalendars', '');
 
 		$tasksEnabled = $this->appManager->isEnabledForUser('tasks');
+		// Photos 9 (Nextcloud 36) lists photos by date, and the server ships the viewer
+		$photosEnabled = $this->appManager->isEnabledForUser('photos')
+			&& version_compare($this->appManager->getAppVersion('photos'), '9.0.0-dev', '>=');
 
 		$calendarFederationEnabled = $this->appConfig->getValueBool(
 			'dav',
@@ -92,6 +96,8 @@ class CalendarInitialStateService {
 		$this->initialStateService->provideInitialState('show_declined', $showDeclined);
 		$this->initialStateService->provideInitialState('tasks_sidebar', $tasksSidebar);
 		$this->initialStateService->provideInitialState('tasks_enabled', $tasksEnabled);
+		$this->initialStateService->provideInitialState('photos_enabled', $photosEnabled);
+		$this->initialStateService->provideInitialState('show_photos', $showPhotos);
 		if (!is_null($this->userId)) {
 			$this->initialStateService->provideInitialState('appointmentConfigs', $this->appointmentConfigService->getAllAppointmentConfigurations($this->userId));
 		}

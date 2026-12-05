@@ -380,3 +380,79 @@
 [data-themes*="highcontrast"] {
 	@include _fc-high-contrast-events;
 }
+
+// ### Photos from the Photos app: square previews of the photos taken on a day
+.fc .fc-bg-event.fc-event-nc-photos {
+	--nc-photos-preview-size: calc(var(--default-grid-baseline) * 8);
+	--nc-photos-fade-width: calc(var(--nc-photos-preview-size) * 2);
+	display: flex;
+	align-items: flex-end;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	border: none !important;
+	opacity: 1;
+
+	.fc-event-nc-photos__link {
+		display: flex;
+		width: calc(100% - 4px);
+		margin: 2px;
+		border-radius: var(--border-radius-small);
+
+		&:focus-visible {
+			outline: 2px solid var(--color-main-text);
+			outline-offset: 1px;
+		}
+	}
+
+	.fc-event-nc-photos__previews {
+		display: flex;
+		gap: 2px;
+		width: 100%;
+		overflow: hidden;
+	}
+
+	// The next photos in the remaining space
+	.fc-event-nc-photos__more {
+		display: flex;
+		flex: 1 1 0;
+		gap: 2px;
+		min-width: calc(var(--nc-photos-preview-size) / 2);
+		overflow: hidden;
+	}
+
+	// Not all photos fit: the end of the previews fades out
+	.fc-event-nc-photos__previews--more {
+		mask-image: linear-gradient(to right, black calc(100% - var(--nc-photos-fade-width)), transparent);
+
+		.fc-direction-rtl & {
+			mask-image: linear-gradient(to left, black calc(100% - var(--nc-photos-fade-width)), transparent);
+		}
+	}
+
+	img {
+		flex-shrink: 0;
+		width: var(--nc-photos-preview-size);
+		height: var(--nc-photos-preview-size);
+		object-fit: cover;
+		border-radius: var(--border-radius-small);
+	}
+}
+
+// In the month view, the previews sit before the centered day number, so the events of the day never cover them
+.fc-dayGridMonth-view .fc-bg-event.fc-event-nc-photos {
+	--nc-photos-preview-size: calc(var(--default-grid-baseline) * 6);
+	--nc-photos-fade-width: calc(var(--nc-photos-preview-size) * 1.25);
+	align-items: flex-start;
+
+	.fc-event-nc-photos__link {
+		max-width: calc(50% - 1.5ch - 2 * var(--default-grid-baseline));
+	}
+}
+
+// Only in the all-day row of the week and day view, not again in the column of the day.
+// The cells of the year view are too small for previews.
+.fc-timegrid-col-bg .fc-bg-event.fc-event-nc-photos,
+.fc-multimonth .fc-bg-event.fc-event-nc-photos {
+	display: none;
+}
