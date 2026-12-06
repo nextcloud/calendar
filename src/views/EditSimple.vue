@@ -22,12 +22,12 @@
 			role="dialog"
 			aria-modal="true"
 			:aria-label="t('calendar', 'Simple event editor')"
-			@keydown.esc="closeOnEscapeInInput"
 			:style="{
 				...popoverStyle,
 				pointerEvents: popoverReady ? 'auto' : 'none',
 				visibility: popoverReady ? 'visible' : 'hidden',
-			}">
+			}"
+			@keydown.esc="closeOnEscapeInInput">
 			<div class="event-popover__inner edit-simple">
 				<template v-if="isLoading && !isSaving">
 					<div class="event-popover__loading">
