@@ -22,6 +22,7 @@
 			role="dialog"
 			aria-modal="true"
 			:aria-label="t('calendar', 'Simple event editor')"
+			@keydown.esc="closeOnEscapeInInput"
 			:style="{
 				...popoverStyle,
 				pointerEvents: popoverReady ? 'auto' : 'none',
@@ -321,6 +322,7 @@ import EditorMixin from '@/mixins/EditorMixin.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useSettingsStore from '@/store/settings.js'
 import useWidgetStore from '@/store/widget.js'
+import { isEscapeInTextField } from '@/utils/keyboard.ts'
 import logger from '@/utils/logger.js'
 import { getPrefixedRoute } from '@/utils/router.js'
 
@@ -596,6 +598,18 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * Closes the editor when Escape is pressed in a text field,
+		 * which the global Escape hotkey ignores.
+		 *
+		 * @param {KeyboardEvent} event The keydown event
+		 */
+		closeOnEscapeInInput(event) {
+			if (isEscapeInTextField(event)) {
+				this.cancel(false)
+			}
+		},
+
 		ensureElInDom() {
 			if (!this.$el) {
 				return
