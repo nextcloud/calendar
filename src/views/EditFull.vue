@@ -5,7 +5,7 @@
 
 <template>
 	<NcModal
-		v-if="calendarObjectInstance"
+		v-if="calendarObjectInstance || isError"
 		v-model="showFullModal"
 		class="calendar-edit-full"
 		size="full"
