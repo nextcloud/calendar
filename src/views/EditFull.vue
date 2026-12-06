@@ -326,6 +326,7 @@
 					<div class="app-full-footer__right">
 						<ResourceList
 							v-if="!isLoading"
+							:calendar="selectedCalendar"
 							:isReadOnly="isReadOnly || isViewedByOrganizer === false" />
 					</div>
 				</div>

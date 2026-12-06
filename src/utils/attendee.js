@@ -85,16 +85,30 @@ export function getRoomAttendees(attendees) {
 }
 
 /**
- * Check if the current user is an attendee
+ * Check if the current user may act as the organizer of an event.
+ * This is the case if the current user is the organizer, or if the event
+ * lives in a calendar delegated to the current user with write access and
+ * the organizer is the delegator.
  *
  * @param {string} currentUserPrincipalEmail Email address of the current user
- * @param {string} organizer Email address of the organizer with prefix
- * @return {boolean} True if the current user is an attendee
+ * @param {?string} organizer URI of the organizer (with or without mailto prefix)
+ * @param {?object} calendar Calendar the event belongs to
+ * @param {?string} delegatorEmail Email address of the delegator of the calendar
+ * @return {boolean}
  */
-export function isOrganizer(currentUserPrincipalEmail, organizer) {
+export function isOrganizerOrDelegate(currentUserPrincipalEmail, organizer, calendar, delegatorEmail) {
 	if (!organizer || !currentUserPrincipalEmail) {
 		return true
 	}
 
-	return removeMailtoPrefix(organizer) === currentUserPrincipalEmail
+	const organizerEmail = removeMailtoPrefix(organizer).toLowerCase()
+	if (organizerEmail === removeMailtoPrefix(currentUserPrincipalEmail).toLowerCase()) {
+		return true
+	}
+
+	if (!calendar?.isDelegated || calendar.readOnly || !(calendar.canCreateObject || calendar.canModifyObject)) {
+		return false
+	}
+
+	return !!delegatorEmail && organizerEmail === removeMailtoPrefix(delegatorEmail).toLowerCase()
 }

@@ -36,6 +36,7 @@ describe('fullcalendar/eventDrop test suite', () => {
 	it('should properly drop a non-recurring event', async () => {
 		const calendarsStore = {
 			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn(),
 		}
 		useCalendarsStore.mockReturnValue(calendarsStore)
 		const calendarObjectsStore = {
@@ -131,6 +132,7 @@ describe('fullcalendar/eventDrop test suite', () => {
 	it('should properly drop a non-recurring event - unknown timezone', async () => {
 		const calendarsStore = {
 			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn(),
 		}
 		useCalendarsStore.mockReturnValue(calendarsStore)
 		const calendarObjectsStore = {
@@ -231,6 +233,7 @@ describe('fullcalendar/eventDrop test suite', () => {
 	it('should properly drop a recurring event', async () => {
 		const calendarsStore = {
 			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn(),
 		}
 		useCalendarsStore.mockReturnValue(calendarsStore)
 		const calendarObjectsStore = {
@@ -551,6 +554,7 @@ describe('fullcalendar/eventDrop test suite', () => {
 	it('should revert the action when the object was not found', async () => {
 		const calendarsStore = {
 			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn(),
 		}
 		useCalendarsStore.mockReturnValue(calendarsStore)
 		const calendarObjectsStore = {}
@@ -633,6 +637,7 @@ describe('fullcalendar/eventDrop test suite', () => {
 	it('should revert the action when the recurrence was not found', async () => {
 		const calendarsStore = {
 			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn(),
 		}
 		useCalendarsStore.mockReturnValue(calendarsStore)
 		const calendarObjectsStore = {}
@@ -707,6 +712,7 @@ describe('fullcalendar/eventDrop test suite', () => {
 	it('should revert the action when shiftByDuration throws an exception', async () => {
 		const calendarsStore = {
 			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn(),
 		}
 		useCalendarsStore.mockReturnValue(calendarsStore)
 		const calendarObjectsStore = {
@@ -802,6 +808,7 @@ describe('fullcalendar/eventDrop test suite', () => {
 	it('should revert the action when there was an error updating the event', async () => {
 		const calendarsStore = {
 			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn(),
 		}
 		useCalendarsStore.mockReturnValue(calendarsStore)
 		const calendarObjectsStore = {
@@ -900,6 +907,7 @@ describe('fullcalendar/eventDrop test suite', () => {
 	it('should revert the action when current user is an attendee', async () => {
 		const calendarsStore = {
 			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn(),
 		}
 		useCalendarsStore.mockReturnValue(calendarsStore)
 		const calendarObjectsStore = {
@@ -995,5 +1003,92 @@ describe('fullcalendar/eventDrop test suite', () => {
 		expect(eventComponent.createRecurrenceException).toHaveBeenCalledTimes(0)
 
 		expect(revert).toHaveBeenCalledTimes(1)
+	})
+
+	it('should drop an event organized by the delegator when the current user is a write delegate', async () => {
+		const calendar = {
+			isDelegated: true,
+			delegatorUrl: '/remote.php/dav/principals/users/organizer/',
+			readOnly: false,
+			canCreateObject: true,
+			canModifyObject: true,
+		}
+		const calendarsStore = {
+			getEventByObjectId: vi.fn(),
+			getCalendarById: vi.fn().mockReturnValue(calendar),
+		}
+		useCalendarsStore.mockReturnValue(calendarsStore)
+		const calendarObjectsStore = {
+			updateCalendarObject: vi.fn(),
+		}
+		useCalendarObjectsStore.mockReturnValue(calendarObjectsStore)
+		const principalsStore = {
+			getCurrentUserPrincipalEmail: 'delegate@example.org',
+			getPrincipalByUrl: vi.fn().mockReturnValue({ emailAddress: 'organizer@example.org' }),
+		}
+		usePrincipalsStore.mockReturnValue(principalsStore)
+
+		const fcAPI = {
+			getOption: vi.fn()
+				.mockReturnValueOnce({ days: 1 })
+				.mockReturnValueOnce({ hours: 2 })
+				.mockReturnValueOnce('America/New_York'),
+		}
+
+		const event = {
+			allDay: false,
+			extendedProps: {
+				objectId: 'object123',
+				recurrenceId: '1573554842',
+			},
+		}
+		const delta = {
+			hours: 5,
+		}
+		const revert = vi.fn()
+
+		getDurationValueFromFullCalendarDuration
+			.mockReturnValueOnce({ calendarJsDurationValue: true, hours: 5 })
+			.mockReturnValueOnce({ calendarJsDurationValue: true, days: 1 })
+			.mockReturnValueOnce({ calendarJsDurationValue: true, hours: 2 })
+
+		const getTimezoneForId = vi.fn()
+			.mockReturnValueOnce({ calendarJsTimezone: true, tzid: 'America/New_York' })
+		getTimezoneManager
+			.mockReturnValue({
+				getTimezoneForId,
+			})
+
+		const eventComponent = {
+			shiftByDuration: vi.fn(),
+			canCreateRecurrenceExceptions: vi.fn().mockReturnValue(false),
+			createRecurrenceException: vi.fn(),
+			organizer: 'mailto:organizer@example.org',
+			hasProperty: vi.fn().mockReturnValue(true),
+			getFirstProperty: vi.fn().mockReturnValue({ value: 'mailto:organizer@example.org' }),
+			getAttendeeIterator: vi.fn().mockReturnValue([]),
+		}
+		const calendarObject = {
+			_isCalendarObject: true,
+			calendarId: 'calendar123',
+		}
+		getObjectAtRecurrenceId
+			.mockReturnValue(eventComponent)
+
+		calendarsStore.getEventByObjectId.mockResolvedValueOnce(calendarObject)
+		calendarObjectsStore.updateCalendarObject.mockResolvedValueOnce()
+
+		const eventDropFunction = eventDrop(fcAPI)
+		await eventDropFunction({ event, delta, revert })
+
+		expect(calendarsStore.getCalendarById).toHaveBeenCalledWith('calendar123')
+		expect(principalsStore.getPrincipalByUrl).toHaveBeenCalledWith('/remote.php/dav/principals/users/organizer/')
+
+		expect(showWarning).toHaveBeenCalledTimes(0)
+		expect(eventComponent.shiftByDuration).toHaveBeenCalledTimes(1)
+		expect(calendarObjectsStore.updateCalendarObject).toHaveBeenCalledTimes(1)
+		expect(calendarObjectsStore.updateCalendarObject).toHaveBeenNthCalledWith(1, { calendarObject })
+
+		expect(revert).toHaveBeenCalledTimes(0)
 	})
 })

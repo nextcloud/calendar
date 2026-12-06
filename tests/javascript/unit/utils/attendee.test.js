@@ -6,6 +6,7 @@
 import {
 	addMailtoPrefix,
 	getRoomAttendees,
+	isOrganizerOrDelegate,
 	isPendingResourceBooking,
 	organizerDisplayName,
 	removeMailtoPrefix,
@@ -77,5 +78,17 @@ describe('utils/attendee test suite', () => {
 		expect(getRoomAttendees([{ uri: 'user@test.com' }, null])).toEqual([])
 		expect(getRoomAttendees([])).toEqual([])
 		expect(getRoomAttendees(undefined)).toEqual([])
+	})
+
+	it('should allow the organizer or a write delegate to act as organizer', () => {
+		const delegated = { isDelegated: true, readOnly: false, canCreateObject: true, canModifyObject: true }
+		expect(isOrganizerOrDelegate('b@test.com', null, null, null)).toBe(true)
+		expect(isOrganizerOrDelegate('b@test.com', 'mailto:B@test.com', null, null)).toBe(true)
+		expect(isOrganizerOrDelegate('b@test.com', 'mailto:a@test.com', null, null)).toBe(false)
+		expect(isOrganizerOrDelegate('b@test.com', 'mailto:a@test.com', { isDelegated: false, canModifyObject: true }, 'a@test.com')).toBe(false)
+		expect(isOrganizerOrDelegate('b@test.com', 'mailto:a@test.com', delegated, 'a@test.com')).toBe(true)
+		expect(isOrganizerOrDelegate('b@test.com', 'mailto:c@test.com', delegated, 'a@test.com')).toBe(false)
+		expect(isOrganizerOrDelegate('b@test.com', 'mailto:a@test.com', delegated, null)).toBe(false)
+		expect(isOrganizerOrDelegate('b@test.com', 'mailto:a@test.com', { ...delegated, canCreateObject: false, canModifyObject: false }, 'a@test.com')).toBe(false)
 	})
 })
