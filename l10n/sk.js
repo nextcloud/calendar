@@ -37,6 +37,7 @@ OC.L10N.register(
     "Description:" : "Popis:",
     "This confirmation link expires in %s hours." : "Platnosť tohto potvrdzovacieho odkazu vyprší o %s hodín.",
     "If you wish to cancel the appointment after all, please contact your organizer by replying to this email or by visiting their profile page." : "Ak predsa len chcete stretnutie zrušiť, kontaktujte organizátora odpoveďou na tento e-mail alebo návštevou jeho profilovej stránky.",
+    "Replies to this email will be sent to the organizer." : "Odpovede na tento e-mail budú odoslané organizátorovi.",
     "Your appointment \"%1$s\" with %2$s has been accepted" : "Vaše stretnutie \"%1$s\" s %2$s bolo prijaté",
     "Dear %s, your booking has been accepted." : "Vážený/á %s, vaša rezervácia bola prijatá.",
     "Appointment for:" : "Termín pre:",

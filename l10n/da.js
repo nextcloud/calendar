@@ -37,6 +37,7 @@ OC.L10N.register(
     "Description:" : "Beskrivelse:",
     "This confirmation link expires in %s hours." : "Dette bekræftelseslink udløber om %s timer.",
     "If you wish to cancel the appointment after all, please contact your organizer by replying to this email or by visiting their profile page." : "Hvis du alligevel vil aflyse aftalen, kan du kontakte arrangøren ved at svare på denne e-mail eller via vedkommendes profilside.",
+    "Replies to this email will be sent to the organizer." : "Svar på denne e-mail sendes til arrangøren.",
     "Your appointment \"%1$s\" with %2$s has been accepted" : "Din aftale \"%1$s\" med %2$s er blevet accepteret",
     "Dear %s, your booking has been accepted." : "Kære %s, din booking er blevet accepteret.",
     "Appointment for:" : "Aftale for:",
