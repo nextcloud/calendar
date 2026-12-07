@@ -94,7 +94,13 @@
 							<p v-if="retentionDuration">
 								{{ n('calendar', 'Items in the trash bin are deleted after {numDays} day', 'Items in the trash bin are deleted after {numDays} days', retentionDuration, { numDays: retentionDuration }) }}
 							</p>
-							<NcButton variant="error" @click="onEmptyTrashBin()">
+							<p v-if="hasReadOnlyItems">
+								{{ t('calendar', 'Items from calendars that are shared with you as read-only cannot be restored or deleted.') }}
+							</p>
+							<NcButton
+								variant="error"
+								:disabled="!hasDeletableItems"
+								@click="onEmptyTrashBin()">
 								{{ t('calendar', 'Empty trash bin') }}
 							</NcButton>
 						</div>
@@ -209,6 +215,17 @@ export default {
 			})
 
 			return formattedCalendars.concat(formattedCalendarObjects).sort((item1, item2) => item2.deletedAt - item1.deletedAt)
+		},
+
+		hasDeletableItems() {
+			return this.items.some((item) => item.canDelete)
+		},
+
+		hasReadOnlyItems() {
+			return this.items.some((item) => item.vobject?.calendar?.isSharedWithMe
+				&& item.vobject.calendar.readOnly
+				&& !item.canDelete
+				&& !item.canRestore)
 		},
 
 		retentionDuration() {
