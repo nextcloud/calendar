@@ -160,7 +160,6 @@ export default {
 			let addedFiles = false
 
 			for (const file of event.target.files) {
-				const contents = await readFileAsText(file)
 				const lastModified = file.lastModified
 				const name = file.name
 				const size = file.size
@@ -193,7 +192,9 @@ export default {
 					removeRSVPForAttendees: true,
 				})
 
+				let contents
 				try {
+					contents = await readFileAsText(file)
 					parser.parse(contents)
 				} catch (error) {
 					logger.error(error)
@@ -218,6 +219,7 @@ export default {
 				showError(this.$t('calendar', 'No valid files found, aborting import'))
 				this.importFilesStore.removeAllFiles()
 				this.importStateStore.resetState()
+				this.resetInput()
 				return
 			}
 
