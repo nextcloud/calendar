@@ -4,15 +4,18 @@
 -->
 
 <script setup lang="ts">
+import { emit } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { NcButton } from '@nextcloud/vue'
 import { useHotKey } from '@nextcloud/vue/composables/useHotKey'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Plus from 'vue-material-design-icons/Plus.vue'
 
 const route = useRoute()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const newEventButtonAriaLabel = computed(() => t('calendar', 'Create new event'))
 
@@ -20,6 +23,9 @@ const newEventButtonAriaLabel = computed(() => t('calendar', 'Create new event')
  * Opens the new event dialog
  */
 async function newEvent(): Promise<void> {
+	if (isMobile.value) {
+		emit('toggle-navigation', { open: false })
+	}
 	await router.push(`/new/${route.params.view}`)
 }
 
