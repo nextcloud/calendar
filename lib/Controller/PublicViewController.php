@@ -8,20 +8,21 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Controller;
 
-use OCA\DAV\CalDAV\CalDavBackend;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\Template\PublicTemplateResponse;
+use OCP\Calendar\ICalendar;
+use OCP\Calendar\IManager as ICalendarManager;
 use OCP\Defaults;
 use OCP\IConfig;
 use OCP\IInitialStateService;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\IUserManager;
 use OCP\Util;
-use Sabre\DAV\Exception\NotFound;
 
 /**
  * Class PublicViewController
@@ -38,7 +39,8 @@ class PublicViewController extends Controller {
 	 * @param IURLGenerator $urlGenerator
 	 * @param IL10N $l10n
 	 * @param Defaults $defaults
-	 * @param CalDavBackend $calDavBackend
+	 * @param ICalendarManager $calendarManager
+	 * @param IUserManager $userManager
 	 */
 	public function __construct(
 		string $appName,
@@ -48,7 +50,8 @@ class PublicViewController extends Controller {
 		private IURLGenerator $urlGenerator,
 		private IL10N $l10n,
 		private Defaults $defaults,
-		private CalDavBackend $calDavBackend,
+		private ICalendarManager $calendarManager,
+		private IUserManager $userManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -152,17 +155,17 @@ class PublicViewController extends Controller {
 			return [$fallbackTitle, $fallbackDescription, null];
 		}
 
-		try {
-			$calendarInfo = $this->calDavBackend->getPublicCalendar($token);
-		} catch (NotFound) {
+		$calendar = $this->getPublicCalendar($token);
+		if ($calendar === null) {
 			return [$fallbackTitle, $fallbackDescription, null];
 		}
 
-		$calendarName = $this->extractPublicCalendarDisplayName($calendarInfo);
-		$ownerDisplayName = $calendarInfo['{http://nextcloud.com/ns}owner-displayname'] ?? null;
-		if (!is_string($ownerDisplayName) || $ownerDisplayName === '') {
-			$ownerDisplayName = null;
+		$displayName = $calendar->getDisplayName();
+		$calendarName = is_string($displayName) ? trim($displayName) : null;
+		if ($calendarName === '') {
+			$calendarName = null;
 		}
+		$ownerDisplayName = $this->resolvePublicCalendarOwnerDisplayName($calendar);
 
 		if ($calendarName === null) {
 			return [$fallbackTitle, $fallbackDescription, $ownerDisplayName !== null
@@ -170,7 +173,6 @@ class PublicViewController extends Controller {
 				: null];
 		}
 
-		$title = $calendarName;
 		if ($ownerDisplayName !== null) {
 			$description = $this->l10n->t('%s is a publicly shared calendar by %s', [$calendarName, $ownerDisplayName]);
 			$sharedBy = $this->l10n->t('Shared by %s', [$ownerDisplayName]);
@@ -179,30 +181,45 @@ class PublicViewController extends Controller {
 			$sharedBy = null;
 		}
 
-		return [$title, $description, $sharedBy];
+		return [$calendarName, $description, $sharedBy];
 	}
 
 	/**
-	 * @param array<string, mixed> $calendarInfo
+	 * Uses the public-calendar lookup when the host Nextcloud version provides it.
 	 */
-	private function extractPublicCalendarDisplayName(array $calendarInfo): ?string {
-		$displayName = $calendarInfo['{DAV:}displayname'] ?? null;
-		if (!is_string($displayName) || $displayName === '') {
+	private function getPublicCalendar(string $token): ?ICalendar {
+		$lookup = [$this->calendarManager, 'getCalendarByPublicToken'];
+		if (!is_callable($lookup)) {
 			return null;
 		}
 
-		// getPublicCalendar() appends " (uid)" to the display name for DAV clients.
-		$principalUri = $calendarInfo['principaluri'] ?? '';
-		if (is_string($principalUri) && $principalUri !== '') {
-			$uid = basename($principalUri);
-			$suffix = ' (' . $uid . ')';
-			if (str_ends_with($displayName, $suffix)) {
-				$displayName = substr($displayName, 0, -strlen($suffix));
-			}
+		$calendar = $lookup($token);
+		return $calendar instanceof ICalendar ? $calendar : null;
+	}
+
+	private function resolvePublicCalendarOwnerDisplayName(ICalendar $calendar): ?string {
+		$lookup = [$calendar, 'getOwnerPrincipalUri'];
+		if (!is_callable($lookup)) {
+			return null;
 		}
 
-		$displayName = trim($displayName);
-		return $displayName !== '' ? $displayName : null;
+		$ownerPrincipalUri = $lookup();
+		if (!is_string($ownerPrincipalUri) || $ownerPrincipalUri === '') {
+			return null;
+		}
+
+		$ownerId = rawurldecode(basename($ownerPrincipalUri));
+		if ($ownerId === '') {
+			return null;
+		}
+
+		$owner = $this->userManager->get($ownerId);
+		if ($owner === null) {
+			return null;
+		}
+
+		$displayName = trim($owner->getDisplayName());
+		return $displayName !== '' ? $displayName : $ownerId;
 	}
 
 	/**

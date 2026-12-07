@@ -9,17 +9,27 @@ declare(strict_types=1);
 namespace OCA\Calendar\Controller;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
-use OCA\DAV\CalDAV\CalDavBackend;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\Template\PublicTemplateResponse;
+use OCP\Calendar\ICalendar;
+use OCP\Calendar\IManager as ICalendarManager;
 use OCP\Defaults;
 use OCP\IConfig;
 use OCP\IInitialStateService;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\IUser;
+use OCP\IUserManager;
 use PHPUnit\Framework\MockObject\MockObject;
-use Sabre\DAV\Exception\NotFound;
+
+interface PublicCalendarManagerWithLookup extends ICalendarManager {
+	public function getCalendarByPublicToken(string $token): ?ICalendar;
+}
+
+interface PublicCalendarWithOwner extends ICalendar {
+	public function getOwnerPrincipalUri(): string;
+}
 
 class PublicViewControllerTest extends TestCase {
 	/** @var string */
@@ -43,8 +53,11 @@ class PublicViewControllerTest extends TestCase {
 	/** @var Defaults|MockObject */
 	private $defaults;
 
-	/** @var CalDavBackend|MockObject */
-	private $calDavBackend;
+	/** @var ICalendarManager|MockObject */
+	private $calendarManager;
+
+	/** @var IUserManager|MockObject */
+	private $userManager;
 
 	/** @var PublicViewController */
 	private $controller;
@@ -57,20 +70,65 @@ class PublicViewControllerTest extends TestCase {
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->defaults = $this->createMock(Defaults::class);
-		$this->calDavBackend = $this->createMock(CalDavBackend::class);
+		$this->calendarManager = $this->createMock(ICalendarManager::class);
+		$this->userManager = $this->createMock(IUserManager::class);
 
 		$this->l10n->method('t')
 			->willReturnCallback(function (string $text, array $parameters = []) {
 				if ($parameters === []) {
 					return $text;
 				}
-				return vsprintf(str_replace('%s', '%s', $text), $parameters);
+				return vsprintf($text, $parameters);
 			});
 		$this->defaults->method('getName')->willReturn('Nextcloud');
 
+		$this->createController();
+	}
+
+	private function createController(?ICalendarManager $calendarManager = null): void {
 		$this->controller = new PublicViewController($this->appName, $this->request,
 			$this->config, $this->initialStateService, $this->urlGenerator,
-			$this->l10n, $this->defaults, $this->calDavBackend);
+			$this->l10n, $this->defaults,
+			$calendarManager ?? $this->calendarManager, $this->userManager);
+	}
+
+	private function createCalendarManagerWithPublicLookup(?ICalendar $calendar): MockObject {
+		$calendarManager = $this->createMock(PublicCalendarManagerWithLookup::class);
+		$calendarManager->method('getCalendarByPublicToken')->willReturn($calendar);
+		return $calendarManager;
+	}
+
+	private function createPublicCalendar(string $displayName, ?string $ownerPrincipalUri): MockObject {
+		$calendar = $ownerPrincipalUri === null
+			? $this->createMock(ICalendar::class)
+			: $this->createMock(PublicCalendarWithOwner::class);
+		$calendar->method('getDisplayName')->willReturn($displayName);
+		if ($ownerPrincipalUri !== null) {
+			$calendar->method('getOwnerPrincipalUri')->willReturn($ownerPrincipalUri);
+		}
+		return $calendar;
+	}
+
+	private function expectPublicIndexDefaults(): void {
+		$this->config->method('getAppValue')->willReturnMap([
+			['calendar', 'eventLimit', 'yes', 'yes'],
+			['calendar', 'currentView', 'dayGridMonth', 'dayGridMonth'],
+			['calendar', 'showWeekends', 'yes', 'yes'],
+			['calendar', 'showWeekNr', 'no', 'no'],
+			['calendar', 'skipPopover', 'yes', 'yes'],
+			['calendar', 'timezone', 'automatic', 'automatic'],
+			['calendar', 'slotDuration', '00:30:00', '00:30:00'],
+			['calendar', 'showTasks', 'yes', 'yes'],
+			['calendar', 'tasksSidebar', 'yes', 'yes'],
+			['dav', 'allow_calendar_link_subscriptions', 'yes', 'yes'],
+			['calendar', 'installed_version', '', '1.0.0'],
+		]);
+		$this->request->method('getServerProtocol')->willReturn('https');
+		$this->request->method('getServerHost')->willReturn('cloud.example');
+		$this->request->method('getRequestUri')->willReturn('/apps/calendar/p/token123');
+		$this->urlGenerator->method('imagePath')->willReturn('img');
+		$this->urlGenerator->method('getAbsoluteURL')->willReturn('https://cloud.example/img');
+		$this->request->method('getHeader')->with('Accept')->willReturn('text/html');
 	}
 
 	public function testPublicIndexWithBranding():void {
@@ -135,7 +193,6 @@ class PublicViewControllerTest extends TestCase {
 				['calendar', 'show_resources', false],
 			]);
 
-		// Empty token → fallback meta (no CalDAV lookup)
 		$response = $this->controller->publicIndexWithBranding('');
 
 		$this->assertInstanceOf(PublicTemplateResponse::class, $response);
@@ -150,34 +207,17 @@ class PublicViewControllerTest extends TestCase {
 	}
 
 	public function testPublicIndexWithBrandingUsesCalendarMeta(): void {
-		$this->config->method('getAppValue')->willReturnMap([
-			['calendar', 'eventLimit', 'yes', 'yes'],
-			['calendar', 'currentView', 'dayGridMonth', 'dayGridMonth'],
-			['calendar', 'showWeekends', 'yes', 'yes'],
-			['calendar', 'showWeekNr', 'no', 'no'],
-			['calendar', 'skipPopover', 'yes', 'yes'],
-			['calendar', 'timezone', 'automatic', 'automatic'],
-			['calendar', 'slotDuration', '00:30:00', '00:30:00'],
-			['calendar', 'showTasks', 'yes', 'yes'],
-			['calendar', 'tasksSidebar', 'yes', 'yes'],
-			['dav', 'allow_calendar_link_subscriptions', 'yes', 'yes'],
-			['calendar', 'installed_version', '', '1.0.0'],
-		]);
-		$this->request->method('getServerProtocol')->willReturn('https');
-		$this->request->method('getServerHost')->willReturn('cloud.example');
-		$this->request->method('getRequestUri')->willReturn('/apps/calendar/p/token123');
-		$this->urlGenerator->method('imagePath')->willReturn('img');
-		$this->urlGenerator->method('getAbsoluteURL')->willReturn('https://cloud.example/img');
+		$this->expectPublicIndexDefaults();
 
-		$this->request->method('getHeader')->with('Accept')->willReturn('text/html');
-		$this->calDavBackend->expects(self::once())
-			->method('getPublicCalendar')
-			->with('token123')
-			->willReturn([
-				'{DAV:}displayname' => 'Team events (alice)',
-				'principaluri' => 'principals/users/alice',
-				'{http://nextcloud.com/ns}owner-displayname' => 'Alice Wonder',
-			]);
+		$calendar = $this->createPublicCalendar('Team events', 'principals/users/alice');
+		$calendarManager = $this->createCalendarManagerWithPublicLookup($calendar);
+		$user = $this->createMock(IUser::class);
+		$user->method('getDisplayName')->willReturn('Alice Wonder');
+		$this->userManager->expects(self::once())
+			->method('get')
+			->with('alice')
+			->willReturn($user);
+		$this->createController($calendarManager);
 
 		$response = $this->controller->publicIndexWithBranding('token123');
 
@@ -186,21 +226,21 @@ class PublicViewControllerTest extends TestCase {
 		$this->assertEquals('Shared by Alice Wonder', $response->getHeaderDetails());
 	}
 
-	public function testPublicIndexWithBrandingFallsBackWhenCalendarMissing(): void {
-		$this->config->method('getAppValue')->willReturn('yes');
-		$this->request->method('getServerProtocol')->willReturn('https');
-		$this->request->method('getServerHost')->willReturn('cloud.example');
-		$this->request->method('getRequestUri')->willReturn('/apps/calendar/p/missing');
-		$this->urlGenerator->method('imagePath')->willReturn('img');
-		$this->urlGenerator->method('getAbsoluteURL')->willReturn('https://cloud.example/img');
+	public function testPublicIndexWithBrandingFallsBackWhenLookupIsUnavailable(): void {
+		$this->expectPublicIndexDefaults();
+		$this->userManager->expects(self::never())->method('get');
 
-		$this->request->method('getHeader')->with('Accept')->willReturn('text/html');
-		$this->calDavBackend->expects(self::once())
-			->method('getPublicCalendar')
-			->with('missing')
-			->willThrowException(new NotFound());
+		$response = $this->controller->publicIndexWithBranding('token123');
 
-		$response = $this->controller->publicIndexWithBranding('missing');
+		$this->assertEquals('Calendar', $response->getHeaderTitle());
+		$this->assertEquals('', $response->getHeaderDetails());
+	}
+
+	public function testPublicIndexWithBrandingFallsBackWhenCalendarIsUnknown(): void {
+		$this->expectPublicIndexDefaults();
+		$this->createController($this->createCalendarManagerWithPublicLookup(null));
+
+		$response = $this->controller->publicIndexWithBranding('token123');
 
 		$this->assertEquals('Calendar', $response->getHeaderTitle());
 		$this->assertEquals('', $response->getHeaderDetails());
