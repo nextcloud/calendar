@@ -8,6 +8,7 @@ import { translate, translatePlural } from '@nextcloud/l10n'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import SettingsImportSection from '@/components/AppNavigation/Settings/SettingsImportSection.vue'
+import { isStreamImportSupported } from '@/services/importService.ts'
 import { readFileAsText } from '@/services/readFileAsTextService.js'
 import useImportStore from '@/store/import.ts'
 
@@ -19,6 +20,10 @@ vi.mock('@nextcloud/dialogs', () => ({
 
 vi.mock('@/services/readFileAsTextService.js', () => ({
 	readFileAsText: vi.fn(),
+}))
+
+vi.mock('@/services/importService.ts', () => ({
+	isStreamImportSupported: vi.fn(),
 }))
 
 const VALID_ICS = [
@@ -68,6 +73,7 @@ describe('components/AppNavigation/Settings/SettingsImportSection', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia())
 		vi.clearAllMocks()
+		isStreamImportSupported.mockReturnValue(false)
 	})
 
 	it('reports an unreadable entry and returns to idle', async () => {
@@ -100,6 +106,22 @@ describe('components/AppNavigation/Settings/SettingsImportSection', () => {
 		expect(importStore.stage).toBe('selecting')
 	})
 
+	it('reports a file of unsupported type and keeps importing the others', async () => {
+		readFileAsText.mockResolvedValue(VALID_ICS)
+		const wrapper = mountSection()
+		const importStore = useImportStore()
+		const event = selection(['events.csv', 'file.ics'])
+		event.target.files[0].type = 'text/csv'
+
+		await expect(wrapper.vm.processFiles(event)).resolves.toBeUndefined()
+
+		expect(showError).toHaveBeenCalledTimes(1)
+		expect(showError.mock.calls[0][0]).toContain('events.csv')
+		expect(importStore.files).toHaveLength(1)
+		expect(importStore.files[0].file.name).toBe('file.ics')
+		expect(importStore.stage).toBe('selecting')
+	})
+
 	it('selects a readable file without errors', async () => {
 		readFileAsText.mockResolvedValue(VALID_ICS)
 		const wrapper = mountSection()
@@ -110,5 +132,48 @@ describe('components/AppNavigation/Settings/SettingsImportSection', () => {
 		expect(showError).not.toHaveBeenCalled()
 		expect(importStore.files).toHaveLength(1)
 		expect(importStore.stage).toBe('selecting')
+	})
+
+	describe('with the OCS import endpoint', () => {
+		beforeEach(() => {
+			isStreamImportSupported.mockReturnValue(true)
+		})
+
+		it('adds a jCal file with its summary and without a parser', async () => {
+			readFileAsText.mockResolvedValue(JSON.stringify(['vcalendar', [['x-wr-calname', {}, 'text', 'Work']], [['vtodo', [], []]]]))
+			const wrapper = mountSection()
+			const importStore = useImportStore()
+			const event = selection(['tasks.json'])
+			event.target.files[0].type = 'application/json'
+
+			await wrapper.vm.processFiles(event)
+
+			expect(showError).not.toHaveBeenCalled()
+			expect(importStore.files).toHaveLength(1)
+			expect(importStore.files[0].options.format).toBe('jcal')
+			expect(importStore.files[0].file.parser).toBeNull()
+			expect(importStore.files[0].file.summary).toEqual({
+				name: 'Work',
+				color: null,
+				containsVEvents: false,
+				containsVTodos: true,
+				containsVJournals: false,
+			})
+			expect(importStore.stage).toBe('selecting')
+		})
+
+		it('reports a file that is not a calendar and returns to idle', async () => {
+			readFileAsText.mockResolvedValue('id,title\n1,foo')
+			const wrapper = mountSection()
+			const importStore = useImportStore()
+			const event = selection(['events.csv'])
+			event.target.files[0].type = 'text/csv'
+
+			await expect(wrapper.vm.processFiles(event)).resolves.toBeUndefined()
+
+			expect(showError.mock.calls[0][0]).toContain('events.csv')
+			expect(showError).toHaveBeenLastCalledWith('No valid files found, aborting import')
+			expect(importStore.stage).toBe('idle')
+		})
 	})
 })

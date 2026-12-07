@@ -9,7 +9,6 @@ import type {
 	ImportFileEntry,
 	ImportFileOptions,
 	ImportFileSource,
-	ImportFormat,
 	ImportRequest,
 	ImportSession,
 	ImportSessionStage,
@@ -29,6 +28,7 @@ import useCalendarsStore from '@/store/calendars.js'
 import useFetchedTimeRangesStore from '@/store/fetchedTimeRanges.js'
 import usePrincipalsStore from '@/store/principals.js'
 import { uidToHexColor } from '@/utils/color.js'
+import { determineFileFormat } from '@/utils/importFile'
 import logger from '@/utils/logger.js'
 
 /**
@@ -42,22 +42,6 @@ function createEmptyCounters(): ImportCounters {
 		updated: 0,
 		exists: 0,
 		error: 0,
-	}
-}
-
-/**
- * Map a file MIME type to the backend import format.
- *
- * @param type MIME type of the imported file
- */
-function determineFileFormat(type: string): ImportFormat {
-	switch (type) {
-		case 'application/calendar+json':
-			return 'jcal'
-		case 'application/calendar+xml':
-			return 'xcal'
-		default:
-			return 'ical'
 	}
 }
 
@@ -105,15 +89,16 @@ export default defineStore('import', () => {
 	/**
 	 * Adds a file to the import queue.
 	 *
-	 * @param data File metadata and parser
+	 * @param data File, its summary and, for the legacy import, its parser
 	 */
-	function addFile({ contents, lastModified, name, parser, size, type }: ImportFileAdd): void {
+	function addFile({ contents, lastModified, name, summary, parser, size, type }: ImportFileAdd): void {
 		const file: ImportFileSource = {
 			id: ++lastFileInsertId.value,
 			contents,
 			lastModified,
 			name,
-			parser: markRaw(parser),
+			summary,
+			parser: parser ? markRaw(parser) : null,
 			size,
 			type,
 		}
@@ -203,18 +188,18 @@ export default defineStore('import', () => {
 			}
 		}
 
-		const displayName = file.parser.getName?.() || t('calendar', 'Imported {filename}', {
+		const displayName = file.summary.name || t('calendar', 'Imported {filename}', {
 			filename: file.name,
 		})
-		const color = file.parser.getColor?.() || uidToHexColor(displayName)
+		const color = file.summary.color || uidToHexColor(displayName)
 		const components: string[] = []
-		if (file.parser.containsVEvents()) {
+		if (file.summary.containsVEvents) {
 			components.push('VEVENT')
 		}
-		if (file.parser.containsVJournals()) {
+		if (file.summary.containsVJournals) {
 			components.push('VJOURNAL')
 		}
-		if (file.parser.containsVTodos()) {
+		if (file.summary.containsVTodos) {
 			components.push('VTODO')
 		}
 
@@ -318,12 +303,16 @@ export default defineStore('import', () => {
 		const calendarObjectsStore = useCalendarObjectsStore()
 		const fetchedTimeRangesStore = useFetchedTimeRangesStore()
 		const calendar = calendarsStore.getCalendarById(calendarId)
+		const parser = file.parser
+		if (!parser) {
+			throw new Error(t('calendar', 'Import failed'))
+		}
 
-		session.counters.discovered = file.parser.getItemCount()
+		session.counters.discovered = parser.getItemCount()
 
 		const limit = pLimit(3)
 		const requests: Promise<void>[] = []
-		for (const item of file.parser.getItemIterator()) {
+		for (const item of parser.getItemIterator()) {
 			requests.push(limit(async () => {
 				let davObject
 				try {

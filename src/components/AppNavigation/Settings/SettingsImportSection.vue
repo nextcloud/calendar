@@ -52,9 +52,11 @@ import { NcButton } from '@nextcloud/vue'
 import { mapState, mapStores } from 'pinia'
 import Upload from 'vue-material-design-icons/TrayArrowUp.vue'
 import ImportScreen from '@/components/AppNavigation/Settings/ImportScreen.vue'
+import { isStreamImportSupported } from '@/services/importService'
 import { readFileAsText } from '@/services/readFileAsTextService.js'
 import useCalendarObjectsStore from '@/store/calendarObjects.js'
 import useImportStore from '@/store/import.ts'
+import { determineFileFormat, inspectImportFile, readSummaryFromParser } from '@/utils/importFile'
 import logger from '@/utils/logger.js'
 
 export default {
@@ -127,13 +129,15 @@ export default {
 		/**
 		 * Get a list of supported file-types for the file-picker
 		 *
-		 * This list comes straight from calendar-js.
-		 * So in case we add new supported file-types there,
-		 * we don't have to change anything here
+		 * Servers with the OCS import endpoint import jCal and xCal themselves,
+		 * otherwise the list comes straight from calendar-js.
 		 *
 		 * @return {string[]}
 		 */
 		supportedFileTypes() {
+			if (isStreamImportSupported()) {
+				return ['text/calendar', 'application/calendar+json', 'application/calendar+xml', '.ics', '.json', '.xml']
+			}
 			return getParserManager().getAllSupportedFileTypes()
 		},
 
@@ -181,19 +185,26 @@ export default {
 					}
 				}
 
-				// Use custom-options for parser.
-				// The last one in particular will prevent thousands
-				// of invitation emails to be sent out on import
-				const parser = getParserManager().getParserForFileType(type, {
-					extractGlobalProperties: true,
-					includeTimezones: true,
-					removeRSVPForAttendees: true,
-				})
-
+				let parser = null
+				let summary
 				let contents
 				try {
 					contents = await readFileAsText(file)
-					parser.parse(contents)
+					if (isStreamImportSupported()) {
+						// The server parses and validates the file, only the summary is needed here
+						summary = inspectImportFile(contents, determineFileFormat(type))
+					} else {
+						// Use custom-options for parser.
+						// The last one in particular will prevent thousands
+						// of invitation emails to be sent out on import
+						parser = getParserManager().getParserForFileType(type, {
+							extractGlobalProperties: true,
+							includeTimezones: true,
+							removeRSVPForAttendees: true,
+						})
+						parser.parse(contents)
+						summary = readSummaryFromParser(parser)
+					}
 				} catch (error) {
 					logger.error(error)
 					showError(this.$t('calendar', '{filename} could not be parsed', {
@@ -208,6 +219,7 @@ export default {
 					name,
 					size,
 					type,
+					summary,
 					parser,
 				})
 				addedFiles = true

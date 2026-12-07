@@ -151,9 +151,9 @@ export default {
 		 * @return {string|undefined} A message, or undefined if all calendars can be selected.
 		 */
 		disabledHint() {
-			const disalbedBecauseOfEvents = this.file.parser.containsVEvents() && this.calendars.some((calendar) => !calendar.supportsEvents)
-			const disalbedBecauseOfTasks = this.file.parser.containsVTodos() && this.calendars.some((calendar) => !calendar.supportsTasks)
-			const disalbedBecauseOfJournalEntries = this.file.parser.containsVJournals() && this.calendars.some((calendar) => !calendar.supportsJournals)
+			const disalbedBecauseOfEvents = this.file.summary.containsVEvents && this.calendars.some((calendar) => !calendar.supportsEvents)
+			const disalbedBecauseOfTasks = this.file.summary.containsVTodos && this.calendars.some((calendar) => !calendar.supportsTasks)
+			const disalbedBecauseOfJournalEntries = this.file.summary.containsVJournals && this.calendars.some((calendar) => !calendar.supportsJournals)
 
 			const disablingTypes = []
 			if (disalbedBecauseOfEvents) {
@@ -190,13 +190,13 @@ export default {
 			if (calendar.id === this.newCalendar.id) {
 				return true
 			}
-			if (this.file.parser.containsVEvents() && !calendar.supportsEvents) {
+			if (this.file.summary.containsVEvents && !calendar.supportsEvents) {
 				return false
 			}
-			if (this.file.parser.containsVTodos() && !calendar.supportsTasks) {
+			if (this.file.summary.containsVTodos && !calendar.supportsTasks) {
 				return false
 			}
-			if (this.file.parser.containsVJournals() && !calendar.supportsJournals) {
+			if (this.file.summary.containsVJournals && !calendar.supportsJournals) {
 				return false
 			}
 			return true
