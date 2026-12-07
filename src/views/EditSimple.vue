@@ -26,7 +26,8 @@
 				...popoverStyle,
 				pointerEvents: popoverReady ? 'auto' : 'none',
 				visibility: popoverReady ? 'visible' : 'hidden',
-			}">
+			}"
+			@keydown.esc="closeOnEscapeInInput">
 			<div class="event-popover__inner edit-simple">
 				<template v-if="isLoading && !isSaving">
 					<div class="event-popover__loading">
@@ -321,6 +322,7 @@ import EditorMixin from '@/mixins/EditorMixin.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useSettingsStore from '@/store/settings.js'
 import useWidgetStore from '@/store/widget.js'
+import { isEscapeInTextField } from '@/utils/keyboard.ts'
 import logger from '@/utils/logger.js'
 import { getPrefixedRoute } from '@/utils/router.js'
 
@@ -596,6 +598,18 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * Closes the editor when Escape is pressed in a text field,
+		 * which the global Escape hotkey ignores.
+		 *
+		 * @param {KeyboardEvent} event The keydown event
+		 */
+		closeOnEscapeInInput(event) {
+			if (isEscapeInTextField(event)) {
+				this.cancel(false)
+			}
+		},
+
 		ensureElInDom() {
 			if (!this.$el) {
 				return
