@@ -422,7 +422,7 @@
     "Attachment {name} already exist!" : "Anhang {name} existiert bereits",
     "Could not upload attachment(s)" : "Anhänge konnten nicht hochgeladen werden",
     "You are about to navigate to {link}. Are you sure to proceed?" : "Sie sind dabei, zu {link} zu navigieren. Fortfahren?",
-    "You are about to navigate to {host}. Are you sure to proceed? Link: {link}" : "Sie sind dabei, zu {host} zu navigieren. Möchten Sie wirklich fortfahren? Link: {link}",
+    "You are about to navigate to {host}. Are you sure to proceed? Link: {link}" : "Sie sind dabei, zu {host} zu navigieren. Fortfahren? Link: {link}",
     "Proceed" : "Fortsetzen",
     "Upload files as attachments" : "Dateien als Anhänge hochladen",
     "No attachments" : "Keine Anhänge",
@@ -859,8 +859,8 @@
     "Only invited attendees can respond" : "Nur eingeladene Teilnehmer können antworten",
     "Choose \"Only invited attendees can respond\" to prevent attendees from forwarding the invitation to others." : "\"Nur eingeladene Teilnehmer können antworten\" wählen um zu verhindern, dass Teilnehmer die Einladung an andere weiterleiten.",
     "When shared show" : "Anzeigen, wenn geteilt",
-    "When shared show full event" : "Wenn geteilt, zeige den vollständigen Termin an",
-    "When shared show only busy" : "Wenn geteilt, zeige nur den Status \"beschäftigt\" an",
-    "When shared hide this event" : "Wenn geteilt, zeige diesen Termin nicht an"
+    "When shared show full event" : "Wenn geteilt, den vollständigen Termin anzeigen",
+    "When shared show only busy" : "Wenn geteilt, nur den Status \"beschäftigt\" anzeigen",
+    "When shared hide this event" : "Wenn geteilt, diesen Termin verbergen"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
