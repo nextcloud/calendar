@@ -4,8 +4,6 @@
  */
 
 import { AttachmentProperty, AttendeeProperty, DateTimeValue, DurationValue, Parameter, Property, RecurValue } from '@nextcloud/calendar-js'
-import { showWarning } from '@nextcloud/dialogs'
-import { translate as t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { defineStore } from 'pinia'
 import { markRaw } from 'vue'
@@ -29,7 +27,13 @@ import {
 	updateAlarms,
 	updateDefaultAlarm,
 } from '@/utils/alarms.js'
-import { getObjectAtRecurrenceId, isBaseOccurrence } from '@/utils/calendarObject.js'
+import {
+	getAllowedEditModes,
+	getBaseComponent,
+	getObjectAtRecurrenceId,
+	getOrphanedRecurrenceExceptions,
+	isBaseOccurrence,
+} from '@/utils/calendarObject.js'
 import { getClosestCSS3ColorNameForHex, getHexForColorName } from '@/utils/color.js'
 import {
 	getDateFromDateTimeValue,
@@ -43,6 +47,10 @@ export default defineStore('calendarObjectInstance', {
 			isNew: null,
 			calendarObject: null,
 			calendarObjectInstance: null,
+			// The occurrence the user opened, which may differ from the component being edited
+			selectedInstance: null,
+			// Edit mode chosen before editing: null (not chosen yet), 'occurrence', 'future' or 'series'
+			editMode: null,
 			existingEvent: {
 				objectId: null,
 				recurrenceId: null,
@@ -70,10 +78,12 @@ export default defineStore('calendarObjectInstance', {
 			this.calendarObjectInstance = calendarObjectInstance
 			this.existingEvent.objectId = objectId
 			this.existingEvent.recurrenceId = recurrenceId
+			this.editMode = null
 
 			if (this.calendarObjectInstance.eventComponent) {
 				this.calendarObjectInstance.eventComponent = markRaw(this.calendarObjectInstance.eventComponent)
 			}
+			this.selectedInstance = this.calendarObjectInstance.eventComponent
 		},
 
 		/**
@@ -92,16 +102,21 @@ export default defineStore('calendarObjectInstance', {
 			this.calendarObjectInstance = calendarObjectInstance
 			this.existingEvent.objectId = null
 			this.existingEvent.recurrenceId = null
+			// A new event is always its own master component
+			this.editMode = 'series'
 
 			if (this.calendarObjectInstance.eventComponent) {
 				this.calendarObjectInstance.eventComponent = markRaw(this.calendarObjectInstance.eventComponent)
 			}
+			this.selectedInstance = this.calendarObjectInstance.eventComponent
 		},
 
 		resetCalendarObjectInstanceObjectIdAndRecurrenceId() {
 			this.isNew = false
 			this.calendarObject = null
 			this.calendarObjectInstance = null
+			this.selectedInstance = null
+			this.editMode = null
 			this.existingEvent.objectId = null
 			this.existingEvent.recurrenceId = null
 		},
@@ -579,14 +594,7 @@ export default defineStore('calendarObjectInstance', {
 			let attendeeProperty = attendee.attendeeProperty
 
 			if (responseScope === 'series') {
-				let baseComponent = null
-				for (const component of this.calendarObject.calendarComponent.getComponentIterator()) {
-					if (component.name === eventComponent.name && !component.hasProperty('RECURRENCE-ID')) {
-						baseComponent = component
-						break
-					}
-				}
-
+				const baseComponent = getBaseComponent(this.calendarObject, eventComponent.name)
 				if (baseComponent === null) {
 					throw new Error('Recurring master component not found')
 				}
@@ -1432,158 +1440,160 @@ export default defineStore('calendarObjectInstance', {
 		},
 
 		/**
-		 * Saves changes made to a single calendar-object-instance
+		 * Returns the modes the selected occurrence may be edited in
 		 *
 		 * @param {object} data The destructuring object
-		 * @param {string} data.scope Modification scope: 'occurrence', 'future', or 'series'
+		 * @param {boolean} data.isReadOnly Whether the event can not be modified at all
+		 * @param {boolean} data.isViewedByAttendee Whether the current user is an attendee
+		 * @return {string[]}
+		 */
+		getAllowedEditModes({ isReadOnly, isViewedByAttendee }) {
+			const occurrence = this.selectedInstance
+			if (!occurrence || !this.calendarObject) {
+				return []
+			}
+
+			return getAllowedEditModes({
+				isReadOnly,
+				isViewedByAttendee,
+				isPartOfRecurrenceSet: occurrence.isPartOfRecurrenceSet(),
+				isRecurrenceException: occurrence.isRecurrenceException(),
+				isBaseOccurrence: isBaseOccurrence(this.calendarObject, occurrence),
+			})
+		},
+
+		/**
+		 * Chooses the edit mode of the upcoming changes and loads the component they apply to.
+		 * In the series mode that is the master component itself.
+		 *
+		 * @param {object} data The destructuring object
+		 * @param {string} data.mode Edit mode: 'occurrence', 'future', or 'series'
+		 * @param {boolean} data.isReadOnly Whether the event can not be modified at all
+		 * @param {boolean} data.isViewedByAttendee Whether the current user is an attendee
+		 */
+		beginEdit({ mode, isReadOnly, isViewedByAttendee }) {
+			if (this.editMode !== null) {
+				throw new Error('The edit mode has already been chosen')
+			}
+			if (!this.getAllowedEditModes({ isReadOnly, isViewedByAttendee }).includes(mode)) {
+				throw new Error(`Edit mode "${mode}" is not allowed for this occurrence`)
+			}
+
+			const eventComponent = this.calendarObjectInstance.eventComponent
+			if (eventComponent.isDirty()) {
+				throw new Error('The edit mode must be chosen before making changes')
+			}
+
+			if (mode === 'series') {
+				const baseComponent = getBaseComponent(this.calendarObject, eventComponent.name)
+				if (baseComponent === null) {
+					throw new Error('Recurring master component not found')
+				}
+				if (baseComponent !== eventComponent) {
+					const calendarObjectInstance = mapEventComponentToEventObject(baseComponent)
+					calendarObjectInstance.eventComponent = markRaw(baseComponent)
+					this.calendarObjectInstance = calendarObjectInstance
+				}
+			}
+
+			this.editMode = mode
+		},
+
+		/**
+		 * Returns to viewing the selected occurrence after its changes were saved
+		 *
+		 * @return {boolean} false if the selected occurrence no longer exists
+		 */
+		finishEdit() {
+			const recurrenceIdDate = new Date(this.existingEvent.recurrenceId * 1000)
+			const eventComponent = getObjectAtRecurrenceId(this.calendarObject, recurrenceIdDate)
+			if (eventComponent === null) {
+				return false
+			}
+
+			this.setCalendarObjectInstanceForExistingEvent({
+				calendarObject: this.calendarObject,
+				calendarObjectInstance: mapEventComponentToEventObject(eventComponent),
+				objectId: this.existingEvent.objectId,
+				recurrenceId: this.existingEvent.recurrenceId,
+			})
+			return true
+		},
+
+		/**
+		 * Returns the recurrence-exceptions that saving the series would remove,
+		 * because the edited recurrence rules no longer generate their recurrence-id
+		 *
+		 * @return {AbstractRecurringComponent[]}
+		 */
+		getOrphanedRecurrenceExceptions() {
+			if (this.editMode !== 'series') {
+				return []
+			}
+
+			return getOrphanedRecurrenceExceptions(this.calendarObjectInstance.eventComponent)
+		},
+
+		/**
+		 * Saves the changes made in the chosen edit mode
+		 *
+		 * @param {object} data The destructuring object
 		 * @param {string} data.calendarId The new calendar-id to store it in
 		 * @return {Promise<void>}
 		 */
-		async saveCalendarObjectInstance({
-			scope,
-			calendarId,
-		}) {
+		async saveCalendarObjectInstance({ calendarId }) {
 			const calendarObjectsStore = useCalendarObjectsStore()
 
 			const eventComponent = this.calendarObjectInstance.eventComponent
 			const calendarObject = this.calendarObject
-			const isForkedItem = eventComponent.primaryItem !== null
+			const mode = this.editMode
+
+			if (mode === null) {
+				throw new Error('No edit mode has been chosen')
+			}
 
 			updateAlarms(eventComponent)
 
-			if (eventComponent.isDirty() && eventComponent.isPartOfRecurrenceSet() && scope === 'series') {
-				// Do not permit applying series-wide changes from a recurrence exception
-				// Recurrence exceptions do not have the full set of properties that the base component has.
-				if (eventComponent.isRecurrenceException()) {
-					logger.error('Only "this occurrence" can be updated while editing an existing recurrence exception')
-					return
-				}
-				// Find the master component (without RECURRENCE-ID)
-				let baseComponent = null
-				for (const component of calendarObject.calendarComponent.getComponentIterator()) {
-					if (component.name === eventComponent.name && !component.hasProperty('RECURRENCE-ID')) {
-						baseComponent = component
-						break
-					}
-				}
-
-				if (!baseComponent) {
-					logger.error('Could not find master component to save series-wide changes to')
-				} else {
-					// Determine if eventComponent is the primary (first) occurrence of its series
-					const isPrimaryOccurrence = isBaseOccurrence(calendarObject, eventComponent)
-
-					if (!isPrimaryOccurrence) {
-						// The actual, unedited occurrence - used both to detect whether the user changed the date/time.
-						const originalOccurrence = baseComponent.recurrenceManager.getOccurrenceAtExactly(eventComponent.originalRecurrenceId)
-
-						const dateTimeWasChanged = eventComponent.startDate.compare(originalOccurrence.startDate) !== 0
-							|| eventComponent.endDate.compare(originalOccurrence.endDate) !== 0
-							|| eventComponent.startDate.timezoneId !== originalOccurrence.startDate.timezoneId
-							|| eventComponent.endDate.timezoneId !== originalOccurrence.endDate.timezoneId
-							|| eventComponent.isAllDay() !== originalOccurrence.isAllDay()
-
-						if (dateTimeWasChanged) {
-							showWarning(t('calendar', 'We noticed that you adjusted the date or time. Since this is not the first occurrence of the series, the date/time changes have been discarded. To change the date or time of the whole series, please edit the first occurrence.'))
-
-							// Revert the editor's own date/time back to the original occurrence
-							eventComponent.startDate = originalOccurrence.startDate.clone()
-							eventComponent.endDate = originalOccurrence.endDate.clone()
-							this.calendarObjectInstance.startDate = getDateFromDateTimeValue(originalOccurrence.startDate)
-							this.calendarObjectInstance.endDate = getDateFromDateTimeValue(originalOccurrence.endDate)
-						}
-					}
-
-					// Clear the base component's own properties, then clone eventComponent's over wholesale
-					// we might be editing an instance or fork, not the base component itself. Both properties
-					// eventComponent already shared with the base component AND ones it didn't (e.g. a LOCATION
-					// added for the first time) need to end up on the base component.
-					const excludedPropertyNames = ['UID', 'RECURRENCE-ID', 'DTSTART', 'DTEND', 'RRULE', 'RDATE', 'EXDATE']
-					for (const property of baseComponent.getPropertyIterator()) {
-						if (excludedPropertyNames.includes(property.name)) {
-							continue
-						}
-						baseComponent.deleteAllProperties(property.name)
-					}
-					for (const property of eventComponent.getPropertyIterator()) {
-						if (excludedPropertyNames.includes(property.name)) {
-							continue
-						}
-						baseComponent.addProperty(property.clone())
-					}
-					// DTSTART, DTEND, and the recurrence-rule properties need to be handled separately, and
-					// only when editing the base occurrence - otherwise we risk changing the date/time or
-					// recurrence pattern of the whole series when the user only intended to change a single
-					// occurrence. DTSTART/DTEND need cloning separately so ical.js can adjust recurrence
-					// rules/exceptions accordingly; forkItem()'s COUNT adjustment above is a no-op for the
-					// primary occurrence itself, so its own RRULE/RDATE/EXDATE are safe to copy as-is here.
-					if (isPrimaryOccurrence) {
-						baseComponent.startDate = eventComponent.startDate.clone()
-						baseComponent.endDate = eventComponent.endDate.clone()
-
-						const recurrencePropertyNames = ['RRULE', 'RDATE', 'EXDATE']
-						for (const propertyName of recurrencePropertyNames) {
-							baseComponent.deleteAllProperties(propertyName)
-						}
-						for (const property of eventComponent.getPropertyIterator()) {
-							if (recurrencePropertyNames.includes(property.name)) {
-								baseComponent.addProperty(property.clone())
-							}
-						}
-					}
-					// Only VALARM is copied here because it's the only sub-component the
-					// editor currently lets users change; other sub-components (e.g.
-					// PARTICIPANT, VLOCATION, VRESOURCE) that another client may have set
-					// are left untouched on baseComponent.
-					baseComponent.deleteAllComponents('VALARM')
-					for (const alarm of eventComponent.getAlarmIterator()) {
-						baseComponent.addComponent(alarm.clone())
+			if (eventComponent.isDirty()) {
+				if (mode === 'series') {
+					for (const exception of getOrphanedRecurrenceExceptions(eventComponent)) {
+						eventComponent.recurrenceManager.removeRecurrenceException(exception)
+						calendarObject.calendarComponent.deleteComponent(exception)
 					}
 
 					await calendarObjectsStore.updateCalendarObject({ calendarObject })
-
-					eventComponent.resetDirty()
-
-					// trigger room update but don't wait for it
-					updateRoomParticipantsFromEvent(eventComponent)
-				}
-			}
-
-			if (eventComponent.isDirty() && scope !== 'series') {
-				// Do not permit "future occurrences" edits on an existing recurrence exception
-				if (isForkedItem && scope === 'future' && eventComponent.isRecurrenceException()) {
-					logger.error('Only "this occurrence" can be updated while editing an existing recurrence exception')
-					return
-				}
-				// Do not permit "this occurrence"/"this and future" edits on the primary
-				if (isForkedItem && (scope === 'occurrence' || scope === 'future') && isBaseOccurrence(calendarObject, eventComponent)) {
-					logger.error('Only "series" can be updated while editing the primary occurrence of a series')
-					return
 				}
 
-				let original = null
-				let fork = null
+				if (mode === 'occurrence') {
+					// An existing exception without rules of its own is edited in place
+					if (eventComponent.primaryItem !== null && eventComponent.canCreateRecurrenceExceptions()) {
+						eventComponent.createRecurrenceException(false)
+					}
 
-				// We check if two things apply:
-				// - primaryItem !== null -> Is this a fork or not?
-				// - eventComponent.canCreateRecurrenceExceptions() - Can we create a recurrence-exception for this item
-				if (isForkedItem && eventComponent.canCreateRecurrenceExceptions()) {
-					[original, fork] = eventComponent.createRecurrenceException(scope === 'future')
+					await calendarObjectsStore.updateCalendarObject({ calendarObject })
 				}
 
-				await calendarObjectsStore.updateCalendarObject({ calendarObject })
+				if (mode === 'future') {
+					if (eventComponent.primaryItem === null || !eventComponent.canCreateRecurrenceExceptions()) {
+						throw new Error('Only a generated occurrence can be split from its series')
+					}
 
-				if (original !== null && fork !== null && original.root !== fork.root) {
-					await calendarObjectsStore.createCalendarObjectFromFork({
-						eventComponent: fork,
-						calendarId,
-					})
+					const [original, fork] = eventComponent.createRecurrenceException(true)
+					await calendarObjectsStore.updateCalendarObject({ calendarObject })
+
+					if (original.root !== fork.root) {
+						await calendarObjectsStore.createCalendarObjectFromFork({
+							eventComponent: fork,
+							calendarId: calendarObject.calendarId,
+						})
+					}
 				}
+
 				// trigger room update but don't wait for it
 				updateRoomParticipantsFromEvent(eventComponent)
 			}
 
-			if (calendarId !== this.calendarObject.calendarId) {
+			if (mode === 'series' && calendarId !== calendarObject.calendarId) {
 				await calendarObjectsStore.moveCalendarObject({
 					calendarObject,
 					newCalendarId: calendarId,
@@ -1627,22 +1637,31 @@ export default defineStore('calendarObjectInstance', {
 		 *
 		 * @param {object} data The destructuring object
 		 * @param {string} data.scope Deletion scope: 'occurrence', 'future', or 'series'
+		 * @param {boolean} data.isReadOnly Whether the event can not be modified at all
+		 * @param {boolean} data.isViewedByAttendee Whether the current user is an attendee
 		 * @return {Promise<void>}
 		 */
-		async deleteCalendarObjectInstance({ scope }) {
+		async deleteCalendarObjectInstance({ scope, isReadOnly, isViewedByAttendee }) {
 			const calendarObjectsStore = useCalendarObjectsStore()
-			const eventComponent = this.calendarObjectInstance.eventComponent
+			let eventComponent = this.selectedInstance
+
+			// Recurring occurrences can be deleted in the same scopes they can be edited in
+			if (eventComponent.isPartOfRecurrenceSet() && !this.getAllowedEditModes({ isReadOnly, isViewedByAttendee }).includes(scope)) {
+				throw new Error(`Deletion scope "${scope}" is not allowed for this occurrence`)
+			}
+
+			// Drop pending edits, e.g. made to the master component, so they are not saved along with the deletion
+			if (this.calendarObjectInstance.eventComponent.isDirty()) {
+				calendarObjectsStore.resetCalendarObjectToDavMutation({ calendarObject: this.calendarObject })
+				eventComponent = getObjectAtRecurrenceId(this.calendarObject, new Date(this.existingEvent.recurrenceId * 1000))
+				if (eventComponent === null) {
+					throw new Error('Not a valid recurrence-id')
+				}
+			}
 
 			// Singleton event or deleting all occurrences - delete the whole calendar-object
 			if (!eventComponent.isPartOfRecurrenceSet() || scope === 'series') {
 				await calendarObjectsStore.deleteCalendarObject({ calendarObject: this.calendarObject })
-				return
-			}
-
-			// Do not permit "this occurrence"/"this and future" deletes on the primary
-			// occurrence of a series - only "series" makes sense there
-			if ((scope === 'occurrence' || scope === 'future') && isBaseOccurrence(this.calendarObject, eventComponent)) {
-				logger.error('Only "series" can be deleted while editing the primary occurrence of a series')
 				return
 			}
 
