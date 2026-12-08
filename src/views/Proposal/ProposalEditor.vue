@@ -194,20 +194,6 @@
 				</div>
 			</div>
 		</NcModal>
-
-		<NcDialog
-			:open="showDeleteDialog"
-			:name="t('calendar', 'Delete proposal')"
-			:message="deleteDialogMessage"
-			:buttons="deleteDialogButtons"
-			@update:open="showDeleteDialog = $event" />
-
-		<NcDialog
-			:open="showConvertDialog"
-			:name="t('calendar', 'Create meeting')"
-			:message="convertDialogMessage"
-			:buttons="convertDialogButtons"
-			@update:open="showConvertDialog = $event" />
 	</div>
 </template>
 
@@ -237,7 +223,6 @@ import DeleteIcon from 'vue-material-design-icons/TrashCanOutline'
 // components
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
@@ -246,6 +231,7 @@ import InviteesListSearch from '@/components/Editor/Invitees/InviteesListSearch.
 import ProposalDateItem from '@/components/Proposal/ProposalDateItem.vue'
 import ProposalParticipantItem from '@/components/Proposal/ProposalParticipantItem.vue'
 import ProposalResponseMatrix from '@/components/Proposal/ProposalResponseMatrix.vue'
+import { useDialog } from '@/composables/useDialog'
 import { getFullCalendarLocale } from '@/fullcalendar/localization/localeProvider.js'
 import FullCalendarMoment from '@/fullcalendar/localization/momentPlugin.js'
 import FullCalendarTimezones from '@/fullcalendar/timezones/vtimezoneNamedTimezoneImpl.js'
@@ -278,6 +264,7 @@ interface ParticipantBusySlotInterface {
 const principalStore = usePrincipalStore()
 const settingsStore = useSettingsStore()
 const proposalStore = useProposalStore()
+const { confirm, dialog } = useDialog()
 
 const fullCalendarRef = useTemplateRef<InstanceType<typeof FullCalendar>>('proposalFullCalendar')
 
@@ -297,11 +284,6 @@ const calendarSpanDays = ref(7) // Currently applied span (derived)
 const calendarRangeStart = ref<Date | null>(null) // Reactive copy of the calendar view's active start
 const calendarRangeEnd = ref<Date | null>(null) // Reactive copy of the calendar view's active end
 const screenWidth = ref(window.innerWidth) // Track screen width
-
-const showDeleteDialog = ref(false)
-const pendingDeleteProposal = ref<Proposal | null>(null)
-const showConvertDialog = ref(false)
-const pendingConvertDate = ref<ProposalDate | null>(null)
 
 const userTimezone = computed<string>(() => settingsStore?.getResolvedTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
 
@@ -414,41 +396,6 @@ const calendarConfiguration = computed<CalendarOptions>(() => {
 	}
 })
 
-const pendingConvertDateString = computed<string>(() => pendingConvertDate.value ? formatProposalDate(pendingConvertDate.value.date) : '')
-
-const deleteDialogMessage = computed<string>(() => {
-	const title = pendingDeleteProposal.value?.title ?? t('calendar', 'No title')
-	return t('calendar', 'Are you sure you want to delete "{title}"?', { title })
-})
-
-const convertDialogMessage = computed<string>(() => t('calendar', 'Create a meeting for "{date}"? This will create a calendar event with all participants.', { date: pendingConvertDateString.value }))
-
-const deleteDialogButtons = computed(() => [
-	{
-		label: t('calendar', 'Delete'),
-		variant: 'secondary',
-		callback: () => destroyProposal(),
-	},
-	{
-		label: t('calendar', 'Cancel'),
-		variant: 'primary',
-		callback: () => { showDeleteDialog.value = false },
-	},
-])
-
-const convertDialogButtons = computed(() => [
-	{
-		label: t('calendar', 'Cancel'),
-		variant: 'secondary',
-		callback: () => { showConvertDialog.value = false },
-	},
-	{
-		label: t('calendar', 'Create meeting'),
-		variant: 'primary',
-		callback: () => convertProposal(),
-	},
-])
-
 const existingParticipantAddressess = computed<string[]>(() => selectedProposal.value ? selectedProposal.value.participants.map((p) => p.address) : [])
 
 const calendarDateSpan = computed<number>(() => {
@@ -527,9 +474,25 @@ function onProposalModify(): void {
 	modalMode.value = 'modify'
 }
 
-function onProposalDestroy(proposal: Proposal): void {
-	pendingDeleteProposal.value = proposal
-	showDeleteDialog.value = true
+async function onProposalDestroy(proposal: Proposal): Promise<void> {
+	const confirmed = await confirm({
+		name: t('calendar', 'Delete proposal'),
+		message: t('calendar', 'Are you sure you want to delete "{title}"?', { title: proposal.title ?? t('calendar', 'No title') }),
+		confirmLabel: t('calendar', 'Delete'),
+		confirmVariant: 'error',
+	})
+	if (!confirmed) {
+		return
+	}
+	try {
+		showSuccess(t('calendar', 'Deleting proposal "{title}"', { title: proposal.title ?? t('calendar', 'No title') }))
+		await proposalStore.destroyProposal(proposal)
+		showSuccess(t('calendar', 'Successfully deleted proposal'))
+		onModalClose()
+	} catch (error) {
+		showError(t('calendar', 'Failed to delete proposal'))
+		logger.error('Failed to delete proposal:', { error })
+	}
 }
 
 async function onProposalSave(): Promise<void> {
@@ -547,12 +510,32 @@ async function onProposalSave(): Promise<void> {
 	}
 }
 
-function onProposalConvert(date: ProposalDate): void {
+async function onProposalConvert(date: ProposalDate): Promise<void> {
 	if (!selectedProposal.value || !date.date) {
 		return logger.error('No proposal selected or invalid date for meeting conversion')
 	}
-	pendingConvertDate.value = date
-	showConvertDialog.value = true
+	const dateString = formatProposalDate(date.date)
+	const answer = await dialog({
+		name: t('calendar', 'Create meeting'),
+		message: t('calendar', 'Create a meeting for "{date}"? This will create a calendar event with all participants.', { date: dateString }),
+		dismissValue: 'cancel',
+		actions: [
+			{ key: 'cancel', label: t('calendar', 'Cancel'), variant: 'secondary' },
+			{ key: 'convert', label: t('calendar', 'Create meeting'), variant: 'primary' },
+		],
+	})
+	if (answer !== 'convert' || !selectedProposal.value) {
+		return
+	}
+	try {
+		showSuccess(t('calendar', 'Creating meeting for {date}', { date: dateString }))
+		await proposalStore.convertProposal(selectedProposal.value, date, userTimezone.value)
+		showSuccess(t('calendar', 'Successfully created meeting for {date}', { date: dateString }))
+		onModalClose()
+	} catch (error) {
+		showError(t('calendar', 'Failed to create a meeting for {date}', { date: dateString }))
+		logger.error('Failed to create a meeting:', { error })
+	}
 }
 
 function onProposalLocationTypeToggle(): void {
@@ -672,43 +655,6 @@ function initializeCalendar(): void {
 	// Initialize the calendar API from the FullCalendar component reference
 	if (fullCalendarRef.value && !calendarApi.value) {
 		calendarApi.value = fullCalendarRef.value.getApi()
-	}
-}
-
-async function destroyProposal(): Promise<void> {
-	const proposal = pendingDeleteProposal.value
-	showDeleteDialog.value = false
-	pendingDeleteProposal.value = null
-	if (!proposal) {
-		return
-	}
-	try {
-		showSuccess(t('calendar', 'Deleting proposal "{title}"', { title: proposal.title ?? t('calendar', 'No title') }))
-		await proposalStore.destroyProposal(proposal)
-		showSuccess(t('calendar', 'Successfully deleted proposal'))
-		onModalClose()
-	} catch (error) {
-		showError(t('calendar', 'Failed to delete proposal'))
-		logger.error('Failed to delete proposal:', { error })
-	}
-}
-
-async function convertProposal(): Promise<void> {
-	const date = pendingConvertDate.value
-	showConvertDialog.value = false
-	pendingConvertDate.value = null
-	if (!selectedProposal.value || !date) {
-		return
-	}
-	const dateString = formatProposalDate(date.date)
-	try {
-		showSuccess(t('calendar', 'Creating meeting for {date}', { date: dateString }))
-		await proposalStore.convertProposal(selectedProposal.value, date, userTimezone.value)
-		showSuccess(t('calendar', 'Successfully created meeting for {date}', { date: dateString }))
-		onModalClose()
-	} catch (error) {
-		showError(t('calendar', 'Failed to create a meeting for {date}', { date: dateString }))
-		logger.error('Failed to create a meeting:', { error })
 	}
 }
 

@@ -331,18 +331,10 @@
 				</div>
 			</div>
 		</div>
-		<NcDialog
-			:open="showCancelDialog"
-			:name="t('calendar', 'Discard changes?')"
-			:message="t('calendar', 'Are you sure you want to discard the changes made to this event?')"
-			:buttons="cancelButtons"
-			@update:open="showCancelDialog = $event" />
 	</NcModal>
 </template>
 
 <script>
-import IconCancel from '@mdi/svg/svg/cancel.svg?raw'
-import IconDelete from '@mdi/svg/svg/delete.svg?raw'
 import { Parameter } from '@nextcloud/calendar-js'
 import { translate as t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
@@ -353,7 +345,6 @@ import {
 	NcActions,
 	NcButton,
 	NcCheckboxRadioSwitch,
-	NcDialog,
 	NcEmptyContent,
 	NcListItemIcon,
 	NcModal,
@@ -409,7 +400,6 @@ export default {
 		NcButton,
 		NcCheckboxRadioSwitch,
 		NcPopover,
-		NcDialog,
 		InviteesList,
 		PropertySelect,
 		PropertyText,
@@ -443,22 +433,6 @@ export default {
 			showModalUsers: [],
 			sharedProgress: 0,
 			showPreloader: false,
-			cancelButtons: [
-				{
-					label: t('calendar', 'Discard'),
-					variant: 'secondary',
-					icon: IconDelete,
-					callback: () => { this.cancel(true) },
-				},
-				{
-					label: t('calendar', 'Cancel'),
-					variant: 'primary',
-					icon: IconCancel,
-					callback: () => { this.closeCancelDialog() },
-				},
-			],
-
-			showCancelDialog: false,
 			showFullModal: true,
 
 			propInvitationForwarding: {
