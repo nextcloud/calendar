@@ -37,6 +37,7 @@ OC.L10N.register(
     "Description:" : "描述：",
     "This confirmation link expires in %s hours." : "此確認連結將於 %s 小時後過期。",
     "If you wish to cancel the appointment after all, please contact your organizer by replying to this email or by visiting their profile page." : "若您想要取消預約，請回覆此電子郵件或造訪他們的個人資料頁面與您的舉辦者聯絡。",
+    "Replies to this email will be sent to the organizer." : "此電子郵件的回覆將會寄送給主辦者。",
     "Your appointment \"%1$s\" with %2$s has been accepted" : "您的預約「%1$s」包含 %2$s 已被接受",
     "Dear %s, your booking has been accepted." : "親愛的 %s，您的預約已被接受。",
     "Appointment for:" : "預約：",
