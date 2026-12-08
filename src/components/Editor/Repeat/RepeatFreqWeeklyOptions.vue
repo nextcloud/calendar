@@ -3,10 +3,53 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import type { WeekDay } from '@/types/editor/repeat.ts'
+
+import { getDayNamesMin, t } from '@nextcloud/l10n'
+import { NcButton } from '@nextcloud/vue'
+import { computed } from 'vue'
+
+const props = defineProps<{
+	byDay: WeekDay[]
+}>()
+
+const emit = defineEmits<{
+	addByDay: [day: WeekDay]
+	removeByDay: [day: WeekDay]
+}>()
+
+/** Monday first, mapped to the index used by `getDayNamesMin()` (Sunday = 0) */
+const WEEK_DAYS: [WeekDay, number][] = [['MO', 1], ['TU', 2], ['WE', 3], ['TH', 4], ['FR', 5], ['SA', 6], ['SU', 0]]
+
+const options = computed(() => {
+	const dayNamesMin = getDayNamesMin()
+
+	return WEEK_DAYS.map(([value, index]) => ({
+		label: dayNamesMin[index],
+		value,
+		selected: props.byDay.includes(value),
+	}))
+})
+
+/**
+ * Adds or removes a day, keeping at least one day selected
+ *
+ * @param day The day to toggle
+ */
+function toggleByDay(day: WeekDay): void {
+	if (!props.byDay.includes(day)) {
+		emit('addByDay', day)
+	} else if (props.byDay.length > 1) {
+		emit('removeByDay', day)
+	}
+}
+</script>
+
 <template>
 	<div class="repeat-option-set repeat-option-set--weekly">
 		<span class="repeat-option-set-section__title">
-			{{ $t('calendar', 'on') }}
+			{{ t('calendar', 'on') }}
 		</span>
 		<div class="repeat-option-set-section__grid">
 			<NcButton
@@ -20,72 +63,3 @@
 		</div>
 	</div>
 </template>
-
-<script>
-import { getDayNamesMin } from '@nextcloud/l10n'
-import { NcButton } from '@nextcloud/vue'
-
-export default {
-	name: 'RepeatFreqWeeklyOptions',
-	components: {
-		NcButton,
-	},
-
-	props: {
-		byDay: {
-			type: Array,
-			required: true,
-		},
-	},
-
-	emits: ['addByDay', 'removeByDay'],
-
-	computed: {
-		options() {
-			const dayNamesMin = getDayNamesMin()
-
-			return [{
-				label: dayNamesMin[1],
-				value: 'MO',
-				selected: this.byDay.includes('MO'),
-			}, {
-				label: dayNamesMin[2],
-				value: 'TU',
-				selected: this.byDay.includes('TU'),
-			}, {
-				label: dayNamesMin[3],
-				value: 'WE',
-				selected: this.byDay.includes('WE'),
-			}, {
-				label: dayNamesMin[4],
-				value: 'TH',
-				selected: this.byDay.includes('TH'),
-			}, {
-				label: dayNamesMin[5],
-				value: 'FR',
-				selected: this.byDay.includes('FR'),
-			}, {
-				label: dayNamesMin[6],
-				value: 'SA',
-				selected: this.byDay.includes('SA'),
-			}, {
-				label: dayNamesMin[0],
-				value: 'SU',
-				selected: this.byDay.includes('SU'),
-			}]
-		},
-	},
-
-	methods: {
-		toggleByDay(day) {
-			if (this.byDay.indexOf(day) === -1) {
-				this.$emit('addByDay', day)
-			} else {
-				if (this.byDay.length > 1) {
-					this.$emit('removeByDay', day)
-				}
-			}
-		},
-	},
-}
-</script>
