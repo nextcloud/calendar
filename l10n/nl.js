@@ -214,7 +214,7 @@ OC.L10N.register(
     "Invited" : "Uitgenodigd",
     "Invited: you have not yet responded to this invitation" : "Uitgenodigd: je hebt nog niet gereageerd op deze uitnodiging",
     "Declined" : "Afgewezen",
-    "Declined: you declined this event" : "Afgewezen: je wees deze afspraak af",
+    "Declined: you declined this event" : "Afgewezen: je hebt deze afspraak afgewezen",
     "All declined" : "Alles afgewezen",
     "All declined: all participants declined" : "Alles afgewezen: alle deelnemers hebben de uitnodiging afgewezen",
     "Icons" : "Pictogrammen",
