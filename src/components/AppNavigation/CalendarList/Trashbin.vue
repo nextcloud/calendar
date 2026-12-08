@@ -126,6 +126,7 @@ import {
 } from '@nextcloud/vue'
 import { mapState, mapStores } from 'pinia'
 import IconDelete from 'vue-material-design-icons/TrashCanOutline.vue'
+import { useDialog } from '@/composables/useDialog'
 import useCalendarsStore from '@/store/calendars.js'
 import useSettingsStore from '@/store/settings.js'
 import { uidToHexColor } from '@/utils/color.js'
@@ -295,17 +296,15 @@ export default {
 			}
 		},
 
-		onEmptyTrashBin() {
-			OC.dialogs.confirm(
-				t('calendar', 'Do you really want to empty the trash bin?'),
-				t('calendar', 'Empty trash bin'),
-				this.emptyTrashBin,
-				true,
-			)
-		},
-
-		emptyTrashBin(confirm) {
-			if (!confirm) {
+		async onEmptyTrashBin() {
+			const { confirm } = useDialog()
+			const confirmed = await confirm({
+				name: t('calendar', 'Empty trash bin'),
+				message: t('calendar', 'Do you really want to empty the trash bin?'),
+				confirmLabel: t('calendar', 'Empty trash bin'),
+				confirmVariant: 'error',
+			})
+			if (!confirmed) {
 				return
 			}
 			this.items.forEach((item) => {

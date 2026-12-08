@@ -58,15 +58,6 @@
 			</NcButton>
 		</NcFormGroup>
 
-		<!-- Revoke Confirmation Dialog -->
-		<NcDialog
-			v-if="revokeTarget"
-			:open="!!revokeTarget"
-			:name="t('calendar', 'Revoke access?')"
-			:message="revokeMessage"
-			:buttons="revokeButtons"
-			@update:open="onRevokeDialogClose" />
-
 		<!-- Add Delegate Dialog -->
 		<NcDialog
 			v-if="showAddDelegate"
@@ -144,9 +135,10 @@ import {
 	NcSelect,
 } from '@nextcloud/vue'
 import debounce from 'debounce'
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
 import PlusIcon from 'vue-material-design-icons/Plus.vue'
+import { useDialog } from '@/composables/useDialog'
 import { principalPropertySearchByDisplaynameOrEmail } from '@/services/caldavService.js'
 import useDelegationStore from '@/store/delegation.ts'
 import usePrincipalsStore from '@/store/principals.js'
@@ -161,13 +153,12 @@ interface SearchUser {
 
 const delegationStore = useDelegationStore()
 const principalsStore = usePrincipalsStore()
+const { confirm } = useDialog()
 
 /** Whether the data is being loaded */
 const loading = ref(false)
 /** Whether there was an error loading delegates */
 const loadError = ref(false)
-/** The delegate object pending revocation, or null */
-const revokeTarget = ref<DelegatePrincipal | null>(null)
 /** Whether the add-delegate dialog is open */
 const showAddDelegate = ref(false)
 /** Currently selected user in the add-delegate dialog */
@@ -178,34 +169,6 @@ const searchResults = ref<SearchUser[]>([])
 const searchLoading = ref(false)
 /** Whether an add-delegate operation is in progress */
 const addLoading = ref(false)
-
-/**
- * Confirmation message for the revoke dialog.
- */
-const revokeMessage = computed((): string => {
-	if (!revokeTarget.value) {
-		return ''
-	}
-	const email = revokeTarget.value.emailAddress
-		|| revokeTarget.value.displayname
-		|| revokeTarget.value.principalId
-	return t('calendar', '{email} will no longer be able to act on your behalf.', { email: email ?? '' })
-})
-
-/**
- * Buttons for the revoke confirmation dialog.
- */
-const revokeButtons = computed(() => [
-	{
-		label: t('calendar', 'Cancel'),
-		callback: () => { revokeTarget.value = null },
-	},
-	{
-		label: t('calendar', 'Revoke'),
-		variant: 'error' as const,
-		callback: confirmRevoke,
-	},
-])
 
 onMounted(async () => {
 	loadError.value = false
@@ -237,34 +200,23 @@ function delegateSubname(delegate: DelegatePrincipal): string {
 }
 
 /**
- * Open the revoke confirmation dialog for a specific delegate.
+ * Revoke access of a delegate after user confirmation.
  *
  * @param delegate - The delegate principal object
  */
-function onRevokeClick(delegate: DelegatePrincipal): void {
-	revokeTarget.value = delegate
-}
-
-/**
- * Handle the revoke dialog close event.
- *
- * @param open - New open state
- */
-function onRevokeDialogClose(open: boolean): void {
-	if (!open) {
-		revokeTarget.value = null
-	}
-}
-
-/**
- * Execute the revoke operation after user confirmation.
- */
-async function confirmRevoke(): Promise<void> {
-	if (!revokeTarget.value) {
+async function onRevokeClick(delegate: DelegatePrincipal): Promise<void> {
+	const email = delegate.emailAddress
+		|| delegate.displayname
+		|| delegate.principalId
+	const confirmed = await confirm({
+		name: t('calendar', 'Revoke access?'),
+		message: t('calendar', '{email} will no longer be able to act on your behalf.', { email: email ?? '' }),
+		confirmLabel: t('calendar', 'Revoke'),
+		confirmVariant: 'error',
+	})
+	if (!confirmed) {
 		return
 	}
-	const delegate = revokeTarget.value
-	revokeTarget.value = null
 	try {
 		const url = delegate.url
 		if (!url) {

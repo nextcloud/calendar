@@ -10,16 +10,16 @@ import {
 	NcActionButton,
 	NcActions,
 	NcChip,
-	NcDialog,
 	NcListItem,
 } from '@nextcloud/vue'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { parseXML } from 'webdav'
 import Close from 'vue-material-design-icons/Close.vue'
 import Folder from 'vue-material-design-icons/FolderOutline.vue'
 import Paperclip from 'vue-material-design-icons/Paperclip.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Upload from 'vue-material-design-icons/UploadOutline.vue'
+import { useDialog } from '@/composables/useDialog'
 import {
 	getFileInfo,
 	uploadLocalAttachment,
@@ -41,12 +41,6 @@ interface Attachment {
 	xNcFileId?: string | number
 }
 
-interface ConfirmationButton {
-	label: string
-	type?: 'primary'
-	callback: () => void
-}
-
 withDefaults(defineProps<{
 	isReadOnly?: boolean
 	compact?: boolean
@@ -60,10 +54,6 @@ const settingsStore = useSettingsStore()
 const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
 
 const localAttachments = useTemplateRef<HTMLInputElement>('localAttachments')
-
-const showOpenConfirmation = ref(false)
-const openConfirmationMessage = ref('')
-const openConfirmationButtons = ref<ConfirmationButton[]>([])
 
 const attachments = computed<Attachment[]>(() => calendarObjectInstanceStore.calendarObjectInstance.attachments)
 
@@ -184,7 +174,7 @@ function getBaseName(name: string): string {
  *
  * @param rawUrl URL of the attachment
  */
-function openFile(rawUrl: string): void {
+async function openFile(rawUrl: string): Promise<void> {
 	let url: URL
 	try {
 		url = new URL(rawUrl, getBaseUrl())
@@ -194,48 +184,22 @@ function openFile(rawUrl: string): void {
 	}
 
 	const baseUrl = new URL(getBaseUrl())
-	if (url.href.startsWith(baseUrl.href)) {
-		showConfirmationDialog(
-			t('calendar', 'You are about to navigate to {link}. Are you sure to proceed?', { link: url.href }),
-			url,
-		)
-		return
+	const message = url.href.startsWith(baseUrl.href)
+		? t('calendar', 'You are about to navigate to {link}. Are you sure to proceed?', { link: url.href })
+		: t('calendar', 'You are about to navigate to {host}. Are you sure to proceed? Link: {link}', {
+				host: url.host,
+				link: url.href,
+			})
+
+	const { confirm } = useDialog()
+	const confirmed = await confirm({
+		name: t('calendar', 'Confirmation'),
+		message,
+		confirmLabel: t('calendar', 'Proceed'),
+	})
+	if (confirmed) {
+		window.open(url.href, '_blank', 'noopener noreferrer')
 	}
-
-	// Otherwise, show a confirmation dialog for external links
-	showConfirmationDialog(
-		t('calendar', 'You are about to navigate to {host}. Are you sure to proceed? Link: {link}', {
-			host: url.host,
-			link: url.href,
-		}),
-		url,
-	)
-}
-
-/**
- * Open the confirmation dialog for suspicious or external attachments.
- *
- * @param message The confirmation message to show.
- * @param url The URL to navigate to after getting the user's confirmation.
- */
-function showConfirmationDialog(message: string, url: URL): void {
-	openConfirmationMessage.value = message
-	openConfirmationButtons.value = [
-		{
-			label: t('calendar', 'Cancel'),
-			callback: () => {
-				showOpenConfirmation.value = false
-			},
-		},
-		{
-			label: t('calendar', 'Proceed'),
-			type: 'primary',
-			callback: () => {
-				window.open(url.href, '_blank', 'noopener noreferrer')
-			},
-		},
-	]
-	showOpenConfirmation.value = true
 }
 </script>
 
@@ -323,16 +287,6 @@ function showConfirmationDialog(message: string, url: URL): void {
 				</NcChip>
 			</div>
 		</div>
-
-		<NcDialog
-			v-if="showOpenConfirmation"
-			v-model:open="showOpenConfirmation"
-			:name="t('calendar', 'Confirmation')"
-			:buttons="openConfirmationButtons">
-			<p class="external-link-message">
-				{{ openConfirmationMessage }}
-			</p>
-		</NcDialog>
 	</div>
 </template>
 
@@ -423,9 +377,5 @@ function showConfirmationDialog(message: string, url: URL): void {
 	height: var(--chip-size);
 	border-radius: var(--border-radius);
 	object-fit: cover;
-}
-
-.external-link-message {
-	overflow-wrap: break-word;
 }
 </style>
