@@ -321,6 +321,7 @@ import EditorMixin from '@/mixins/EditorMixin.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useSettingsStore from '@/store/settings.js'
 import useWidgetStore from '@/store/widget.js'
+import { getUnixTimestampFromDate } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 import { getPrefixedRoute } from '@/utils/router.js'
 
@@ -628,6 +629,15 @@ export default {
 			this.isVisible = false
 
 			const params = { ...this.$route.params }
+			if (this.isNew && this.$route.name !== 'NewPopoverView') {
+				// A duplicated event is new but still on the source event's route,
+				// which lacks the time range the new event route requires
+				delete params.object
+				delete params.recurrenceId
+				params.allDay = this.eventComponent.isAllDay() ? '1' : '0'
+				params.dtstart = String(getUnixTimestampFromDate(this.eventComponent.startDate.jsDate))
+				params.dtend = String(getUnixTimestampFromDate(this.eventComponent.endDate.jsDate))
+			}
 			if (this.isNew) {
 				this.$router.push({ name: 'NewFullView', params })
 			} else {
