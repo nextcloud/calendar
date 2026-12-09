@@ -109,6 +109,7 @@
 							{{ $t('calendar', 'Tasks in calendar') }}
 						</NcFormBoxSwitch>
 						<NcFormBoxSwitch
+							v-if="showTasksBinding"
 							v-model="showCompletedTasksBinding"
 							:disabled="savingShowCompletedTasks"
 							@update:modelValue="toggleShowCompletedTasks">
