@@ -75,7 +75,8 @@ import Crown from 'vue-material-design-icons/CrownOutline.vue'
 import EmailOutline from 'vue-material-design-icons/EmailOutline.vue'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
 import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
-import { copyAttendeeToClipboard, removeMailtoPrefix } from '@/utils/attendee.js'
+import { removeMailtoPrefix } from '@/utils/attendee.js'
+import { copyAttendeeToClipboard } from '@/utils/attendeeClipboard.js'
 
 export default {
 	name: 'OrganizerListItem',

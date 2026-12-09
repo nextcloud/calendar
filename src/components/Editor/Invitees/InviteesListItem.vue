@@ -148,7 +148,8 @@ import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationSt
 import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
 import { getAttendeeDetails } from '@/services/attendeeDetails.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
-import { copyAttendeeToClipboard, removeMailtoPrefix } from '@/utils/attendee.js'
+import { removeMailtoPrefix } from '@/utils/attendee.js'
+import { copyAttendeeToClipboard } from '@/utils/attendeeClipboard.js'
 
 export default {
 	name: 'InviteesListItem',
