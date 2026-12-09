@@ -473,6 +473,7 @@
     "Managing shared access" : "Gestió de l'accés compartit",
     "Deny access" : "Denega l'accés",
     "Invite" : "Convida",
+    "Discard changes?" : "Voleu descartar els canvis?",
     "_User requires access to your file_::_Users require access to your file_" : ["L'usuari requereix accés al vostre fitxer","Els usuaris requereixen accés al vostre fitxer"],
     "_Attachment requires shared access_::_Attachments requiring shared access_" : ["El fitxer adjunt requereix accés compartit","Els fitxers adjunts requereixen accés compartit"],
     "Untitled event" : "Esdeveniment sense títol",
