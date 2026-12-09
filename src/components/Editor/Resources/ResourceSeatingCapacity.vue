@@ -3,6 +3,31 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import { t } from '@nextcloud/l10n'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+
+defineProps<{
+	modelValue: number
+}>()
+
+const emit = defineEmits<{
+	'update:modelValue': [value: number]
+}>()
+
+const placeholder = t('calendar', 'Minimum seating capacity')
+
+/**
+ * Emit the entered capacity, or NaN when the input is not a number
+ *
+ * @param value Raw input value
+ */
+function changeValue(value: string | number): void {
+	const parsedValue = parseInt(String(value), 10)
+	emit('update:modelValue', Number.isNaN(parsedValue) ? NaN : parsedValue)
+}
+</script>
+
 <template>
 	<div class="resource-capacity">
 		<NcTextField
@@ -14,38 +39,6 @@
 			@update:modelValue="changeValue" />
 	</div>
 </template>
-
-<script>
-import NcTextField from '@nextcloud/vue/components/NcTextField'
-export default {
-	name: 'ResourceSeatingCapacity',
-	components: {
-		NcTextField,
-	},
-
-	props: {
-		modelValue: {
-			type: Number,
-			required: true,
-		},
-	},
-
-	emits: ['update:modelValue'],
-
-	computed: {
-		placeholder() {
-			return this.$t('calendar', 'Minimum seating capacity')
-		},
-	},
-
-	methods: {
-		changeValue(value) {
-			const parsedValue = parseInt(value, 10)
-			this.$emit('update:modelValue', Number.isNaN(parsedValue) ? NaN : parsedValue)
-		},
-	},
-}
-</script>
 
 <style lang="scss" scoped>
 .resource-capacity {
