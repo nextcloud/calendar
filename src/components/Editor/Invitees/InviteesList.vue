@@ -10,27 +10,20 @@
 				<AccountMultipleIcon :size="20" />
 				<span class="invitees-list__header__title__text">{{ t('calendar', 'Attendees') }}</span>
 				<NcCounterBubble :count="invitees.length + 1" />
-				<NcButton
-					variant="tertiary"
-					:disabled="!attendeesMailtoLink"
-					:aria-label="t('calendar', 'Send email to all attendees')"
-					:title="t('calendar', 'Send email to all attendees')"
-					:href="attendeesMailtoLink || undefined"
-					:tag="attendeesMailtoLink ? 'a' : 'button'">
-					<template #icon>
-						<EmailMultipleOutline :size="20" />
-					</template>
-				</NcButton>
-				<NcButton
-					variant="tertiary"
-					:disabled="invitees.length === 0"
-					:aria-label="t('calendar', 'Copy attendees to clipboard')"
-					:title="t('calendar', 'Copy attendees to clipboard')"
-					@click="copyAttendeesToClipboard">
-					<template #icon>
-						<ContentCopy :size="20" />
-					</template>
-				</NcButton>
+				<NcActions v-if="attendeesMailtoLink">
+					<NcActionLink :href="attendeesMailtoLink">
+						<template #icon>
+							<EmailMultipleOutline :size="20" />
+						</template>
+						{{ t('calendar', 'Send email to all attendees') }}
+					</NcActionLink>
+					<NcActionButton :closeAfterClick="true" @click="copyAttendeesToClipboard">
+						<template #icon>
+							<ContentCopy :size="20" />
+						</template>
+						{{ t('calendar', 'Copy attendees to clipboard') }}
+					</NcActionButton>
+				</NcActions>
 			</div>
 
 			<template v-if="!hideButtons">
@@ -97,7 +90,7 @@ import {
 	showSuccess,
 	showWarning,
 } from '@nextcloud/dialogs'
-import { NcButton, NcCounterBubble } from '@nextcloud/vue'
+import { NcActionButton, NcActionLink, NcActions, NcButton, NcCounterBubble } from '@nextcloud/vue'
 import { mapState, mapStores } from 'pinia'
 import AccountMultipleIcon from 'vue-material-design-icons/AccountMultipleOutline.vue'
 import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
@@ -113,10 +106,14 @@ import useCalendarsStore from '@/store/calendars.js'
 import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
 import { organizerDisplayName, removeMailtoPrefix } from '@/utils/attendee.js'
+import logger from '@/utils/logger.js'
 
 export default {
 	name: 'InviteesList',
 	components: {
+		NcActionButton,
+		NcActionLink,
+		NcActions,
 		NcButton,
 		FreeBusy,
 		OrganizerNoEmailError,

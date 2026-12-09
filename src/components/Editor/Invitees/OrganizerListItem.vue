@@ -22,10 +22,25 @@
 			{{ $t('calendar', '(organizer)') }}
 		</div>
 		<div class="invitees-list-item__actions">
-			<NcActions v-if="!isReadOnly && isSharedWithMe">
+			<NcActions v-if="organizerEmail || canChangeOrganizer">
+				<template v-if="organizerEmail">
+					<NcActionLink :href="`mailto:${organizerEmail}`">
+						<template #icon>
+							<EmailOutline :size="20" />
+						</template>
+						{{ $t('calendar', 'Send email') }}
+					</NcActionLink>
+					<NcActionButton :closeAfterClick="true" @click="copyAttendeeToClipboard(commonName, organizerEmail)">
+						<template #icon>
+							<ContentCopy :size="20" />
+						</template>
+						{{ $t('calendar', 'Copy name and email address') }}
+					</NcActionButton>
+				</template>
+				<NcActionSeparator v-if="organizerEmail && canChangeOrganizer" />
 				<template v-for="person in organizerSelection">
 					<NcActionButton
-						v-if="!selectedOrganizer(person.address)"
+						v-if="canChangeOrganizer && !selectedOrganizer(person.address)"
 						:key="person.address + '-1'"
 						:closeAfterClick="true"
 						@click="changeOrganizer(person, false)">
@@ -35,7 +50,7 @@
 						{{ $t('calendar', 'Make {label} the organizer', { label: person.label }) }}
 					</NcActionButton>
 					<NcActionButton
-						v-if="!selectedOrganizer(person.address)"
+						v-if="canChangeOrganizer && !selectedOrganizer(person.address)"
 						:key="person.address + '-2'"
 						:closeAfterClick="true"
 						@click="changeOrganizer(person, true)">
@@ -52,20 +67,28 @@
 
 <script>
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActions from '@nextcloud/vue/components/NcActions'
+import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
+import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
 import Crown from 'vue-material-design-icons/CrownOutline.vue'
+import EmailOutline from 'vue-material-design-icons/EmailOutline.vue'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
 import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
-import { removeMailtoPrefix } from '@/utils/attendee.js'
+import { copyAttendeeToClipboard, removeMailtoPrefix } from '@/utils/attendee.js'
 
 export default {
 	name: 'OrganizerListItem',
 	components: {
 		AttendeeDisplay,
 		AvatarParticipationStatus,
+		ContentCopy,
 		Crown,
+		EmailOutline,
 		NcActions,
 		NcActionButton,
+		NcActionLink,
+		NcActionSeparator,
 	},
 
 	props: {
@@ -131,6 +154,10 @@ export default {
 			return this.organizer.uri ? removeMailtoPrefix(this.organizer.uri) : ''
 		},
 
+		canChangeOrganizer() {
+			return !this.isReadOnly && this.isSharedWithMe
+		},
+
 		isResource() {
 			// The organizer does not have a tooltip
 			return false
@@ -138,6 +165,8 @@ export default {
 	},
 
 	methods: {
+		copyAttendeeToClipboard,
+
 		selectedOrganizer(address) {
 			if (removeMailtoPrefix(this.organizer.uri) === address) {
 				return true
