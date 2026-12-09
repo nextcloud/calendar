@@ -33,27 +33,25 @@
 				</NcButton>
 			</div>
 
-			<template v-if="!hideButtons">
-				<NcButton
-					v-if="!isReadOnly"
-					:disabled="isListEmpty || !isOrganizer"
-					@click="openFreeBusy">
-					{{ $t('calendar', 'Find a time') }}
-				</NcButton>
-				<FreeBusy
-					v-if="showFreeBusyModel"
-					:attendees="calendarObjectInstance.attendees"
-					:organizer="calendarObjectInstance.organizer"
-					:startDate="calendarObjectInstance.startDate"
-					:endDate="calendarObjectInstance.endDate"
-					:alreadyInvitedEmails="alreadyInvitedEmails"
-					:showDoneButton="true"
-					:allDay="calendarObjectInstance.eventComponent.isAllDay()"
-					@removeAttendee="removeAttendee"
-					@addAttendee="addAttendee"
-					@updateDates="saveNewDate"
-					@close="closeFreeBusy" />
-			</template>
+			<NcButton
+				v-if="!isReadOnly"
+				:disabled="isListEmpty || !isOrganizer"
+				@click="openFreeBusy">
+				{{ $t('calendar', 'Find a time') }}
+			</NcButton>
+			<FreeBusy
+				v-if="showFreeBusyModel"
+				:attendees="calendarObjectInstance.attendees"
+				:organizer="calendarObjectInstance.organizer"
+				:startDate="calendarObjectInstance.startDate"
+				:endDate="calendarObjectInstance.endDate"
+				:alreadyInvitedEmails="alreadyInvitedEmails"
+				:showDoneButton="true"
+				:allDay="calendarObjectInstance.eventComponent.isAllDay()"
+				@removeAttendee="removeAttendee"
+				@addAttendee="addAttendee"
+				@updateDates="saveNewDate"
+				@close="closeFreeBusy" />
 		</div>
 
 		<div v-if="statusHeader" class="invitees-list__subtitle">
@@ -148,11 +146,6 @@ export default {
 		showHeader: {
 			type: Boolean,
 			required: true,
-		},
-
-		hideButtons: {
-			type: Boolean,
-			default: false,
 		},
 
 		hideErrors: {

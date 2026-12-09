@@ -1014,6 +1014,17 @@ export default {
 			})
 		},
 		/**
+		 * Update the start and end date of this event
+		 *
+		 * @param {object} dates The new start and end date
+		 */
+		updateDates(dates) {
+			this.updateStartDate(dates.start)
+			this.updateStartTime(dates.start)
+			this.updateEndDate(dates.end)
+			this.updateEndTime(dates.end)
+		},
+		/**
 		 * Toggles the event between all-day and timed
 		 */
 		toggleAllDay() {
