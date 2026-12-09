@@ -533,7 +533,7 @@ OC.L10N.register(
     "(organizer)" : "(Organisator)",
     "Make {label} the organizer" : "{label} zum Organisator ernennen",
     "Make {label} the organizer and attend" : "{label} zum Organisator ernennen und teilnehmen",
-    "To send out invitations and handle responses, [linkopen]add your email address in personal settings[linkclose]." : "Um das Senden von Einladungen und deren Antworten zu ermöglichen, [linkopen]füge deine E-Mail-Adresse in den persönlichen Einstellungen hinzu[linkclose].",
+    "To send out invitations and handle responses, [linkopen]add your email address in personal settings[linkclose]." : "Zum Versenden von Einladungen und Verarbeiten der Antworten [linkopen]die E-Mail-Adresse in den persönlichen Einstellungen hinzufügen[linkclose].",
     "Open color picker" : "Farbauswahl öffnen",
     "Remove color" : "Farbe entfernen",
     "Title" : "Titel",
