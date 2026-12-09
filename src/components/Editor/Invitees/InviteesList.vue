@@ -33,12 +33,10 @@ const props = withDefaults(defineProps<{
 	/** The calendar of the event */
 	calendar: { owner: string, isDelegated?: boolean, delegatorUrl?: string }
 	showHeader: boolean
-	hideButtons?: boolean
 	hideErrors?: boolean
 	/** Maximum number of attendees to show including the organizer, 0 for no limit */
 	limit?: number
 }>(), {
-	hideButtons: false,
 	hideErrors: false,
 	limit: 0,
 })
@@ -386,27 +384,25 @@ async function copyAttendeesToClipboard(): Promise<void> {
 				</NcActions>
 			</div>
 
-			<template v-if="!hideButtons">
-				<NcButton
-					v-if="!isReadOnly"
-					:disabled="isListEmpty || !isOrganizer"
-					@click="showFreeBusyModel = true">
-					{{ t('calendar', 'Find a time') }}
-				</NcButton>
-				<FreeBusy
-					v-if="showFreeBusyModel"
-					:attendees="calendarObjectInstance.attendees"
-					:organizer="calendarObjectInstance.organizer"
-					:startDate="calendarObjectInstance.startDate"
-					:endDate="calendarObjectInstance.endDate"
-					:alreadyInvitedEmails="alreadyInvitedEmails"
-					:showDoneButton="true"
-					:allDay="calendarObjectInstance.eventComponent.isAllDay()"
-					@removeAttendee="removeAttendee"
-					@addAttendee="addAttendee"
-					@updateDates="saveNewDate"
-					@close="showFreeBusyModel = false" />
-			</template>
+			<NcButton
+				v-if="!isReadOnly"
+				:disabled="isListEmpty || !isOrganizer"
+				@click="showFreeBusyModel = true">
+				{{ t('calendar', 'Find a time') }}
+			</NcButton>
+			<FreeBusy
+				v-if="showFreeBusyModel"
+				:attendees="calendarObjectInstance.attendees"
+				:organizer="calendarObjectInstance.organizer"
+				:startDate="calendarObjectInstance.startDate"
+				:endDate="calendarObjectInstance.endDate"
+				:alreadyInvitedEmails="alreadyInvitedEmails"
+				:showDoneButton="true"
+				:allDay="calendarObjectInstance.eventComponent.isAllDay()"
+				@removeAttendee="removeAttendee"
+				@addAttendee="addAttendee"
+				@updateDates="saveNewDate"
+				@close="showFreeBusyModel = false" />
 		</div>
 
 		<div v-if="statusHeader" class="invitees-list__subtitle">

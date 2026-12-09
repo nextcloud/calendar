@@ -3,8 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { createEvent, DateTimeValue } from '@nextcloud/calendar-js'
+import { createPinia, setActivePinia } from 'pinia'
+import { markRaw } from 'vue'
 import { useDialog } from '@/composables/useDialog'
 import EditorMixin from '@/mixins/EditorMixin.js'
+import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import { ViewMode } from '@/utils/router.js'
 
 describe('mixins/EditorMixin test suite', () => {
@@ -401,6 +405,48 @@ describe('mixins/EditorMixin test suite', () => {
 
 			expect(vm.calendarObjectsStore.resetCalendarObjectToDavMutation).not.toHaveBeenCalled()
 			expect(vm.closeEditor).not.toHaveBeenCalled()
+		})
+	})
+
+	describe('updateDates', () => {
+		/**
+		 * @param {Date} start Start of the event being edited
+		 * @param {Date} end End of the event being edited
+		 */
+		function editor(start, end) {
+			setActivePinia(createPinia())
+			const calendarComponent = createEvent(DateTimeValue.fromJSDate(start), DateTimeValue.fromJSDate(end))
+			const eventComponent = calendarComponent.getVObjectIterator().next().value
+			const store = useCalendarObjectInstanceStore()
+			store.calendarObjectInstance = markRaw({ eventComponent: markRaw(eventComponent), startDate: start, endDate: end })
+
+			const { updateDates, updateStartDate, updateStartTime, updateEndDate, updateEndTime } = EditorMixin.methods
+			return {
+				calendarObjectInstanceStore: store,
+				get calendarObjectInstance() {
+					return store.calendarObjectInstance
+				},
+				updateDates,
+				updateStartDate,
+				updateStartTime,
+				updateEndDate,
+				updateEndTime,
+			}
+		}
+
+		it.each([
+			['a shorter slot on another day', new Date(2026, 10, 18, 9, 0), new Date(2026, 10, 18, 10, 0), new Date(2026, 10, 19, 13, 0), new Date(2026, 10, 19, 13, 30)],
+			['a slot ending before the old end time', new Date(2026, 10, 18, 9, 0), new Date(2026, 10, 18, 17, 0), new Date(2026, 10, 19, 10, 0), new Date(2026, 10, 19, 10, 30)],
+			['a longer slot on an earlier day', new Date(2026, 10, 18, 14, 0), new Date(2026, 10, 18, 14, 30), new Date(2026, 10, 16, 8, 0), new Date(2026, 10, 16, 11, 0)],
+		])('moves the event to %s', (_, oldStart, oldEnd, start, end) => {
+			const vm = editor(oldStart, oldEnd)
+
+			vm.updateDates({ start: new Date(start), end: new Date(end) })
+
+			expect(vm.calendarObjectInstance.startDate).toEqual(start)
+			expect(vm.calendarObjectInstance.endDate).toEqual(end)
+			expect(vm.calendarObjectInstance.eventComponent.startDate.jsDate).toEqual(start)
+			expect(vm.calendarObjectInstance.eventComponent.endDate.jsDate).toEqual(end)
 		})
 	})
 
