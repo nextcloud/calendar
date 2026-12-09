@@ -2,8 +2,108 @@
   - SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+<script setup lang="ts">
+import type { CalendarInterface } from '@/types/calendar.ts'
+
+import { t } from '@nextcloud/l10n'
+import { NcActionButton, NcActions, NcAvatar } from '@nextcloud/vue'
+import { computed, onMounted, useTemplateRef } from 'vue'
+import usePrincipalsStore from '@/store/principals.js'
+
+const props = defineProps<{
+	value: CalendarInterface
+	calendars: CalendarInterface[]
+	isReadOnly: boolean
+	isViewedByAttendee: boolean
+}>()
+
+const emit = defineEmits<{
+	'update:value': [calendar: CalendarInterface]
+}>()
+
+const principalsStore = usePrincipalsStore()
+
+const root = useTemplateRef<HTMLDivElement>('root')
+
+const isDisabled = computed<boolean>(() => props.isReadOnly || props.calendars.length < 2)
+
+const ownerUserId = computed(() => getOwnerUserId(props.value))
+const ownerDisplayName = computed(() => getOwnerDisplayName(props.value))
+const delegatorUserId = computed(() => getDelegatorUserId(props.value))
+const delegatorDisplayName = computed(() => getDelegatorDisplayName(props.value))
+
+/**
+ * Gets the user-id of the given calendar's owner
+ *
+ * @param calendar The calendar object
+ */
+function getOwnerUserId(calendar: CalendarInterface): string | null {
+	return principalsStore.getPrincipalByUrl(calendar.owner)?.userId ?? null
+}
+
+/**
+ * Gets the display name of the given calendar's owner
+ *
+ * @param calendar The calendar object
+ */
+function getOwnerDisplayName(calendar: CalendarInterface): string | null {
+	return principalsStore.getPrincipalByUrl(calendar.owner)?.displayname ?? null
+}
+
+/**
+ * Gets the user-id of the given delegated calendar's delegator
+ *
+ * @param calendar The calendar object
+ */
+function getDelegatorUserId(calendar: CalendarInterface): string | null {
+	if (!calendar.delegatorUrl) {
+		return null
+	}
+	return principalsStore.getPrincipalByUrl(calendar.delegatorUrl)?.userId ?? null
+}
+
+/**
+ * Gets the display name of the given delegated calendar's delegator
+ *
+ * @param calendar The calendar object
+ */
+function getDelegatorDisplayName(calendar: CalendarInterface): string | null {
+	if (!calendar.delegatorUrl) {
+		return null
+	}
+	const principal = principalsStore.getPrincipalByUrl(calendar.delegatorUrl)
+	return principal?.displayname ?? principal?.userId ?? null
+}
+
+/**
+ * Builds the option label including the "(delegated by X)" suffix when applicable.
+ *
+ * @param calendar The calendar object
+ */
+function getOptionLabel(calendar: CalendarInterface): string {
+	if (calendar.isDelegated) {
+		const delegator = getDelegatorDisplayName(calendar)
+		if (delegator) {
+			return t('calendar', '{name} (delegated by {delegator})', {
+				name: calendar.displayName,
+				delegator,
+			})
+		}
+	}
+	return calendar.displayName
+}
+
+onMounted(() => {
+	// Taken from https://pictogrammers.com/library/mdi/icon/menu-down/
+	// Material Design icons by Google are available under the Apache 2.0 license
+	const menuDownIconUrl = 'url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTcsMTBMMTIsMTVMMTcsMTBIN1oiIC8+PC9zdmc+)'
+	root.value!.style.setProperty('--mdi-menu-down', menuDownIconUrl)
+})
+</script>
+
 <template>
 	<div
+		ref="root"
 		class="calendar-picker-header"
 		:class="{
 			'calendar-picker-header--readonly': isReadOnly,
@@ -32,7 +132,7 @@
 					:key="calendar.id"
 					class="calendar-picker-header__picker__option"
 					:closeAfterClick="true"
-					@click="$emit('update:value', calendar)">
+					@click="emit('update:value', calendar)">
 					<template #icon>
 						<div class="calendar-picker-header__picker__option__row">
 							<div
@@ -84,173 +184,6 @@
 			:size="24" />
 	</div>
 </template>
-
-<script>
-import { NcActionButton, NcActions, NcAvatar } from '@nextcloud/vue'
-import { mapStores } from 'pinia'
-import usePrincipalsStore from '@/store/principals.js'
-
-export default {
-	name: 'CalendarPickerHeader',
-	components: {
-		NcActions,
-		NcActionButton,
-		NcAvatar,
-	},
-
-	props: {
-		value: {
-			type: Object,
-			required: true,
-		},
-
-		calendars: {
-			type: Array,
-			required: true,
-		},
-
-		isReadOnly: {
-			type: Boolean,
-			required: true,
-		},
-
-		isViewedByAttendee: {
-			type: Boolean,
-			required: true,
-		},
-	},
-
-	emits: ['update:value'],
-
-	computed: {
-		...mapStores(usePrincipalsStore),
-		/**
-		 * @return {boolean}
-		 */
-		isDisabled() {
-			return this.isReadOnly || this.calendars.length < 2
-		},
-
-		/**
-		 * Get the principal object of the calendar's owner
-		 *
-		 * @return {null | object}
-		 */
-		ownerPrincipal() {
-			return this.principalsStore.getPrincipalByUrl(this.value.owner)
-		},
-
-		/**
-		 * Gets the user-id of the calendar's owner
-		 *
-		 * @return {null | string}
-		 */
-		ownerUserId() {
-			return this.ownerPrincipal?.userId ?? null
-		},
-
-		/**
-		 * Gets the display name of the calendar's owner
-		 *
-		 * @return {null | string}
-		 */
-		ownerDisplayName() {
-			return this.ownerPrincipal?.displayname ?? null
-		},
-
-		delegatorPrincipal() {
-			if (!this.value.delegatorUrl) {
-				return null
-			}
-			return this.principalsStore.getPrincipalByUrl(this.value.delegatorUrl) ?? null
-		},
-
-		delegatorUserId() {
-			return this.delegatorPrincipal?.userId ?? null
-		},
-
-		delegatorDisplayName() {
-			return this.delegatorPrincipal?.displayname ?? this.delegatorPrincipal?.userId ?? null
-		},
-	},
-
-	mounted() {
-		// Taken from https://pictogrammers.com/library/mdi/icon/menu-down/
-		// Material Design icons by Google are available under the Apache 2.0 license
-		const menuDownIconUrl = 'url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTcsMTBMMTIsMTVMMTcsMTBIN1oiIC8+PC9zdmc+)'
-		this.$el.style.setProperty('--mdi-menu-down', menuDownIconUrl)
-	},
-
-	methods: {
-		/**
-		 * Gets the user-id of the given calendar's owner
-		 *
-		 * @param {object} calendar The calendar object
-		 * @return {null | string}
-		 */
-		getOwnerUserId(calendar) {
-			return this.principalsStore.getPrincipalByUrl(calendar.owner)?.userId ?? null
-		},
-
-		/**
-		 * Gets the display name of the given calendar's owner
-		 *
-		 * @param {object} calendar The calendar object
-		 * @return {null | string}
-		 */
-		getOwnerDisplayName(calendar) {
-			return this.principalsStore.getPrincipalByUrl(calendar.owner)?.displayname ?? null
-		},
-
-		/**
-		 * Gets the user-id of the given delegated calendar's delegator
-		 *
-		 * @param {object} calendar The calendar object
-		 * @return {null | string}
-		 */
-		getDelegatorUserId(calendar) {
-			if (!calendar.delegatorUrl) {
-				return null
-			}
-			return this.principalsStore.getPrincipalByUrl(calendar.delegatorUrl)?.userId ?? null
-		},
-
-		/**
-		 * Gets the display name of the given delegated calendar's delegator
-		 *
-		 * @param {object} calendar The calendar object
-		 * @return {null | string}
-		 */
-		getDelegatorDisplayName(calendar) {
-			if (!calendar.delegatorUrl) {
-				return null
-			}
-			const principal = this.principalsStore.getPrincipalByUrl(calendar.delegatorUrl)
-			return principal?.displayname ?? principal?.userId ?? null
-		},
-
-		/**
-		 * Builds the option label including the "(delegated by X)" suffix
-		 * when applicable.
-		 *
-		 * @param {object} calendar The calendar object
-		 * @return {string}
-		 */
-		getOptionLabel(calendar) {
-			if (calendar.isDelegated) {
-				const delegator = this.getDelegatorDisplayName(calendar)
-				if (delegator) {
-					return this.$t('calendar', '{name} (delegated by {delegator})', {
-						name: calendar.displayName,
-						delegator,
-					})
-				}
-			}
-			return calendar.displayName
-		},
-	},
-}
-</script>
 
 <style lang="scss">
 .event-popover,

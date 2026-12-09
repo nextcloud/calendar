@@ -3,70 +3,112 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import { t } from '@nextcloud/l10n'
+import { NcActionButton, NcActions, NcButton } from '@nextcloud/vue'
+import { computed } from 'vue'
+import CheckIcon from 'vue-material-design-icons/Check.vue'
+import CheckAllIcon from 'vue-material-design-icons/CheckAll.vue'
+
+const props = withDefaults(defineProps<{
+	canUpdateOccurrence: boolean
+	canUpdateFuture: boolean
+	canUpdateSeries: boolean
+	isNew: boolean
+	isReadOnly: boolean
+	showMoreButton?: boolean
+	moreButtonType?: string
+	disabled?: boolean
+}>(), {
+	showMoreButton: false,
+	moreButtonType: undefined,
+	disabled: false,
+})
+
+const emit = defineEmits<{
+	saveOccurrence: []
+	saveFuture: []
+	saveSeries: []
+	showMore: []
+}>()
+
+const allowedUpdateScopeCount = computed<number>(() => {
+	return [props.canUpdateOccurrence, props.canUpdateFuture, props.canUpdateSeries].filter(Boolean).length
+})
+
+const canUpdateExisting = computed<boolean>(() => !props.isReadOnly && !props.isNew)
+
+const showSaveButton = computed<boolean>(() => !props.isReadOnly && props.isNew)
+const showUpdateButton = computed<boolean>(() => canUpdateExisting.value && allowedUpdateScopeCount.value === 1 && props.canUpdateOccurrence)
+const showUpdateFutureButton = computed<boolean>(() => canUpdateExisting.value && allowedUpdateScopeCount.value === 1 && props.canUpdateFuture)
+const showUpdateSeriesButton = computed<boolean>(() => canUpdateExisting.value && allowedUpdateScopeCount.value === 1 && props.canUpdateSeries)
+const showUpdateMenu = computed<boolean>(() => canUpdateExisting.value && allowedUpdateScopeCount.value > 1)
+</script>
+
 <template>
 	<div class="save-buttons">
 		<NcButton
 			v-if="showMoreButton"
 			:type="moreButtonType"
 			:disabled="disabled"
-			@click="showMore">
-			{{ $t('calendar', 'More details') }}
+			@click="emit('showMore')">
+			{{ t('calendar', 'More details') }}
 		</NcButton>
 		<NcButton
 			v-if="showSaveButton"
 			variant="primary"
 			:disabled="disabled"
-			@click="saveOccurrence">
+			@click="emit('saveOccurrence')">
 			<template #icon>
 				<CheckIcon :size="20" />
 			</template>
-			{{ $t('calendar', 'Save') }}
+			{{ t('calendar', 'Save') }}
 		</NcButton>
 		<NcButton
 			v-if="showUpdateButton"
 			variant="primary"
 			:disabled="disabled"
-			@click="saveOccurrence">
+			@click="emit('saveOccurrence')">
 			<template #icon>
 				<CheckIcon :size="20" />
 			</template>
-			{{ $t('calendar', 'Update') }}
+			{{ t('calendar', 'Update') }}
 		</NcButton>
 		<NcButton
 			v-if="showUpdateSeriesButton"
 			variant="primary"
 			:disabled="disabled"
-			@click="saveSeries">
-			{{ $t('calendar', 'Update entire series') }}
+			@click="emit('saveSeries')">
+			{{ t('calendar', 'Update entire series') }}
 		</NcButton>
 		<NcButton
 			v-if="showUpdateFutureButton"
 			variant="primary"
 			:disabled="disabled"
-			@click="saveFuture">
-			{{ $t('calendar', 'Update this and future occurrences') }}
+			@click="emit('saveFuture')">
+			{{ t('calendar', 'Update this and future occurrences') }}
 		</NcButton>
 		<NcActions v-if="showUpdateMenu" :primary="true" :menuName="t('calendar', 'Update')">
 			<template #icon>
 				<CheckIcon :size="20" />
 			</template>
-			<NcActionButton v-if="canUpdateSeries" @click="saveSeries">
+			<NcActionButton v-if="canUpdateSeries" @click="emit('saveSeries')">
 				<template #icon>
 					<CheckIcon :size="20" />
 				</template>
-				{{ $t('calendar', 'Update entire series') }}
+				{{ t('calendar', 'Update entire series') }}
 			</NcActionButton>
-			<NcActionButton v-if="canUpdateFuture" @click="saveFuture">
+			<NcActionButton v-if="canUpdateFuture" @click="emit('saveFuture')">
 				<template #icon>
 					<CheckAllIcon :size="20" />
 				</template>
-				{{ $t('calendar', 'Update this and future occurrences') }}
+				{{ t('calendar', 'Update this and future occurrences') }}
 			</NcActionButton>
-			<NcActionButton v-if="canUpdateOccurrence" @click="saveOccurrence">
+			<NcActionButton v-if="canUpdateOccurrence" @click="emit('saveOccurrence')">
 				<template #icon>
 					<CheckIcon :size="20" />
 				</template>
-				{{ $t('calendar', 'Update this occurrence') }}
+				{{ t('calendar', 'Update this occurrence') }}
 			</NcActionButton>
 		</NcActions>
 
@@ -74,111 +116,6 @@
 		<slot />
 	</div>
 </template>
-
-<script>
-import { NcActionButton, NcActions, NcButton } from '@nextcloud/vue'
-import CheckIcon from 'vue-material-design-icons/Check.vue'
-import CheckAllIcon from 'vue-material-design-icons/CheckAll.vue'
-
-export default {
-	name: 'SaveButtons',
-	components: {
-		NcButton,
-		CheckIcon,
-		CheckAllIcon,
-		NcActions,
-		NcActionButton,
-	},
-
-	props: {
-		canUpdateOccurrence: {
-			type: Boolean,
-			required: true,
-		},
-
-		canUpdateFuture: {
-			type: Boolean,
-			required: true,
-		},
-
-		canUpdateSeries: {
-			type: Boolean,
-			required: true,
-		},
-
-		isNew: {
-			type: Boolean,
-			required: true,
-		},
-
-		isReadOnly: {
-			type: Boolean,
-			required: true,
-		},
-
-		showMoreButton: {
-			type: Boolean,
-			default: false,
-		},
-
-		moreButtonType: {
-			type: String,
-			default: undefined,
-		},
-
-		disabled: {
-			type: Boolean,
-			default: false,
-		},
-	},
-
-	emits: ['saveOccurrence', 'saveFuture', 'saveSeries', 'showMore'],
-
-	computed: {
-		showSaveButton() {
-			return !this.isReadOnly && this.isNew
-		},
-
-		showUpdateButton() {
-			return !this.isReadOnly && !this.isNew && this.allowedUpdateScopeCount === 1 && this.canUpdateOccurrence
-		},
-
-		allowedUpdateScopeCount() {
-			return [this.canUpdateOccurrence, this.canUpdateFuture, this.canUpdateSeries].filter(Boolean).length
-		},
-
-		showUpdateFutureButton() {
-			return !this.isReadOnly && !this.isNew && this.allowedUpdateScopeCount === 1 && this.canUpdateFuture
-		},
-
-		showUpdateSeriesButton() {
-			return !this.isReadOnly && !this.isNew && this.allowedUpdateScopeCount === 1 && this.canUpdateSeries
-		},
-
-		showUpdateMenu() {
-			return !this.isReadOnly && !this.isNew && this.allowedUpdateScopeCount > 1
-		},
-	},
-
-	methods: {
-		saveOccurrence() {
-			this.$emit('saveOccurrence')
-		},
-
-		saveFuture() {
-			this.$emit('saveFuture')
-		},
-
-		saveSeries() {
-			this.$emit('saveSeries')
-		},
-
-		showMore() {
-			this.$emit('showMore')
-		},
-	},
-}
-</script>
 
 <style lang="scss" scoped>
 .save-buttons {
