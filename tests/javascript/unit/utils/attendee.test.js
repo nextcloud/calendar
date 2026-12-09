@@ -3,13 +3,17 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import { showError, showSuccess } from '@nextcloud/dialogs'
 import {
 	addMailtoPrefix,
+	copyAttendeeToClipboard,
 	getRoomAttendees,
 	isPendingResourceBooking,
 	organizerDisplayName,
 	removeMailtoPrefix,
 } from '@/utils/attendee.js'
+
+vi.mock('@nextcloud/dialogs')
 
 describe('utils/attendee test suite', () => {
 	it('should remove mailto prefixes from uris', () => {
@@ -77,5 +81,25 @@ describe('utils/attendee test suite', () => {
 		expect(getRoomAttendees([{ uri: 'user@test.com' }, null])).toEqual([])
 		expect(getRoomAttendees([])).toEqual([])
 		expect(getRoomAttendees(undefined)).toEqual([])
+	})
+
+	it('should copy an attendee as name and email to the clipboard', async () => {
+		const writeText = vi.fn().mockResolvedValue()
+		vi.stubGlobal('navigator', { clipboard: { writeText } })
+
+		await copyAttendeeToClipboard('Alice', 'alice@example.com')
+
+		expect(writeText).toHaveBeenCalledWith('Alice <alice@example.com>')
+		expect(showSuccess).toHaveBeenCalled()
+		vi.unstubAllGlobals()
+	})
+
+	it('should show an error if copying to the clipboard fails', async () => {
+		vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error()) } })
+
+		await copyAttendeeToClipboard('Alice', 'alice@example.com')
+
+		expect(showError).toHaveBeenCalled()
+		vi.unstubAllGlobals()
 	})
 })

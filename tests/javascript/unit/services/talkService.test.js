@@ -13,6 +13,11 @@ vi.mock('@nextcloud/auth', () => ({
 	getCurrentUser: vi.fn(),
 }))
 
+vi.mock('@nextcloud/dialogs', () => ({
+	showError: vi.fn(),
+	showSuccess: vi.fn(),
+}))
+
 vi.mock('@nextcloud/axios', () => ({
 	default: {
 		get: vi.fn(),
