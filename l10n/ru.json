@@ -135,6 +135,7 @@
     "Deleted" : "Удалено",
     "Restore" : "Восстановить",
     "Delete permanently" : "Удалить безвозвратно",
+    "Items from calendars that are shared with you as read-only cannot be restored or deleted." : "Элементы календарей, к которым предоставлен общий доступ только для чтения, нельзя восстановить или удалить.",
     "_Items in the trash bin are deleted after {numDays} day_::_Items in the trash bin are deleted after {numDays} days_" : ["Объекты будут удалены из корзины через {numDays} день","Объекты будут удалены из корзины через {numDays} дня","Объекты будут удалены из корзины через {numDays} дней","Объекты будут удалены из корзины через {numDays} дня"],
     "Could not update calendar order." : "Не удалось обновить порядок календарей.",
     "Shared calendars" : "Общие календари",
