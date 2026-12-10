@@ -11,7 +11,7 @@ import interactionPlugin from '@fullcalendar/interaction'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import FullCalendar from '@fullcalendar/vue3'
 import { AttendeeProperty } from '@nextcloud/calendar-js'
-import { isRTL as getIsRTL, t } from '@nextcloud/l10n'
+import { isRTL as getIsRTL, n, t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import { NcActionButton, NcActions, NcButton, NcDateTimePickerNative, NcListItemIcon, NcModal, NcPopover, NcSelect, NcUserBubble } from '@nextcloud/vue'
 import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
@@ -32,7 +32,9 @@ import VTimezoneNamedTimezone from '@/fullcalendar/timezones/vtimezoneNamedTimez
 import { adjustAttendeeTime, getAttendeeDetails } from '@/services/attendeeDetails'
 import { getBusySlots, getFirstFreeSlot } from '@/services/freeBusySlotService.js'
 import useCalendarsStore from '@/store/calendars.js'
+import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
+import { isOrganizerOrDelegate } from '@/utils/attendee.js'
 import { uidToHexColor } from '@/utils/color.js'
 import logger from '@/utils/logger.js'
 
@@ -72,6 +74,7 @@ const FREE_SLOT_SEARCH_DAYS = 8
 
 const settingsStore = useSettingsStore()
 const calendarsStore = useCalendarsStore()
+const principalsStore = usePrincipalsStore()
 
 const isMobile = useIsMobile()
 const uniqueComponentId = useId()
@@ -95,6 +98,31 @@ const placeholder = t('calendar', 'Suggested times')
 const timezoneId = computed<string>(() => settingsStore.getResolvedTimezone)
 const locale = computed<string>(() => settingsStore.momentLocale)
 const personalCalendarColor = computed<string>(() => calendarsStore.getPersonalCalendarColor)
+
+/**
+ * Free/busy queries skip transparent calendars, so the current user's
+ * events in them are missing from the organizer row.
+ */
+const transparentCalendarsHint = computed<string>(() => {
+	if (!isOrganizerOrDelegate(principalsStore.getCurrentUserPrincipalEmail, props.organizer.uri, null, null)) {
+		return ''
+	}
+
+	const names = calendarsStore.calendars
+		.filter((calendar) => calendar.supportsEvents && !calendar.isSharedWithMe && calendar.transparency === 'transparent')
+		.map((calendar) => calendar.displayName)
+	if (names.length === 0) {
+		return ''
+	}
+
+	return n(
+		'calendar',
+		'Your events from {calendars} are not shown because this calendar is set to never show you as busy.',
+		'Your events from {calendars} are not shown because these calendars are set to never show you as busy.',
+		names.length,
+		{ calendars: names.join(', ') },
+	)
+})
 
 const weekNumber = computed<string>(() => formatDateRange(currentStart.value, view.value, locale.value))
 
@@ -532,6 +560,9 @@ onMounted(() => {
 							</template>
 						</NcUserBubble>
 					</div>
+					<p v-if="isMobile && transparentCalendarsHint" class="modal__content__hint">
+						{{ transparentCalendarsHint }}
+					</p>
 				</div>
 				<div class="modal__content__actions" :class="{ 'modal__content__actions--mobile': isMobile }">
 					<div v-if="isMobile" class="modal__content__actions__date date-navigation">
@@ -710,6 +741,9 @@ onMounted(() => {
 								</NcActions>
 							</NcListItemIcon>
 						</div>
+						<p v-if="transparentCalendarsHint" class="modal__content__hint">
+							{{ transparentCalendarsHint }}
+						</p>
 					</div>
 					<div class="modal__content__body__calendar">
 						<FullCalendar
@@ -835,6 +869,10 @@ onMounted(() => {
 					margin-inline-end: var(--default-grid-baseline);
 				}
 			}
+		}
+		&__hint{
+			color: var(--color-text-maxcontrast);
+			margin-block: calc(2 * var(--default-grid-baseline));
 		}
 		&__body{
 			display: flex;

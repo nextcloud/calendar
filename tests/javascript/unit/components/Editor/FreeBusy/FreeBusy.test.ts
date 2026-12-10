@@ -13,6 +13,7 @@ import { createFullCalendarStub, getAttendee } from './fixtures.ts'
 import { adjustAttendeeTime, getAttendeeDetails } from '@/services/attendeeDetails'
 import { getBusySlots, getFirstFreeSlot } from '@/services/freeBusySlotService.js'
 import useCalendarsStore from '@/store/calendars.js'
+import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
 
 import 'moment/locale/en-gb'
@@ -419,5 +420,46 @@ describe('components/Editor/FreeBusy/FreeBusy', () => {
 		wrapper.findComponent({ name: 'NcModal' }).vm.$emit('close')
 
 		expect(wrapper.emitted('close')).toHaveLength(1)
+	})
+
+	describe('transparent calendars hint', () => {
+		const calendar = (displayName: string, overrides = {}) => ({
+			displayName,
+			supportsEvents: true,
+			isSharedWithMe: false,
+			transparency: 'transparent',
+			...overrides,
+		})
+
+		/**
+		 * Text of the hint, empty if it is not rendered
+		 *
+		 * @param calendars Calendars of the current user
+		 * @param props Props to override
+		 */
+		function hint(calendars: object[], props = {}): string {
+			const principalsStore = usePrincipalsStore()
+			principalsStore.principalsById = { me: { emailAddress: 'me@example.com' } }
+			principalsStore.currentUserPrincipal = 'me'
+			useCalendarsStore().calendars = calendars
+
+			const paragraph = mountFreeBusy(props).find('.modal__content__hint')
+			return paragraph.exists() ? paragraph.text() : ''
+		}
+
+		it('names the current user\'s transparent calendars', () => {
+			expect(hint([calendar('Personal'), calendar('Work', { transparency: 'opaque' })]))
+				.toBe('Your events from Personal are not shown because this calendar is set to never show you as busy.')
+			expect(hint([calendar('Personal'), calendar('Private')]))
+				.toBe('Your events from Personal, Private are not shown because these calendars are set to never show you as busy.')
+		})
+
+		it('ignores calendars shared with the user and calendars without events', () => {
+			expect(hint([calendar('Shared', { isSharedWithMe: true }), calendar('Tasks', { supportsEvents: false })])).toBe('')
+		})
+
+		it('is empty when someone else is the organizer', () => {
+			expect(hint([calendar('Personal')], { organizer: getAttendee('bob@example.com', 'Bob', 'CHAIR') })).toBe('')
+		})
 	})
 })
