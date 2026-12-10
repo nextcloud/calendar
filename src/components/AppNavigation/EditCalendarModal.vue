@@ -41,6 +41,9 @@
 			<template v-if="canChangeTransparency">
 				<NcCheckboxRadioSwitch v-model="isTransparent">
 					{{ $t('calendar', 'Never show me as busy (set this calendar to transparent)') }}
+					<template #description>
+						{{ $t('calendar', 'Events in this calendar are not shown in Find a time.') }}
+					</template>
 				</NcCheckboxRadioSwitch>
 			</template>
 			<NcCheckboxRadioSwitch v-if="isAfterVersion36" v-model="disableAlarmNotifications">

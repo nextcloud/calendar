@@ -60,4 +60,35 @@ describe('components/Editor/FreeBusy/FreeBusy', () => {
 
 		expect(context.freeSlots[0].displayStart).toBe('20 Nov 2026 15:00')
 	})
+
+	describe('transparentCalendarsHint', () => {
+		const calendar = (displayName, overrides = {}) => ({
+			displayName,
+			supportsEvents: true,
+			isSharedWithMe: false,
+			transparency: 'transparent',
+			...overrides,
+		})
+		const hint = (calendars, organizerUri = 'mailto:alice@example.com') => FreeBusy.computed.transparentCalendarsHint.call({
+			calendars,
+			organizer: { uri: organizerUri },
+			currentUserPrincipalEmail: 'alice@example.com',
+			$n: (app, singular, plural, count, vars) => (count === 1 ? singular : plural).replace('{calendars}', vars.calendars),
+		})
+
+		it('names the current user\'s transparent calendars', () => {
+			expect(hint([calendar('Personal'), calendar('Work', { transparency: 'opaque' })]))
+				.toBe('Your events from Personal are not shown because this calendar is set to never show you as busy.')
+			expect(hint([calendar('Personal'), calendar('Private')]))
+				.toBe('Your events from Personal, Private are not shown because these calendars are set to never show you as busy.')
+		})
+
+		it('ignores calendars shared with the user and calendars without events', () => {
+			expect(hint([calendar('Shared', { isSharedWithMe: true }), calendar('Tasks', { supportsEvents: false })])).toBe('')
+		})
+
+		it('is empty when someone else is the organizer', () => {
+			expect(hint([calendar('Personal')], 'mailto:bob@example.com')).toBe('')
+		})
+	})
 })

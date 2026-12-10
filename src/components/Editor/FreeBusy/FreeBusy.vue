@@ -53,6 +53,9 @@
 							</template>
 						</NcUserBubble>
 					</div>
+					<p v-if="isMobile && transparentCalendarsHint" class="modal__content__hint">
+						{{ transparentCalendarsHint }}
+					</p>
 				</div>
 				<div class="modal__content__actions" :class="{ 'modal__content__actions--mobile': isMobile }">
 					<div v-if="isMobile" class="modal__content__actions__date date-navigation">
@@ -231,6 +234,9 @@
 								</NcActions>
 							</NcListItemIcon>
 						</div>
+						<p v-if="transparentCalendarsHint" class="modal__content__hint">
+							{{ transparentCalendarsHint }}
+						</p>
 					</div>
 					<div class="modal__content__body__calendar">
 						<FullCalendar
@@ -292,7 +298,9 @@ import VTimezoneNamedTimezone from '@/fullcalendar/timezones/vtimezoneNamedTimez
 import { adjustAttendeeTime, getAttendeeDetails } from '@/services/attendeeDetails'
 import { getBusySlots, getFirstFreeSlot } from '@/services/freeBusySlotService.js'
 import useCalendarsStore from '@/store/calendars.js'
+import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
+import { isOrganizer } from '@/utils/attendee.js'
 import { uidToHexColor } from '@/utils/color.js'
 import logger from '@/utils/logger.js'
 
@@ -409,7 +417,39 @@ export default {
 
 		...mapState(useCalendarsStore, {
 			personalCalendarColor: 'getPersonalCalendarColor',
+			calendars: 'calendars',
 		}),
+
+		...mapState(usePrincipalsStore, {
+			currentUserPrincipalEmail: 'getCurrentUserPrincipalEmail',
+		}),
+
+		/**
+		 * Free/busy queries skip transparent calendars, so the current user's
+		 * events in them are missing from the organizer row.
+		 *
+		 * @return {string}
+		 */
+		transparentCalendarsHint() {
+			if (!isOrganizer(this.currentUserPrincipalEmail, this.organizer.uri)) {
+				return ''
+			}
+
+			const names = this.calendars
+				.filter((calendar) => calendar.supportsEvents && !calendar.isSharedWithMe && calendar.transparency === 'transparent')
+				.map((calendar) => calendar.displayName)
+			if (names.length === 0) {
+				return ''
+			}
+
+			return this.$n(
+				'calendar',
+				'Your events from {calendars} are not shown because this calendar is set to never show you as busy.',
+				'Your events from {calendars} are not shown because these calendars are set to never show you as busy.',
+				names.length,
+				{ calendars: names.join(', ') },
+			)
+		},
 
 		isRTL() {
 			return isRTL()
@@ -860,6 +900,10 @@ export default {
 					margin-inline-end: var(--default-grid-baseline);
 				}
 			}
+		}
+		&__hint{
+			color: var(--color-text-maxcontrast);
+			margin-block: calc(2 * var(--default-grid-baseline));
 		}
 		&__body{
 			display: flex;
