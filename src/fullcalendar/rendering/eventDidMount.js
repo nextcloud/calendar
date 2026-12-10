@@ -131,6 +131,11 @@ function buildAriaLabel(event) {
  * @param {Node} data.el The HTML element
  */
 export default errorCatch(function({ event, el }) {
+	// Photos have their own content, see eventContent.js
+	if (event.extendedProps.photos) {
+		return
+	}
+
 	// Set aria-label for screen reader accessibility
 	el.setAttribute('aria-label', buildAriaLabel(event))
 	el.style.setProperty('--nc-event-color', el.style.borderColor)

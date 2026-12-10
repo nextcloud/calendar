@@ -96,6 +96,8 @@ describe('utils/settings test suite', () => {
 			tasksEnabled: false,
 			timezone: 'automatic',
 			showTasks: false,
+			photosEnabled: false,
+			showPhotos: true,
 			showDeclined: true,
 			hideEventExport: false,
 			forceEventAlarmType: false,

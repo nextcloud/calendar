@@ -72,6 +72,8 @@ class SettingsController extends Controller {
 				return $this->setDefaultReminderFullDay($value);
 			case 'showTasks':
 				return $this->setShowTasks($value);
+			case 'showPhotos':
+				return $this->setShowPhotos($value);
 			case 'showDeclined':
 				return $this->setShowDeclined($value);
 			case 'tasksSidebar':
@@ -149,6 +151,31 @@ class SettingsController extends Controller {
 				$this->userId,
 				$this->appName,
 				'showTasks',
+				$value
+			);
+		} catch (\Exception $e) {
+			return new JSONResponse([], Http::STATUS_INTERNAL_SERVER_ERROR);
+		}
+
+		return new JSONResponse();
+	}
+
+	/**
+	 * set config value for showing photos from the Photos app
+	 *
+	 * @param $value User-selected option whether or not to show photos
+	 * @return JSONResponse
+	 */
+	private function setShowPhotos(string $value):JSONResponse {
+		if (!\in_array($value, ['yes', 'no'])) {
+			return new JSONResponse([], Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+
+		try {
+			$this->config->setUserValue(
+				$this->userId,
+				$this->appName,
+				'showPhotos',
 				$value
 			);
 		} catch (\Exception $e) {

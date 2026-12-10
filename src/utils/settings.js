@@ -28,6 +28,8 @@ export function getSettingsFromInitialState() {
 		tasksEnabled: loadState('calendar', 'tasks_enabled', false),
 		timezone: loadState('calendar', 'timezone', 'automatic'),
 		showTasks: loadState('calendar', 'show_tasks', false),
+		photosEnabled: loadState('calendar', 'photos_enabled', false),
+		showPhotos: loadState('calendar', 'show_photos', true),
 		showDeclined: loadState('calendar', 'show_declined', true),
 		hideEventExport: loadState('calendar', 'hide_event_export', false),
 		forceEventAlarmType: loadState('calendar', 'force_event_alarm_type', false),

@@ -29,6 +29,7 @@ export default defineStore('settings', {
 			// user-defined calendar settings
 			eventLimit: null,
 			showTasks: null,
+			showPhotos: true,
 			showDeclined: null,
 			showWeekends: null,
 			showWeekNumbers: null,
@@ -37,6 +38,7 @@ export default defineStore('settings', {
 			defaultReminderPartDay: null,
 			defaultReminderFullDay: null,
 			tasksEnabled: false,
+			photosEnabled: false,
 			timezone: 'automatic',
 			hideEventExport: false,
 			forceEventAlarmType: false,
@@ -323,6 +325,17 @@ export default defineStore('settings', {
 		},
 
 		/**
+		 * Toggles whether or not to show photos from the Photos app
+		 *
+		 * @return {Promise<void>}
+		 */
+		async toggleShowPhotos() {
+			const newState = !this.showPhotos
+			await setConfig('showPhotos', newState ? 'yes' : 'no')
+			this.showPhotos = newState
+		},
+
+		/**
 		 * Initialize settings
 		 *
 		 * @param {object} data The destructuring object
@@ -339,6 +352,8 @@ export default defineStore('settings', {
 		 * @param {string} data.defaultReminderFullDay The default reminder for newly created full-day events
 		 * @param {boolean} data.talkEnabled Whether or not the talk app is enabled
 		 * @param {boolean} data.tasksEnabled Whether ot not the tasks app is enabled
+		 * @param {boolean} data.photosEnabled Whether or not the Photos app is enabled
+		 * @param {boolean} data.showPhotos Whether or not to show photos from the Photos app
 		 * @param {string} data.timezone The timezone to view the calendar in. Either an Olsen timezone or "automatic"
 		 * @param {boolean} data.hideEventExport Whether or not to hide the event export option
 		 * @param {string} data.forceEventAlarmType Forces newly created alarms to be of this type
@@ -349,7 +364,7 @@ export default defineStore('settings', {
 		 * @param {boolean} data.showResources Show or hide the resources tab
 		 * @param {string} data.publicCalendars The list of public calendars configured by the administrator
 		 */
-		loadSettingsFromServer({ appVersion, eventLimit, firstRun, showWeekNumbers, showTasks, showDeclined, showWeekends, skipPopover, slotDuration, defaultReminderPartDay, defaultReminderFullDay, talkEnabled, tasksEnabled, timezone, hideEventExport, forceEventAlarmType, disableAppointments, tasksSidebar, canSubscribeLink, attachmentsFolder, showResources, publicCalendars }) {
+		loadSettingsFromServer({ appVersion, eventLimit, firstRun, showWeekNumbers, showTasks, showDeclined, showWeekends, skipPopover, slotDuration, defaultReminderPartDay, defaultReminderFullDay, talkEnabled, tasksEnabled, photosEnabled, showPhotos, timezone, hideEventExport, forceEventAlarmType, disableAppointments, tasksSidebar, canSubscribeLink, attachmentsFolder, showResources, publicCalendars }) {
 			logInfo(`
 Initial settings:
 	- AppVersion: ${appVersion}
@@ -365,6 +380,8 @@ Initial settings:
 	- DefaultReminderFullDay: ${defaultReminderFullDay}
 	- TalkEnabled: ${talkEnabled}
 	- TasksEnabled: ${tasksEnabled}
+	- PhotosEnabled: ${photosEnabled}
+	- ShowPhotos: ${showPhotos}
 	- TasksSidebar: ${tasksSidebar}
 	- Timezone: ${timezone}
 	- HideEventExport: ${hideEventExport}
@@ -389,6 +406,8 @@ Initial settings:
 			this.defaultReminderFullDay = defaultReminderFullDay
 			this.talkEnabled = talkEnabled
 			this.tasksEnabled = tasksEnabled
+			this.photosEnabled = photosEnabled
+			this.showPhotos = showPhotos
 			this.timezone = timezone
 			this.hideEventExport = hideEventExport
 			this.forceEventAlarmType = forceEventAlarmType

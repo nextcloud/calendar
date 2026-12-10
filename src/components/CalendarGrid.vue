@@ -49,6 +49,7 @@ import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 // Import event sources
 import DeckCardPopover from '@/components/DeckCardPopover.vue'
 import eventSource from '@/fullcalendar/eventSources/eventSource.js'
+import photosEventSource from '@/fullcalendar/eventSources/photosEventSource.js'
 // Import interaction handlers
 import eventAllow from '@/fullcalendar/interaction/eventAllow.js'
 import eventClick from '@/fullcalendar/interaction/eventClick.js'
@@ -64,6 +65,7 @@ import momentPlugin from '@/fullcalendar/localization/momentPlugin.js'
 // Import rendering handlers
 import dayCellDidMount from '@/fullcalendar/rendering/dayCellDidMount.js'
 import dayHeaderDidMount from '@/fullcalendar/rendering/dayHeaderDidMount.js'
+import eventContent from '@/fullcalendar/rendering/eventContent.js'
 import eventDidMount from '@/fullcalendar/rendering/eventDidMount.js'
 import {
 	allDayFirst,
@@ -138,6 +140,8 @@ export default {
 			'showWeekNumbers',
 			'slotDuration',
 			'searchQuery',
+			'photosEnabled',
+			'showPhotos',
 		]),
 
 		...mapState(useCalendarObjectsStore, ['modificationCount']),
@@ -187,6 +191,7 @@ export default {
 				// Rendering
 				dayCellDidMount,
 				dayHeaderDidMount,
+				eventContent,
 				eventDidMount,
 				noEventsDidMount,
 				eventOrder: [allDayFirst, allDayOrder, partDayOrder],
@@ -225,7 +230,11 @@ export default {
 				}
 				return [calendar].map(eventSource())
 			}
-			return this.calendarsStore.enabledCalendars.map(eventSource())
+			const sources = this.calendarsStore.enabledCalendars.map(eventSource())
+			if (this.isAuthenticatedUser && this.photosEnabled && this.showPhotos) {
+				sources.push(photosEventSource)
+			}
+			return sources
 		},
 
 		/**

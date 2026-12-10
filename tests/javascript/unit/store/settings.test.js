@@ -42,6 +42,7 @@ describe('store/settings test suite', () => {
 			talkEnabled: false,
 			eventLimit: null,
 			showTasks: null,
+			showPhotos: true,
 			showDeclined: null,
 			showWeekends: null,
 			showWeekNumbers: null,
@@ -50,6 +51,7 @@ describe('store/settings test suite', () => {
 			defaultReminderPartDay: null,
 			defaultReminderFullDay: null,
 			tasksEnabled: false,
+			photosEnabled: false,
 			tasksSidebar: true,
 			timezone: 'automatic',
 			momentLocale: 'en',
@@ -72,6 +74,7 @@ describe('store/settings test suite', () => {
 			talkEnabled: false,
 			eventLimit: null,
 			showTasks: null,
+			showPhotos: true,
 			showDeclined: null,
 			showWeekends: null,
 			showWeekNumbers: null,
@@ -109,6 +112,8 @@ describe('store/settings test suite', () => {
 			defaultReminderFullDay: '32400',
 			talkEnabled: false,
 			tasksEnabled: true,
+			photosEnabled: true,
+			showPhotos: false,
 			tasksSidebar: false,
 			timezone: 'Europe/Berlin',
 			otherUnknownSetting: 'foo',
@@ -139,6 +144,8 @@ Initial settings:
 	- DefaultReminderFullDay: 32400
 	- TalkEnabled: false
 	- TasksEnabled: true
+	- PhotosEnabled: true
+	- ShowPhotos: false
 	- TasksSidebar: false
 	- Timezone: Europe/Berlin
 	- HideEventExport: false
@@ -163,6 +170,8 @@ Initial settings:
 			defaultReminderFullDay: '32400',
 			talkEnabled: false,
 			tasksEnabled: true,
+			photosEnabled: true,
+			showPhotos: false,
 			tasksSidebar: false,
 			timezone: 'Europe/Berlin',
 			momentLocale: 'en',
@@ -411,6 +420,18 @@ Initial settings:
 		expect(setConfig).toHaveBeenNthCalledWith(1, 'showWeekNr', 'no')
 
 		expect(settingsStore.showWeekNumbers).toEqual(false)
+	})
+
+	it('should provide an action to toggle the show-photos setting', async () => {
+		const settingsStore = useSettingsStore()
+		settingsStore.showPhotos = true
+		setConfig.mockResolvedValueOnce()
+
+		await settingsStore.toggleShowPhotos()
+
+		expect(setConfig).toHaveBeenCalledTimes(1)
+		expect(setConfig).toHaveBeenNthCalledWith(1, 'showPhotos', 'no')
+		expect(settingsStore.showPhotos).toEqual(false)
 	})
 
 	it('should provide an action to toggle the tasks-enabled setting - false to true', async () => {
