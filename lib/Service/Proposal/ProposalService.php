@@ -12,6 +12,7 @@ namespace OCA\Calendar\Service\Proposal;
 use DateTimeZone;
 use Exception;
 use OCA\Calendar\AppInfo\Application;
+use OCA\Calendar\AuditLog\Operation;
 use OCA\Calendar\Db\ProposalDateMapper;
 use OCA\Calendar\Db\ProposalMapper;
 use OCA\Calendar\Db\ProposalParticipantMapper;
@@ -34,6 +35,7 @@ use OCP\Calendar\ICalendarIsWritable;
 use OCP\Calendar\ICreateFromString;
 use OCP\Calendar\IManager;
 use OCP\Config\IUserConfig;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
@@ -67,6 +69,7 @@ class ProposalService {
 		private IMailManager $userMailManager,
 		private IManager $calendarManager,
 		private INotificationManager $notificationManager,
+		private IEventDispatcher $eventDispatcher,
 	) {
 	}
 
@@ -211,6 +214,11 @@ class ProposalService {
 		// generate iTip for internal participants
 		$this->syncCalendarBlockers($user, $proposal, 'C');
 
+		$this->eventDispatcher->dispatchTyped(Operation::ProposalCreated->event(
+			'Meeting proposal %s of user %s was created',
+			['proposalId' => $proposalEntry->getId(), 'ownerId' => $user->getUID()],
+		));
+
 		return $proposal;
 	}
 
@@ -301,6 +309,11 @@ class ProposalService {
 
 		// generate iTip for internal participants
 		$this->syncCalendarBlockers($user, $proposal, 'D');
+
+		$this->eventDispatcher->dispatchTyped(Operation::ProposalDeleted->event(
+			'Meeting proposal %s of user %s was deleted',
+			['proposalId' => $proposal->getId(), 'ownerId' => $user->getUID()],
+		));
 	}
 
 	/**
@@ -386,6 +399,11 @@ class ProposalService {
 		$this->proposalParticipantMapper->deleteByProposalId($user->getUID(), $proposal->getId());
 		$this->proposalDateMapper->deleteByProposalId($user->getUID(), $proposal->getId());
 		$this->proposalMapper->deleteById($user->getUID(), $proposal->getId());
+
+		$this->eventDispatcher->dispatchTyped(Operation::ProposalConverted->event(
+			'Meeting proposal %s of user %s was converted to an event for proposed date %s',
+			['proposalId' => $proposal->getId(), 'ownerId' => $user->getUID(), 'dateId' => $dateId],
+		));
 	}
 
 	public function convertProposalAttendeeAttendance(ProposalDateObject $date, ProposalParticipantObject $participant, ProposalVoteCollection $votes): string {

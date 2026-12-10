@@ -8,11 +8,13 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Controller;
 
+use OCA\Calendar\AuditLog\Operation;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\Calendar\IManager;
 use OCP\Defaults;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -42,6 +44,7 @@ class EmailController extends Controller {
 	 * @param IURLGenerator $urlGenerator
 	 * @param IUserManager $userManager
 	 * @param IManager $calendarManager
+	 * @param IEventDispatcher $eventDispatcher
 	 */
 	public function __construct(
 		string $appName,
@@ -54,6 +57,7 @@ class EmailController extends Controller {
 		private IURLGenerator $urlGenerator,
 		private IUserManager $userManager,
 		private IManager $calendarManager,
+		private IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -111,6 +115,11 @@ class EmailController extends Controller {
 				'message' => $this->l10n->t('Unexpected error sending email. Please contact your administrator.'),
 			], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
+
+		$this->eventDispatcher->dispatchTyped(Operation::PublicLinkSent->event(
+			'Public link of calendar %s of user %s was sent by email to %s',
+			['calendarUri' => $calendar->getUri(), 'userId' => $user->getUID(), 'recipient' => $recipient],
+		));
 
 		return new JSONResponse([
 			'message' => $this->l10n->t('Successfully sent email to %1$s', [$recipient]),

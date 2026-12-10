@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Service\Appointments;
 
+use OCA\Calendar\AuditLog\Operation;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Db\AppointmentConfigMapper;
 use OCA\Calendar\Exception\ClientException;
@@ -16,6 +17,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Http;
 use OCP\DB\Exception as DbException;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
 use OCP\Security\ISecureRandom;
 
@@ -24,6 +26,7 @@ class AppointmentConfigService {
 	public function __construct(
 		private AppointmentConfigMapper $mapper,
 		private ISecureRandom $random,
+		private IEventDispatcher $eventDispatcher,
 	) {
 	}
 
@@ -51,9 +54,15 @@ class AppointmentConfigService {
 	 */
 	public function delete(int $id, string $userId): void {
 		try {
-			$this->mapper->deleteById($id, $userId);
+			$deleted = $this->mapper->deleteById($id, $userId);
 		} catch (DbException $e) {
 			throw new ServiceException('Could not delete appointment', $e->getCode(), $e);
+		}
+		if ($deleted > 0) {
+			$this->eventDispatcher->dispatchTyped(Operation::AppointmentConfigDeleted->event(
+				'Appointment configuration %s of user %s was deleted',
+				['appointmentConfigId' => $id, 'userId' => $userId],
+			));
 		}
 	}
 
@@ -65,10 +74,12 @@ class AppointmentConfigService {
 	 */
 	public function update(AppointmentConfig $appointmentConfig): AppointmentConfig {
 		try {
-			return $this->mapper->update($appointmentConfig);
+			$appointmentConfig = $this->mapper->update($appointmentConfig);
 		} catch (DbException $e) {
 			throw new ServiceException('Could not update Appointment', $e->getCode(), $e);
 		}
+		$this->dispatchConfigEvent(Operation::AppointmentConfigUpdated, 'Appointment configuration %s of user %s was updated with visibility %s and target calendar %s', $appointmentConfig);
+		return $appointmentConfig;
 	}
 
 	/**
@@ -160,10 +171,21 @@ class AppointmentConfigService {
 			$appointmentConfig->setFutureLimit($futureLimit);
 			$appointmentConfig->setCreateTalkRoom($createTalkRoom === true);
 
-			return $this->mapper->insert($appointmentConfig);
+			$appointmentConfig = $this->mapper->insert($appointmentConfig);
 		} catch (DbException $e) {
 			throw new ServiceException('Could not create new appointment', $e->getCode(), $e);
 		}
+		$this->dispatchConfigEvent(Operation::AppointmentConfigCreated, 'Appointment configuration %s of user %s was created with visibility %s and target calendar %s', $appointmentConfig);
+		return $appointmentConfig;
+	}
+
+	private function dispatchConfigEvent(Operation $operation, string $message, AppointmentConfig $appointmentConfig): void {
+		$this->eventDispatcher->dispatchTyped($operation->event($message, [
+			'appointmentConfigId' => $appointmentConfig->getId(),
+			'userId' => $appointmentConfig->getUserId(),
+			'visibility' => $appointmentConfig->getVisibility(),
+			'targetCalendarUri' => $appointmentConfig->getTargetCalendarUri(),
+		]));
 	}
 
 	public function deleteByUser(IUser $getUser): void {

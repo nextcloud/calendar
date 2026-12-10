@@ -50,6 +50,22 @@ If you find bugs or have problems with the CalDAV-Backend, you should ask the te
 
 * [Nextcloud Groupware team](https://github.com/nextcloud/groupware/#members)
 
+## Audit log
+
+When the `admin_audit` app is enabled, Calendar writes these entries to the audit log:
+
+| Operation | Logged when |
+|-----------|-------------|
+| `calendar.appointment_config.created` | An appointment configuration (booking page) is created |
+| `calendar.appointment_config.updated` | An appointment configuration is updated |
+| `calendar.appointment_config.deleted` | An appointment configuration is deleted |
+| `calendar.public_link.sent` | The public link of a published calendar is sent by email |
+| `calendar.proposal.created` | A meeting proposal is created |
+| `calendar.proposal.deleted` | A meeting proposal is deleted |
+| `calendar.proposal.converted` | A meeting proposal is converted into a calendar event |
+
+Changes to calendars and events themselves are logged by the server's DAV app.
+
 ## Build the app
 
 To build you will need to have [Node.js](https://nodejs.org/en/) and
