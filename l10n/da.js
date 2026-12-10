@@ -137,6 +137,7 @@ OC.L10N.register(
     "Deleted" : "Slettet",
     "Restore" : "Gendan",
     "Delete permanently" : "Slet permanent",
+    "Items from calendars that are shared with you as read-only cannot be restored or deleted." : "Elementer fra kalendere, der er delt med dig som skrivebeskyttede, kan ikke gendannes eller slettes.",
     "_Items in the trash bin are deleted after {numDays} day_::_Items in the trash bin are deleted after {numDays} days_" : ["Elementer i papirkurven slettes efter {numDays} dag","Elementer i papirkurven slettes efter {numDays} dage"],
     "Could not update calendar order." : "Kunne ikke opdatere kalenderrækkefølgen.",
     "Shared calendars" : "Delte kalendere",

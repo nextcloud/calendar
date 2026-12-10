@@ -137,6 +137,7 @@ OC.L10N.register(
     "Deleted" : "Gelöscht",
     "Restore" : "Wiederherstellen",
     "Delete permanently" : "Endgültig löschen",
+    "Items from calendars that are shared with you as read-only cannot be restored or deleted." : "Elemente aus Kalendern, die schreibgeschützt mit Ihnen geteilt sind, können nicht wiederhergestellt oder gelöscht werden.",
     "_Items in the trash bin are deleted after {numDays} day_::_Items in the trash bin are deleted after {numDays} days_" : ["Elemente im Papierkorb werden nach {numDays} Tag gelöscht","Elemente im Papierkorb werden nach {numDays} Tagen gelöscht"],
     "Could not update calendar order." : "Kalenderreihenfolge konnte nicht aktualisiert werden.",
     "Shared calendars" : "Freigegebene Kalender",

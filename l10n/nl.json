@@ -135,6 +135,7 @@
     "Deleted" : "Verwijderd",
     "Restore" : "Herstellen",
     "Delete permanently" : "Definitief verwijderen",
+    "Items from calendars that are shared with you as read-only cannot be restored or deleted." : "Items uit agenda's die alleen-lezen met je zijn gedeeld, kunnen niet worden hersteld of verwijderd.",
     "_Items in the trash bin are deleted after {numDays} day_::_Items in the trash bin are deleted after {numDays} days_" : ["Items in de prullenbak worden na {numDays} dag verwijderd","Items in de prullenbak worden na {numDays} dagen verwijderd"],
     "Could not update calendar order." : "Kon de volgorde van agenda's niet bijwerken.",
     "Shared calendars" : "Gedeelde agenda's",

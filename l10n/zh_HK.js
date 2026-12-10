@@ -137,6 +137,7 @@ OC.L10N.register(
     "Deleted" : "已刪除",
     "Restore" : "復原",
     "Delete permanently" : "永久刪除",
+    "Items from calendars that are shared with you as read-only cannot be restored or deleted." : "以唯讀方式與您分享的行事曆中的項目無法還原或刪除。",
     "_Items in the trash bin are deleted after {numDays} day_::_Items in the trash bin are deleted after {numDays} days_" : ["回收桶中的項目會在 {numDays} 天後被刪除"],
     "Could not update calendar order." : "無法變更日曆順序",
     "Shared calendars" : "分享日曆",

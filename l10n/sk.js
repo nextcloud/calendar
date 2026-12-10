@@ -137,6 +137,7 @@ OC.L10N.register(
     "Deleted" : "Zmazané",
     "Restore" : "Obnoviť",
     "Delete permanently" : "Natrvalo odstrániť",
+    "Items from calendars that are shared with you as read-only cannot be restored or deleted." : "Položky z kalendárov, ktoré s vami zdieľajú iba na čítanie, nemožno obnoviť ani odstrániť.",
     "_Items in the trash bin are deleted after {numDays} day_::_Items in the trash bin are deleted after {numDays} days_" : ["Položky v odpadkovom koši budú odstránené po {numDays} dni","Položky v odpadkovom koši budú odstránené po {numDays} dňoch","Položky v odpadkovom koši budú odstránené po {numDays} dňoch","Položky v odpadkovom koši budú odstránené po {numDays} dňoch"],
     "Could not update calendar order." : "Poradie kalendára sa nepodarilo aktualizovať.",
     "Shared calendars" : "Zdieľané kalendáre",
