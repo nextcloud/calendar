@@ -7,6 +7,24 @@ export type ImportFormat = 'ical' | 'jcal' | 'xcal'
 export type ImportDisposition = 'created' | 'updated' | 'exists' | 'error'
 export type ImportSessionStage = 'idle' | 'preparing' | 'selecting' | 'importing' | 'completed' | 'error'
 
+export interface ImportFileSummary {
+	name: string | null
+	color: string | null
+	containsVEvents: boolean
+	containsVTodos: boolean
+	containsVJournals: boolean
+}
+
+export interface ImportFileParser {
+	getName?: () => string | null
+	getColor?: () => string | null
+	containsVEvents: () => boolean
+	containsVTodos: () => boolean
+	containsVJournals: () => boolean
+	getItemCount: () => number
+	getItemIterator: () => Iterable<{ toICS: () => string }>
+}
+
 export type ImportFileSource = {
 	id: number
 	name: string
@@ -14,20 +32,12 @@ export type ImportFileSource = {
 	lastModified: number
 	size: number
 	type: string
-	parser: {
-		getName?: () => string | null
-		getColor?: () => string | null
-		containsVEvents: () => boolean
-		containsVTodos: () => boolean
-		containsVJournals: () => boolean
-		getItemCount: () => number
-		getItemIterator: () => Iterable<{ toICS: () => string }>
-	}
+	summary: ImportFileSummary
+	/** Only set for servers without the OCS import endpoint, which import object by object */
+	parser: ImportFileParser | null
 }
 
-export type ImportFileAdd = Omit<ImportFileSource, 'id' | 'parser'> & {
-	parser: ImportFileSource['parser']
-}
+export type ImportFileAdd = Omit<ImportFileSource, 'id'>
 
 export interface ImportFileOptions {
 	format: ImportFormat

@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { createPinia, setActivePinia } from 'pinia'
-import useImportStore from '@/store/import.ts'
+import { mapDavCollectionToCalendar } from '@/models/calendar.js'
+import { createCalendar } from '@/services/caldavService.js'
 import { importService, isStreamImportSupported } from '@/services/importService.ts'
+import useImportStore from '@/store/import.ts'
 
 const { calendarsStoreMock, calendarObjectsStoreMock, fetchedTimeRangesStoreMock, principalsStoreMock } = vi.hoisted(() => ({
 	calendarsStoreMock: {
@@ -60,7 +62,14 @@ function makeFilePayload(overrides = {}) {
 		contents: 'BEGIN:VCALENDAR...',
 		lastModified: 1590151056,
 		name: 'file.ics',
-		parser: {},
+		summary: {
+			name: null,
+			color: null,
+			containsVEvents: true,
+			containsVTodos: false,
+			containsVJournals: false,
+		},
+		parser: null,
 		size: 1337,
 		type: 'text/calendar',
 		...overrides,
@@ -264,6 +273,35 @@ describe('store/import test suite', () => {
 		expect(store.sessions[0].status).toBe('completed')
 		expect(store.sessions[0].targetDisplayName).toBe('Personal')
 		expect(store.sessions[0].targetUri).toBe('personal')
+	})
+
+	it('should create a new calendar from the file summary', async () => {
+		createCalendar.mockResolvedValue({})
+		mapDavCollectionToCalendar.mockReturnValue({
+			id: 'cal-new',
+			url: 'http://localhost/remote.php/dav/calendars/admin/work/',
+			displayName: 'Work',
+		})
+		importService.import.mockResolvedValue(undefined)
+
+		const store = useImportStore()
+		store.addFile(makeFilePayload({
+			summary: {
+				name: 'Work',
+				color: '#00FF00',
+				containsVEvents: true,
+				containsVTodos: true,
+				containsVJournals: false,
+			},
+		}))
+		store.setCalendarForFile({ fileId: 0, calendarId: 'new' })
+
+		await store.startImport()
+
+		expect(createCalendar).toHaveBeenCalledWith('Work', '#00FF00', ['VEVENT', 'VTODO'], 0)
+		expect(calendarsStoreMock.addCalendarMutation).toHaveBeenCalledWith({ calendar: expect.objectContaining({ id: 'cal-new' }) })
+		expect(importService.import.mock.calls[0][0].target).toBe('work')
+		expect(store.sessions[0].targetDisplayName).toBe('Work')
 	})
 
 	it('should mark a session as errored when an object fails to import', async () => {
