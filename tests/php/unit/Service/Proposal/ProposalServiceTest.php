@@ -37,11 +37,13 @@ use OCP\Calendar\ICalendar;
 use OCP\Calendar\ICreateFromString;
 use OCP\Calendar\IManager;
 use OCP\Config\IUserConfig;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Mail\IMailer;
 use OCP\Mail\Provider\IManager as IMailManager;
 use OCP\Notification\IManager as INotificationManager;
@@ -68,6 +70,7 @@ class ProposalServiceTest extends TestCase {
 	protected IMailManager|MockObject $userMailManager;
 	protected IManager|MockObject $calendarManager;
 	protected INotificationManager|MockObject $notificationManager;
+	protected IEventDispatcher|MockObject $eventDispatcher;
 	protected ProposalService $service;
 	protected IUser|MockObject $user;
 
@@ -88,6 +91,7 @@ class ProposalServiceTest extends TestCase {
 		$this->userMailManager = $this->createMock(IMailManager::class);
 		$this->calendarManager = $this->createMock(Manager::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->user = $this->createMock(IUser::class);
 
 		$this->user->method('getUID')->willReturn('testuser');
@@ -108,8 +112,20 @@ class ProposalServiceTest extends TestCase {
 			$this->systemMailManager,
 			$this->userMailManager,
 			$this->calendarManager,
-			$this->notificationManager
+			$this->notificationManager,
+			$this->eventDispatcher,
 		);
+	}
+
+	private function expectAuditEvent(string $operation, array $parameters): void {
+		$this->eventDispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->willReturnCallback(function (CriticalActionPerformedEvent $event) use ($operation, $parameters): void {
+				$this->assertSame($parameters, $event->getParameters());
+				if (method_exists($event, 'getOperation')) {
+					$this->assertSame($operation, $event->getOperation());
+				}
+			});
 	}
 
 	public function testListProposalsSuccess(): void {
@@ -305,6 +321,8 @@ class ProposalServiceTest extends TestCase {
 		$this->calendarManager->expects($this->any())->method('getPrimaryCalendar')->willReturn($calendar);
 		$this->calendarManager->expects($this->any())->method('getCalendarsForPrincipal')->willReturn([$calendar]);
 
+		$this->expectAuditEvent('calendar.proposal.created', ['proposalId' => 1, 'ownerId' => 'testuser']);
+
 		$result = $this->service->createProposal($this->user, $proposal);
 
 		$this->assertInstanceOf(ProposalObject::class, $result);
@@ -432,6 +450,8 @@ class ProposalServiceTest extends TestCase {
 		$calendar->expects($this->any())->method('search')->willReturn([]);
 		$this->calendarManager->expects($this->any())->method('getPrimaryCalendar')->willReturn($calendar);
 		$this->calendarManager->expects($this->any())->method('getCalendarsForPrincipal')->willReturn([$calendar]);
+
+		$this->expectAuditEvent('calendar.proposal.deleted', ['proposalId' => 1, 'ownerId' => 'testuser']);
 
 		$this->service->destroyProposal($this->user, 1);
 	}
@@ -645,6 +665,8 @@ class ProposalServiceTest extends TestCase {
 		$this->calendarManager->expects($this->never())
 			->method('handleIMip');
 
+		$this->expectAuditEvent('calendar.proposal.converted', ['proposalId' => 1, 'ownerId' => 'testuser', 'dateId' => 10]);
+
 		// test and assertions
 		$this->service->convertProposal($this->user, 1, 10, ['attendancePreset' => true]);
 		$this->addToAssertionCount(1); // If we reached this point, the test is successfully completed
@@ -732,6 +754,7 @@ class ProposalServiceTest extends TestCase {
 				$this->userMailManager,
 				$this->calendarManager,
 				$this->notificationManager,
+				$this->eventDispatcher,
 			])
 			->onlyMethods(['getInvitationResponseServer'])
 			->getMock();

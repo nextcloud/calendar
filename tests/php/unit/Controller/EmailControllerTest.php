@@ -14,6 +14,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\Calendar\IManager;
 use OCP\Defaults;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -21,6 +22,7 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IMailer;
 use OCP\Mail\IMessage;
@@ -64,6 +66,8 @@ class EmailControllerTest extends TestCase {
 	/** @var IManager|MockObject */
 	private $calendarManager;
 
+	private IEventDispatcher&MockObject $eventDispatcher;
+
 	protected function setUp():void {
 		parent::setUp();
 
@@ -77,6 +81,7 @@ class EmailControllerTest extends TestCase {
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->calendarManager = $this->createMock(IManager::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 
 		$this->user = $this->createMock(IUser::class);
 		$this->user->method('getUID')->willReturn('123');
@@ -92,7 +97,7 @@ class EmailControllerTest extends TestCase {
 			$this->request, $this->userSession, $this->config,
 			$this->mailer, $this->l10n, $this->defaults,
 			$this->urlGenerator, $this->userManager,
-			$this->calendarManager);
+			$this->calendarManager, $this->eventDispatcher);
 	}
 
 	public function testSendUserSessionExpired():void {
@@ -307,6 +312,8 @@ class EmailControllerTest extends TestCase {
 		$calendar->expects(self::once())
 			->method('getDisplayName')
 			->willReturn('calendar name 456');
+		$calendar->method('getUri')
+			->willReturn('personal');
 
 		$this->calendarManager->expects(self::once())
 			->method('getCalendarsForPrincipal')
@@ -398,7 +405,19 @@ class EmailControllerTest extends TestCase {
 			->method('send')
 			->with($message);
 
+		$events = [];
+		$this->eventDispatcher->expects(self::once())
+			->method('dispatchTyped')
+			->willReturnCallback(function (CriticalActionPerformedEvent $event) use (&$events): void {
+				$events[] = $event;
+			});
+
 		$response = $this->controller->sendEmailPublicLink('foo@bar.com', 'token123');
+
+		$this->assertSame(['calendarUri' => 'personal', 'userId' => '123', 'recipient' => 'foo@bar.com'], $events[0]->getParameters());
+		if (method_exists($events[0], 'getOperation')) {
+			$this->assertSame('calendar.public_link.sent', $events[0]->getOperation());
+		}
 
 		$this->assertInstanceOf(JSONResponse::class, $response);
 		$this->assertEquals([
