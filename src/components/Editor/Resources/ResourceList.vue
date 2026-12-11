@@ -4,6 +4,7 @@
 -->
 
 <script setup lang="ts">
+import type { CalendarInterface } from '@/types/calendar.ts'
 import type { DavPrincipalSearchResult, ResourceAttendee, ResourceAvailability, ResourceOption } from '@/types/editor/resources.ts'
 
 import { loadState } from '@nextcloud/initial-state'
@@ -19,12 +20,15 @@ import { advancedPrincipalPropertySearch } from '@/services/caldavService.js'
 import { checkResourceAvailability } from '@/services/freeBusyService.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import usePrincipalsStore from '@/store/principals.js'
-import { organizerDisplayName as getOrganizerDisplayName, isPendingResourceBooking, removeMailtoPrefix } from '@/utils/attendee.js'
+import { organizerDisplayName as getOrganizerDisplayName, isOrganizerOrDelegate, isPendingResourceBooking, removeMailtoPrefix } from '@/utils/attendee.js'
 import logger from '@/utils/logger.js'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	isReadOnly: boolean
-}>()
+	calendar?: CalendarInterface | null
+}>(), {
+	calendar: null,
+})
 
 const principalsStore = usePrincipalsStore()
 const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
@@ -68,8 +72,15 @@ const isViewedByOrganizer = computed<boolean>(() => {
 		return true
 	}
 
-	const organizerEmail = removeMailtoPrefix(calendarObjectInstance.value.organizer.uri)
-	return organizerEmail === principalsStore.getCurrentUserPrincipalEmail
+	const delegatorEmail = props.calendar?.isDelegated
+		? principalsStore.getPrincipalByUrl(props.calendar.delegatorUrl)?.emailAddress
+		: null
+	return isOrganizerOrDelegate(
+		principalsStore.getCurrentUserPrincipalEmail,
+		calendarObjectInstance.value.organizer.uri,
+		props.calendar,
+		delegatorEmail,
+	)
 })
 
 /**

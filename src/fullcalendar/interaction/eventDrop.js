@@ -10,7 +10,7 @@ import getTimezoneManager from '@/services/timezoneDataProviderService.js'
 import useCalendarObjectsStore from '@/store/calendarObjects.js'
 import useCalendarsStore from '@/store/calendars.js'
 import usePrincipalsStore from '@/store/principals.js'
-import { isOrganizer } from '@/utils/attendee.js'
+import { isOrganizerOrDelegate } from '@/utils/attendee.js'
 import { getObjectAtRecurrenceId } from '@/utils/calendarObject.js'
 import logger from '@/utils/logger.js'
 
@@ -62,7 +62,11 @@ export default function(fcAPI) {
 			return
 		}
 
-		if (!isOrganizer(principalsStore.getCurrentUserPrincipalEmail, eventComponent.organizer)) {
+		const calendar = calendarsStore.getCalendarById(calendarObject.calendarId)
+		const delegatorEmail = calendar?.isDelegated
+			? principalsStore.getPrincipalByUrl(calendar.delegatorUrl)?.emailAddress
+			: null
+		if (!isOrganizerOrDelegate(principalsStore.getCurrentUserPrincipalEmail, eventComponent.organizer, calendar, delegatorEmail)) {
 			revert()
 			showWarning(t('calendar', 'You are not allowed to edit this event as an attendee.'))
 			return

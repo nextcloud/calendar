@@ -17,7 +17,7 @@ import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
 import useWidgetStore from '@/store/widget.js'
 import { updateDefaultAlarm } from '@/utils/alarms.js'
-import { removeMailtoPrefix } from '@/utils/attendee.js'
+import { isOrganizerOrDelegate, removeMailtoPrefix } from '@/utils/attendee.js'
 import { isBaseOccurrence } from '@/utils/calendarObject.js'
 import { uidToHexColor } from '@/utils/color.js'
 import { dateFactory } from '@/utils/date.js'
@@ -252,9 +252,15 @@ export default {
 				return null
 			}
 
-			const principal = removeMailtoPrefix(this.principalsStore.getCurrentUserPrincipalEmail)
-			const organizer = this.calendarObjectInstance.organizer
-			return removeMailtoPrefix(organizer.uri) === principal
+			const delegatorEmail = this.selectedCalendar?.isDelegated
+				? this.principalsStore.getPrincipalByUrl(this.selectedCalendar.delegatorUrl)?.emailAddress
+				: null
+			return isOrganizerOrDelegate(
+				this.principalsStore.getCurrentUserPrincipalEmail,
+				this.calendarObjectInstance.organizer.uri,
+				this.selectedCalendar,
+				delegatorEmail,
+			)
 		},
 		/**
 		 * Returns the attendee property corresponding to the current user.

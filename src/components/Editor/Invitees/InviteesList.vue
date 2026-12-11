@@ -112,7 +112,7 @@ import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useCalendarsStore from '@/store/calendars.js'
 import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
-import { organizerDisplayName, removeMailtoPrefix } from '@/utils/attendee.js'
+import { isOrganizerOrDelegate, organizerDisplayName, removeMailtoPrefix } from '@/utils/attendee.js'
 
 export default {
 	name: 'InviteesList',
@@ -265,7 +265,14 @@ export default {
 		isOrganizer() {
 			return this.calendarObjectInstance.organizer !== null
 				&& this.principalsStore.getCurrentUserPrincipal !== null
-				&& removeMailtoPrefix(this.calendarObjectInstance.organizer.uri) === this.principalsStore.getCurrentUserPrincipal.emailAddress
+				&& this.isViewedByOrganizer
+		},
+
+		delegatorEmail() {
+			if (!this.calendar?.isDelegated) {
+				return null
+			}
+			return this.principalsStore.getPrincipalByUrl(this.calendar.delegatorUrl)?.emailAddress ?? null
 		},
 
 		hasOrganizer() {
@@ -338,8 +345,12 @@ export default {
 		},
 
 		isViewedByOrganizer() {
-			const organizerEmail = removeMailtoPrefix(this.calendarObjectInstance.organizer.uri)
-			return organizerEmail === this.principalsStore.getCurrentUserPrincipalEmail
+			return isOrganizerOrDelegate(
+				this.principalsStore.getCurrentUserPrincipalEmail,
+				this.calendarObjectInstance.organizer?.uri,
+				this.calendar,
+				this.delegatorEmail,
+			)
 		},
 
 		statusHeader() {
