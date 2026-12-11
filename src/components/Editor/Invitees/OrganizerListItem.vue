@@ -3,12 +3,64 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import type { Attendee, OrganizerOption } from '@/types/editor/invitees.ts'
+
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActions from '@nextcloud/vue/components/NcActions'
+import Crown from 'vue-material-design-icons/CrownOutline.vue'
+import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
+import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
+import { removeMailtoPrefix } from '@/utils/attendee.js'
+
+const props = withDefaults(defineProps<{
+	organizer: Attendee
+	organizerSelection: OrganizerOption[]
+	isReadOnly: boolean
+	isSharedWithMe: boolean
+	isViewedByOrganizer?: boolean
+}>(), {
+	isViewedByOrganizer: false,
+})
+
+const emit = defineEmits<{
+	changeOrganizer: [person: OrganizerOption, attend: boolean]
+}>()
+
+/** Common name of the organizer or the uri without the 'mailto:' prefix */
+const commonName = computed<string>(() => {
+	if (props.organizer.commonName) {
+		return props.organizer.commonName
+	}
+
+	if (props.organizer.uri) {
+		return removeMailtoPrefix(props.organizer.uri)
+	}
+
+	return ''
+})
+
+/** Email address without the 'mailto:' prefix */
+const organizerEmail = computed<string>(() => props.organizer.uri ? removeMailtoPrefix(props.organizer.uri) : '')
+
+/**
+ * Whether the given address is the one of the current organizer
+ *
+ * @param address The email address to check
+ */
+function isSelectedOrganizer(address: string): boolean {
+	return removeMailtoPrefix(props.organizer.uri) === address
+}
+</script>
+
 <template>
 	<div class="invitees-list-item">
 		<AvatarParticipationStatus
 			:attendeeIsOrganizer="true"
 			:isViewedByOrganizer="isViewedByOrganizer"
-			:isResource="isResource"
+			:isResource="false"
 			:commonName="commonName"
 			:organizerDisplayName="commonName"
 			:scheduleStatus="organizer.attendeeProperty.getParameterFirstValue('SCHEDULE-STATUS')"
@@ -19,138 +71,36 @@
 			:email="organizerEmail" />
 
 		<div class="invitees-list-item__organizer-hint">
-			{{ $t('calendar', '(organizer)') }}
+			{{ t('calendar', '(organizer)') }}
 		</div>
 		<div class="invitees-list-item__actions">
 			<NcActions v-if="!isReadOnly && isSharedWithMe">
 				<template v-for="person in organizerSelection">
 					<NcActionButton
-						v-if="!selectedOrganizer(person.address)"
+						v-if="!isSelectedOrganizer(person.address)"
 						:key="person.address + '-1'"
 						:closeAfterClick="true"
-						@click="changeOrganizer(person, false)">
+						@click="emit('changeOrganizer', person, false)">
 						<template #icon>
 							<Crown :size="20" />
 						</template>
-						{{ $t('calendar', 'Make {label} the organizer', { label: person.label }) }}
+						{{ t('calendar', 'Make {label} the organizer', { label: person.label }) }}
 					</NcActionButton>
 					<NcActionButton
-						v-if="!selectedOrganizer(person.address)"
+						v-if="!isSelectedOrganizer(person.address)"
 						:key="person.address + '-2'"
 						:closeAfterClick="true"
-						@click="changeOrganizer(person, true)">
+						@click="emit('changeOrganizer', person, true)">
 						<template #icon>
 							<Crown :size="20" />
 						</template>
-						{{ $t('calendar', 'Make {label} the organizer and attend', { label: person.label }) }}
+						{{ t('calendar', 'Make {label} the organizer and attend', { label: person.label }) }}
 					</NcActionButton>
 				</template>
 			</NcActions>
 		</div>
 	</div>
 </template>
-
-<script>
-import NcActionButton from '@nextcloud/vue/components/NcActionButton'
-import NcActions from '@nextcloud/vue/components/NcActions'
-import Crown from 'vue-material-design-icons/CrownOutline.vue'
-import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
-import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
-import { removeMailtoPrefix } from '@/utils/attendee.js'
-
-export default {
-	name: 'OrganizerListItem',
-	components: {
-		AttendeeDisplay,
-		AvatarParticipationStatus,
-		Crown,
-		NcActions,
-		NcActionButton,
-	},
-
-	props: {
-		organizer: {
-			type: Object,
-			required: true,
-		},
-
-		organizerSelection: {
-			type: Array,
-			required: true,
-		},
-
-		isReadOnly: {
-			type: Boolean,
-			required: true,
-		},
-
-		isSharedWithMe: {
-			type: Boolean,
-			required: true,
-		},
-
-		isViewedByOrganizer: {
-			type: Boolean,
-			default: false,
-		},
-	},
-
-	emits: ['changeOrganizer'],
-
-	computed: {
-		/**
-		 * @return {string}
-		 */
-		avatarLink() {
-			return this.commonName
-		},
-
-		/**
-		 * Common name of the attendee or the uri without the 'mailto:' prefix.
-		 *
-		 * @return {string}
-		 */
-		commonName() {
-			if (this.organizer.commonName) {
-				return this.organizer.commonName
-			}
-
-			if (this.organizer.uri) {
-				return removeMailtoPrefix(this.organizer.uri)
-			}
-
-			return ''
-		},
-
-		/**
-		 * Email address without the 'mailto:' prefix
-		 *
-		 * @return {string}
-		 */
-		organizerEmail() {
-			return this.organizer.uri ? removeMailtoPrefix(this.organizer.uri) : ''
-		},
-
-		isResource() {
-			// The organizer does not have a tooltip
-			return false
-		},
-	},
-
-	methods: {
-		selectedOrganizer(address) {
-			if (removeMailtoPrefix(this.organizer.uri) === address) {
-				return true
-			}
-			return false
-		},
-
-		changeOrganizer(person, attend) {
-			this.$emit('changeOrganizer', person, attend)
-		},
-	},
-}
-</script>
 
 <style lang="scss" scoped>
 .invitees-list-item__organizer-hint {
