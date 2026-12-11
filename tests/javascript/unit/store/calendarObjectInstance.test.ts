@@ -235,6 +235,7 @@ describe('store/calendarObjectInstance test suite', () => {
 			}
 			const eventComponent = {
 				name: 'VEVENT',
+				isPartOfRecurrenceSet: vi.fn().mockReturnValue(true),
 				isRecurrenceException: vi.fn().mockReturnValue(false),
 			}
 			const attendee = {
@@ -274,6 +275,7 @@ describe('store/calendarObjectInstance test suite', () => {
 			}
 			const eventComponent = {
 				name: 'VEVENT',
+				isPartOfRecurrenceSet: vi.fn().mockReturnValue(true),
 				isRecurrenceException: vi.fn().mockReturnValue(true),
 			}
 			const attendee = {
@@ -302,6 +304,155 @@ describe('store/calendarObjectInstance test suite', () => {
 			expect(attendee.participationStatus).toBe('DECLINED')
 			expect(calendarObject.calendarComponent.getComponentIterator).not.toHaveBeenCalled()
 			expect(calendarObjectsStore.updateCalendarObject).toHaveBeenCalledWith({ calendarObject })
+		})
+		it.each([
+			['DECLINED'],
+			['ACCEPTED'],
+			['TENTATIVE'],
+		])('creates a recurrence exception when responding %s to a generated occurrence only (real calendar-js)', async (participationStatus) => {
+			const ics = [
+				'BEGIN:VCALENDAR',
+				'VERSION:2.0',
+				'PRODID:-//Nextcloud//calendar-js tests//EN',
+				'BEGIN:VEVENT',
+				'UID:respond-to-occurrence-test',
+				'DTSTART:20260907T100000Z',
+				'DTEND:20260907T110000Z',
+				'DTSTAMP:20260901T000000Z',
+				'SEQUENCE:3',
+				'SUMMARY:Training',
+				'RRULE:FREQ=WEEKLY;COUNT=5',
+				'ORGANIZER:mailto:organizer@example.com',
+				'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:attendee@example.com',
+				'END:VEVENT',
+				'END:VCALENDAR',
+			].join('\r\n')
+
+			const parser = getParserManager().getParserForFileType('text/calendar')
+			parser.parse(ics)
+			const calendarComponent = parser.getItemIterator().next().value
+
+			let masterComponent = null
+			for (const component of calendarComponent.getComponentIterator()) {
+				if (component.name === 'VEVENT' && !component.hasProperty('RECURRENCE-ID')) {
+					masterComponent = component
+				}
+			}
+			const rangeEnd = masterComponent.startDate.clone()
+			rangeEnd.year += 1
+			const thirdOccurrence = masterComponent.recurrenceManager.getAllOccurrencesBetween(masterComponent.startDate, rangeEnd)[2]
+			const thirdOccurrenceRecurrenceId = thirdOccurrence.getReferenceRecurrenceId().clone()
+			const occurrenceAttendee = [...thirdOccurrence.getAttendeeIterator()][0]
+			const attendee = {
+				attendeeProperty: occurrenceAttendee,
+				participationStatus: 'NEEDS-ACTION',
+			}
+
+			const calendarObject = { calendarId: 'personal', calendarComponent }
+			const store = useCalendarObjectInstanceStore()
+			const calendarObjectsStore = useCalendarObjectsStore()
+			store.calendarObject = calendarObject
+			store.calendarObjectInstance = { eventComponent: markRaw(thirdOccurrence) }
+			vi.spyOn(calendarObjectsStore, 'updateCalendarObject').mockResolvedValue()
+
+			await store.saveAttendeeParticipationResponse({
+				attendee,
+				participationStatus,
+				scope: 'occurrence',
+			})
+
+			// Serializing is where calendar-js bumps the sequence of significantly changed components
+			calendarComponent.toICS()
+
+			const exceptions = []
+			for (const component of calendarComponent.getComponentIterator()) {
+				if (component.hasProperty('RECURRENCE-ID')) {
+					exceptions.push(component)
+				}
+			}
+			expect(exceptions).toHaveLength(1)
+			const [exception] = exceptions
+			expect(exception.getFirstPropertyFirstValue('RECURRENCE-ID').compare(thirdOccurrenceRecurrenceId)).toBe(0)
+			expect(exception.hasProperty('RRULE')).toBe(false)
+			expect(exception.sequence).toBe(3)
+			expect([...exception.getAttendeeIterator()][0].participationStatus).toBe(participationStatus)
+			expect([...masterComponent.getAttendeeIterator()][0].participationStatus).toBe('NEEDS-ACTION')
+			expect(masterComponent.sequence).toBe(3)
+			expect(attendee.participationStatus).toBe(participationStatus)
+			expect(calendarObjectsStore.updateCalendarObject).toHaveBeenCalledWith({ calendarObject })
+
+			// The other occurrences still follow the master
+			const occurrences = masterComponent.recurrenceManager.getAllOccurrencesBetween(masterComponent.startDate, rangeEnd)
+			expect(occurrences).toHaveLength(5)
+			const statuses = occurrences.map((occurrence) => [...occurrence.getAttendeeIterator()][0].participationStatus)
+			expect(statuses).toEqual(['NEEDS-ACTION', 'NEEDS-ACTION', participationStatus, 'NEEDS-ACTION', 'NEEDS-ACTION'])
+		})
+
+		it('updates the recurring master and its exceptions when responding to the entire series (real calendar-js)', async () => {
+			const ics = [
+				'BEGIN:VCALENDAR',
+				'VERSION:2.0',
+				'PRODID:-//Nextcloud//calendar-js tests//EN',
+				'BEGIN:VEVENT',
+				'UID:respond-to-series-test',
+				'DTSTART:20260907T100000Z',
+				'DTEND:20260907T110000Z',
+				'DTSTAMP:20260901T000000Z',
+				'SUMMARY:Training',
+				'RRULE:FREQ=WEEKLY;COUNT=5',
+				'ORGANIZER:mailto:organizer@example.com',
+				'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:attendee@example.com',
+				'END:VEVENT',
+				'BEGIN:VEVENT',
+				'UID:respond-to-series-test',
+				'RECURRENCE-ID:20260914T100000Z',
+				'DTSTART:20260914T120000Z',
+				'DTEND:20260914T130000Z',
+				'DTSTAMP:20260901T000000Z',
+				'SUMMARY:Training',
+				'ORGANIZER:mailto:organizer@example.com',
+				'ATTENDEE;PARTSTAT=DECLINED:mailto:attendee@example.com',
+				'END:VEVENT',
+				'END:VCALENDAR',
+			].join('\r\n')
+
+			const parser = getParserManager().getParserForFileType('text/calendar')
+			parser.parse(ics)
+			const calendarComponent = parser.getItemIterator().next().value
+			let masterComponent = null
+			let exceptionComponent = null
+			for (const component of calendarComponent.getComponentIterator()) {
+				if (component.hasProperty('RECURRENCE-ID')) {
+					exceptionComponent = component
+				} else {
+					masterComponent = component
+				}
+			}
+			const rangeEnd = masterComponent.startDate.clone()
+			rangeEnd.year += 1
+			const thirdOccurrence = masterComponent.recurrenceManager.getAllOccurrencesBetween(masterComponent.startDate, rangeEnd)[2]
+			const attendee = {
+				attendeeProperty: [...thirdOccurrence.getAttendeeIterator()][0],
+				participationStatus: 'NEEDS-ACTION',
+			}
+
+			const calendarObject = { calendarId: 'personal', calendarComponent }
+			const store = useCalendarObjectInstanceStore()
+			const calendarObjectsStore = useCalendarObjectsStore()
+			store.calendarObject = calendarObject
+			store.calendarObjectInstance = { eventComponent: markRaw(thirdOccurrence) }
+			vi.spyOn(calendarObjectsStore, 'updateCalendarObject').mockResolvedValue()
+
+			await store.saveAttendeeParticipationResponse({
+				attendee,
+				participationStatus: 'ACCEPTED',
+				scope: 'series',
+			})
+
+			expect([...calendarComponent.getComponentIterator()]).toHaveLength(2)
+			expect([...masterComponent.getAttendeeIterator()][0].participationStatus).toBe('ACCEPTED')
+			expect([...exceptionComponent.getAttendeeIterator()][0].participationStatus).toBe('ACCEPTED')
+			expect(attendee.participationStatus).toBe('ACCEPTED')
 		})
 	})
 

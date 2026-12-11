@@ -557,56 +557,73 @@ export default defineStore('calendarObjectInstance', {
 		},
 
 		/**
-		 * Change the current attendee's participation status and save it with
-		 * the scope of the component the attendee is responding to.
+		 * Change the current attendee's participation status and save it.
 		 *
-		 * Responses to generated occurrences apply to the recurring master,
-		 * while responses to existing recurrence exceptions remain on the
-		 * exception.
+		 * With scope 'series', a response to an occurrence of a recurring event
+		 * is stored on the recurring master and on all of its recurrence
+		 * exceptions. With scope 'occurrence', it is
+		 * stored on the occurrence only: a generated occurrence is turned into
+		 * a recurrence exception carrying its own participation status, so the
+		 * server sends the organizer a reply for that occurrence alone.
+		 * Existing recurrence exceptions can only be answered on their own.
 		 *
 		 * @param {object} data The destructuring object
 		 * @param {object} data.attendee The attendee object
 		 * @param {string} data.participationStatus New participation status
+		 * @param {string|null} data.scope 'occurrence' or 'series' (default) for a generated occurrence
 		 * @return {Promise<void>}
 		 */
 		async saveAttendeeParticipationResponse({
 			attendee,
 			participationStatus,
+			scope = null,
 		}) {
 			const calendarObjectsStore = useCalendarObjectsStore()
 			const eventComponent = this.calendarObjectInstance.eventComponent
-			const responseScope = eventComponent.isRecurrenceException() ? 'occurrence' : 'series'
-			let attendeeProperty = attendee.attendeeProperty
+			const isGeneratedOccurrence = eventComponent.isPartOfRecurrenceSet() && !eventComponent.isRecurrenceException()
+			const responseScope = isGeneratedOccurrence ? (scope ?? 'series') : 'occurrence'
+			const attendeesToUpdate = []
 
 			if (responseScope === 'series') {
-				let baseComponent = null
+				// Answer the master and every existing recurrence exception, so
+				// one reply covers all occurrences, including those answered
+				// separately before or modified by the organizer.
+				const attendeeEmail = attendee.attendeeProperty.email.toLowerCase()
+				let foundOnMaster = false
 				for (const component of this.calendarObject.calendarComponent.getComponentIterator()) {
-					if (component.name === eventComponent.name && !component.hasProperty('RECURRENCE-ID')) {
-						baseComponent = component
-						break
+					if (component.name !== eventComponent.name) {
+						continue
+					}
+					for (const componentAttendee of component.getAttendeeIterator()) {
+						if (componentAttendee.email.toLowerCase() === attendeeEmail) {
+							attendeesToUpdate.push(componentAttendee)
+							foundOnMaster ||= !component.hasProperty('RECURRENCE-ID')
+						}
 					}
 				}
 
-				if (baseComponent === null) {
-					throw new Error('Recurring master component not found')
-				}
-
-				const attendeeEmail = attendeeProperty.email.toLowerCase()
-				attendeeProperty = null
-				for (const masterAttendee of baseComponent.getAttendeeIterator()) {
-					if (masterAttendee.email.toLowerCase() === attendeeEmail) {
-						attendeeProperty = masterAttendee
-						break
-					}
-				}
-
-				if (attendeeProperty === null) {
+				if (!foundOnMaster) {
 					throw new Error('Attendee not found on recurring master component')
 				}
+			} else {
+				attendeesToUpdate.push(attendee.attendeeProperty)
 			}
 
-			attendeeProperty.participationStatus = participationStatus
+			for (const attendeeProperty of attendeesToUpdate) {
+				attendeeProperty.participationStatus = participationStatus
+			}
 			attendee.participationStatus = participationStatus
+
+			if (isGeneratedOccurrence && responseScope === 'occurrence') {
+				// Only the organizer may change the sequence. Creating the
+				// exception resets it to 0 and marks the removed RRULE as a
+				// significant change, which would bump it on save.
+				const sequence = eventComponent.sequence
+				eventComponent.createRecurrenceException(false)
+				eventComponent.resetDirty()
+				eventComponent.sequence = sequence
+			}
+
 			await calendarObjectsStore.updateCalendarObject({ calendarObject: this.calendarObject })
 		},
 
