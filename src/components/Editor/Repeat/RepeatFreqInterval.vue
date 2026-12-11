@@ -3,6 +3,51 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import type { RecurrenceFrequency } from '@/types/editor/repeat.ts'
+
+import { t } from '@nextcloud/l10n'
+import { computed } from 'vue'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+import RepeatFreqSelect from '@/components/Editor/Repeat/RepeatFreqSelect.vue'
+
+const props = defineProps<{
+	frequency: string
+	interval: number
+}>()
+
+const emit = defineEmits<{
+	changeInterval: [interval: number]
+	changeFrequency: [frequency: RecurrenceFrequency]
+}>()
+
+const MINIMUM_INTERVAL = 1
+const MAXIMUM_INTERVAL = 366
+
+const isIntervalDisabled = computed(() => props.frequency === 'NONE')
+
+const repeatEveryLabel = computed(() => {
+	if (isIntervalDisabled.value) {
+		return t('calendar', 'Repeat')
+	}
+
+	return t('calendar', 'Repeat every')
+})
+
+const localInterval = computed<number | string>({
+	get() {
+		return props.interval
+	},
+	set(value) {
+		const selectedValue = parseInt(String(value), 10)
+
+		if (selectedValue >= MINIMUM_INTERVAL && selectedValue <= MAXIMUM_INTERVAL) {
+			emit('changeInterval', selectedValue)
+		}
+	},
+})
+</script>
+
 <template>
 	<div class="repeat-option-set repeat-option-set--interval-freq">
 		<NcTextField
@@ -11,78 +56,15 @@
 			:label="repeatEveryLabel"
 			type="number"
 			class="repeat-option-set__interval"
-			min="1"
-			max="366" />
+			:min="MINIMUM_INTERVAL"
+			:max="MAXIMUM_INTERVAL" />
 		<RepeatFreqSelect
 			class="repeat-option-set__frequency"
 			:freq="frequency"
 			:count="interval"
-			@change="changeFrequency" />
+			@change="emit('changeFrequency', $event)" />
 	</div>
 </template>
-
-<script>
-import NcTextField from '@nextcloud/vue/components/NcTextField'
-import RepeatFreqSelect from '@/components/Editor/Repeat/RepeatFreqSelect.vue'
-
-export default {
-	name: 'RepeatFreqInterval',
-	components: {
-		RepeatFreqSelect,
-		NcTextField,
-	},
-
-	props: {
-		frequency: {
-			type: String,
-			required: true,
-		},
-
-		interval: {
-			type: Number,
-			required: true,
-		},
-	},
-
-	emits: ['changeInterval', 'changeFrequency'],
-
-	computed: {
-		repeatEveryLabel() {
-			if (this.frequency === 'NONE') {
-				return this.$t('calendar', 'Repeat')
-			}
-
-			return this.$t('calendar', 'Repeat every')
-		},
-
-		isIntervalDisabled() {
-			return this.frequency === 'NONE'
-		},
-
-		localInterval: {
-			get() {
-				return this.interval
-			},
-
-			set(value) {
-				const minimumValue = parseInt(this.$el?.querySelector('input')?.min || '1', 10)
-				const maximumValue = parseInt(this.$el?.querySelector('input')?.max || '366', 10)
-				const selectedValue = parseInt(value, 10)
-
-				if (selectedValue >= minimumValue && selectedValue <= maximumValue) {
-					this.$emit('changeInterval', selectedValue)
-				}
-			},
-		},
-	},
-
-	methods: {
-		changeFrequency(value) {
-			this.$emit('changeFrequency', value)
-		},
-	},
-}
-</script>
 
 <style lang="scss" scoped>
 .repeat-option-set {

@@ -3,64 +3,56 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import { t } from '@nextcloud/l10n'
+import { NcSelect } from '@nextcloud/vue'
+import { computed } from 'vue'
+import { getTranslatedOrdinalNumber } from '@/filters/recurrenceRuleFormat.js'
+
+interface SetPositionOption {
+	label: string
+	value: number
+}
+
+const props = withDefaults(defineProps<{
+	bySetPosition?: number | null
+	disabled: boolean
+}>(), {
+	bySetPosition: null,
+})
+
+const emit = defineEmits<{
+	change: [bySetPosition: number]
+}>()
+
+const options = computed<SetPositionOption[]>(() => [1, 2, 3, 4, 5, -2, -1].map((ordinal) => ({
+	label: getTranslatedOrdinalNumber(ordinal),
+	value: ordinal,
+})))
+
+const selected = computed<SetPositionOption | undefined>({
+	get() {
+		return options.value.find((option) => option.value === props.bySetPosition)
+	},
+	set(value) {
+		if (!value) {
+			return
+		}
+
+		emit('change', value.value)
+	},
+})
+</script>
+
 <template>
 	<NcSelect
 		v-model="selected"
 		:allowEmpty="false"
 		:options="options"
 		:disabled="disabled"
-		:placeholder="$t('calendar', 'first')"
+		:placeholder="t('calendar', 'first')"
 		:clearable="false"
-		:ariaLabelCombobox="$t('calendar', 'Week occurrence')"
+		:ariaLabelCombobox="t('calendar', 'Week occurrence')"
 		inputId="repeat-first-last"
 		label="label" />
 </template>
-
-<script>
-import { NcSelect } from '@nextcloud/vue'
-import { getTranslatedOrdinalNumber } from '@/filters/recurrenceRuleFormat.js'
-
-export default {
-	name: 'RepeatFirstLastSelect',
-	components: {
-		NcSelect,
-	},
-
-	props: {
-		bySetPosition: {
-			type: Number,
-			default: null,
-		},
-
-		disabled: {
-			type: Boolean,
-			required: true,
-		},
-	},
-
-	emits: ['change'],
-
-	computed: {
-		options() {
-			return [1, 2, 3, 4, 5, -2, -1].map((ordinal) => ({
-				label: getTranslatedOrdinalNumber(ordinal),
-				value: ordinal,
-			}))
-		},
-
-		selected: {
-			get() {
-				return this.options.find((option) => option.value === this.bySetPosition)
-			},
-
-			set(value) {
-				if (!value) {
-					return
-				}
-
-				this.$emit('change', value.value)
-			},
-		},
-	},
-}
-</script>
