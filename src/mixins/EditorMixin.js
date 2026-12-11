@@ -8,6 +8,7 @@ import { translate as t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { useHotKey } from '@nextcloud/vue/composables/useHotKey'
 import { mapState, mapStores } from 'pinia'
+import { useDialog } from '@/composables/useDialog'
 import { getRFCProperties } from '@/models/rfcProps.js'
 import { containsRoomUrl } from '@/services/talkService.ts'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
@@ -651,12 +652,6 @@ export default {
 			this.closeEditor()
 		},
 		/**
-		 * Close cancel dialog
-		 */
-		closeCancelDialog() {
-			this.showCancelDialog = false
-		},
-		/**
 		 * Resets the calendar-object back to its original state and closes the editor
 		 *
 		 * @param {boolean} force whether to not show a confirmation modal before executing
@@ -673,7 +668,16 @@ export default {
 			}
 
 			if (this.calendarObjectInstanceStore.calendarObjectInstance.eventComponent.isDirty() && !force) {
-				this.showCancelDialog = true
+				const { confirm } = useDialog()
+				const confirmed = await confirm({
+					name: t('calendar', 'Discard changes?'),
+					message: t('calendar', 'Are you sure you want to discard the changes made to this event?'),
+					confirmLabel: t('calendar', 'Discard'),
+					confirmVariant: 'error',
+				})
+				if (confirmed) {
+					await this.cancel(true)
+				}
 			} else {
 				this.calendarObjectsStore.resetCalendarObjectToDavMutation({
 					calendarObject: this.calendarObject,
@@ -684,6 +688,10 @@ export default {
 			}
 		},
 		keyboardCloseEditor() {
+			// Escape belongs to an open dialog
+			if (useDialog().dialogCurrent.value) {
+				return
+			}
 			this.cancel(false)
 		},
 		keyboardSaveEvent() {

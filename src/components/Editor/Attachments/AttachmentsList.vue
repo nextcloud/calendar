@@ -85,16 +85,6 @@
 				</NcChip>
 			</div>
 		</div>
-
-		<NcDialog
-			v-if="showOpenConfirmation"
-			v-model:open="showOpenConfirmation"
-			:name="t('calendar', 'Confirmation')"
-			:buttons="openConfirmationButtons">
-			<p class="external-link-message">
-				{{ openConfirmationMessage }}
-			</p>
-		</NcDialog>
 	</div>
 </template>
 
@@ -105,7 +95,6 @@ import {
 	NcActionButton,
 	NcActions,
 	NcChip,
-	NcDialog,
 	NcListItem,
 } from '@nextcloud/vue'
 import { mapState, mapStores } from 'pinia'
@@ -115,6 +104,7 @@ import Folder from 'vue-material-design-icons/FolderOutline.vue'
 import Paperclip from 'vue-material-design-icons/Paperclip.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Upload from 'vue-material-design-icons/UploadOutline.vue'
+import { useDialog } from '@/composables/useDialog'
 import {
 	getFileInfo,
 	uploadLocalAttachment,
@@ -136,7 +126,6 @@ export default {
 		Folder,
 		Paperclip,
 		Plus,
-		NcDialog,
 	},
 
 	props: {
@@ -154,9 +143,6 @@ export default {
 	data() {
 		return {
 			uploading: false,
-			showOpenConfirmation: false,
-			openConfirmationMessage: '',
-			openConfirmationButtons: [],
 		}
 	},
 
@@ -267,7 +253,7 @@ export default {
 			return name.split('/').pop()
 		},
 
-		openFile(rawUrl) {
+		async openFile(rawUrl) {
 			let url
 			try {
 				url = new URL(rawUrl, getBaseUrl())
@@ -277,48 +263,22 @@ export default {
 			}
 
 			const baseUrl = new URL(getBaseUrl())
-			if (url.href.startsWith(baseUrl.href)) {
-				this.showConfirmationDialog(
-					t('calendar', 'You are about to navigate to {link}. Are you sure to proceed?', { link: url.href }),
-					url,
-				)
-				return
+			const message = url.href.startsWith(baseUrl.href)
+				? t('calendar', 'You are about to navigate to {link}. Are you sure to proceed?', { link: url.href })
+				: t('calendar', 'You are about to navigate to {host}. Are you sure to proceed? Link: {link}', {
+						host: url.host,
+						link: url.href,
+					})
+
+			const { confirm } = useDialog()
+			const confirmed = await confirm({
+				name: t('calendar', 'Confirmation'),
+				message,
+				confirmLabel: t('calendar', 'Proceed'),
+			})
+			if (confirmed) {
+				window.open(url.href, '_blank', 'noopener noreferrer')
 			}
-
-			// Otherwise, show a confirmation dialog for external links
-			this.showConfirmationDialog(
-				t('calendar', 'You are about to navigate to {host}. Are you sure to proceed? Link: {link}', {
-					host: url.host,
-					link: url.href,
-				}),
-				url,
-			)
-		},
-
-		/**
-		 * Open the confirmation dialog for suspicious or external attachments.
-		 *
-		 * @param {string} message The confirmation message to show.
-		 * @param {URL} url The URL to navigate to after getting the user's confirmation.
-		 */
-		showConfirmationDialog(message, url) {
-			this.openConfirmationMessage = message
-			this.openConfirmationButtons = [
-				{
-					label: t('calendar', 'Cancel'),
-					callback: () => {
-						this.showOpenConfirmation = false
-					},
-				},
-				{
-					label: t('calendar', 'Proceed'),
-					type: 'primary',
-					callback: () => {
-						window.open(url.href, '_blank', 'noopener noreferrer')
-					},
-				},
-			]
-			this.showOpenConfirmation = true
 		},
 	},
 }
@@ -411,9 +371,5 @@ export default {
 	height: var(--chip-size);
 	border-radius: var(--border-radius);
 	object-fit: cover;
-}
-
-.external-link-message {
-	overflow-wrap: break-word;
 }
 </style>

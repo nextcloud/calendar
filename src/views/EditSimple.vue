@@ -270,19 +270,10 @@
 				</template>
 			</div>
 		</div>
-		<NcDialog
-			:open="showCancelDialog"
-			class="cancel-confirmation-dialog"
-			:name="t('calendar', 'Discard changes?')"
-			:message="t('calendar', 'Are you sure you want to discard the changes made to this event?')"
-			:buttons="cancelButtons"
-			@update:open="showCancelDialog = $event" />
 	</div>
 </template>
 
 <script>
-import IconCancel from '@mdi/svg/svg/cancel.svg?raw'
-import IconDelete from '@mdi/svg/svg/delete.svg?raw'
 import {
 	NcActionButton as ActionButton,
 	NcActionLink as ActionLink,
@@ -290,7 +281,6 @@ import {
 	NcEmptyContent as EmptyContent,
 	NcButton,
 	NcCheckboxRadioSwitch,
-	NcDialog,
 	NcPopover,
 } from '@nextcloud/vue'
 import { mapState, mapStores } from 'pinia'
@@ -354,7 +344,6 @@ export default {
 		NcButton,
 		EditIcon,
 		HelpCircleIcon,
-		NcDialog,
 		AddTalkModal,
 		IconVideo,
 	},
@@ -386,21 +375,6 @@ export default {
 			isVisible: true,
 			isViewing: true,
 			closeMask: false,
-			showCancelDialog: false,
-			cancelButtons: [
-				{
-					label: t('calendar', 'Discard'),
-					variant: 'secondary',
-					icon: IconDelete,
-					callback: () => { this.cancel(true) },
-				},
-				{
-					label: t('calendar', 'Cancel'),
-					variant: 'primary',
-					icon: IconCancel,
-					callback: () => { this.closeCancelDialog() },
-				},
-			],
 
 			popoverStyle: {},
 			popoverReady: false,
@@ -922,10 +896,6 @@ export default {
 	&--light {
 		--backdrop-color: 255, 255, 255;
 	}
-}
-
-.cancel-confirmation-dialog {
-	z-index: 1000000 !important;
 }
 
 .event-popover {

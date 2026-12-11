@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import { useDialog } from '@/composables/useDialog'
 import EditorMixin from '@/mixins/EditorMixin.js'
 import { ViewMode } from '@/utils/router.js'
 
@@ -344,12 +345,83 @@ describe('mixins/EditorMixin test suite', () => {
 		})
 	})
 
+	describe('cancel', () => {
+		/**
+		 * @param {boolean} isDirty Whether the event has unsaved changes
+		 */
+		function editor(isDirty) {
+			const vm = {
+				isLoading: false,
+				calendarObject: { id: 'calendar-object-1' },
+				calendarObjectInstanceStore: {
+					calendarObjectInstance: { eventComponent: { isDirty: () => isDirty } },
+				},
+				calendarObjectsStore: { resetCalendarObjectToDavMutation: vi.fn() },
+				requiresActionOnRouteLeave: true,
+				closeEditor: vi.fn(),
+			}
+			vm.cancel = (force) => EditorMixin.methods.cancel.call(vm, force)
+			return vm
+		}
+
+		it('closes an unchanged event without asking', async () => {
+			const vm = editor(false)
+
+			await vm.cancel(false)
+
+			expect(useDialog().dialogCurrent.value).toBeNull()
+			expect(vm.calendarObjectsStore.resetCalendarObjectToDavMutation).toHaveBeenCalledWith({ calendarObject: vm.calendarObject })
+			expect(vm.closeEditor).toHaveBeenCalled()
+		})
+
+		it('discards the changes once the user confirms', async () => {
+			const vm = editor(true)
+			const { dialogCurrent, answerDialog, closeDialog } = useDialog()
+
+			const cancelled = vm.cancel(false)
+			expect(dialogCurrent.value?.options.name).toBe('Discard changes?')
+			answerDialog('confirm')
+			closeDialog()
+			await cancelled
+
+			expect(vm.calendarObjectsStore.resetCalendarObjectToDavMutation).toHaveBeenCalledWith({ calendarObject: vm.calendarObject })
+			expect(vm.requiresActionOnRouteLeave).toBe(false)
+			expect(vm.closeEditor).toHaveBeenCalled()
+		})
+
+		it('keeps the editor open when the user does not discard', async () => {
+			const vm = editor(true)
+			const { answerDialog, closeDialog } = useDialog()
+
+			const cancelled = vm.cancel(false)
+			answerDialog()
+			closeDialog()
+			await cancelled
+
+			expect(vm.calendarObjectsStore.resetCalendarObjectToDavMutation).not.toHaveBeenCalled()
+			expect(vm.closeEditor).not.toHaveBeenCalled()
+		})
+	})
+
 	describe('keyboardCloseEditor', () => {
 		it('cancels the editor', () => {
 			const cancel = vi.fn()
 			EditorMixin.methods.keyboardCloseEditor.call({ cancel })
 
 			expect(cancel).toHaveBeenCalledWith(false)
+		})
+
+		it('leaves Escape to an open dialog', async () => {
+			const { dialog, answerDialog, closeDialog } = useDialog()
+			const answer = dialog({ name: 'Discard changes?', message: '', actions: [] })
+			const cancel = vi.fn()
+
+			EditorMixin.methods.keyboardCloseEditor.call({ cancel })
+
+			expect(cancel).not.toHaveBeenCalled()
+			answerDialog()
+			closeDialog()
+			await answer
 		})
 	})
 
