@@ -2,6 +2,243 @@
   - SPDX-FileCopyrightText: 2023 Nextcloud GmbH and Nextcloud contributors
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
+<script setup lang="ts">
+import { getFilePickerBuilder, showError } from '@nextcloud/dialogs'
+import { n, t } from '@nextcloud/l10n'
+import { generateUrl, getBaseUrl } from '@nextcloud/router'
+import {
+	NcActionButton,
+	NcActions,
+	NcChip,
+	NcDialog,
+	NcListItem,
+} from '@nextcloud/vue'
+import { computed, ref, useTemplateRef } from 'vue'
+import { parseXML } from 'webdav'
+import Close from 'vue-material-design-icons/Close.vue'
+import Folder from 'vue-material-design-icons/FolderOutline.vue'
+import Paperclip from 'vue-material-design-icons/Paperclip.vue'
+import Plus from 'vue-material-design-icons/Plus.vue'
+import Upload from 'vue-material-design-icons/UploadOutline.vue'
+import {
+	getFileInfo,
+	uploadLocalAttachment,
+} from '@/services/attachmentService.js'
+import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import usePrincipalsStore from '@/store/principals.js'
+import useSettingsStore from '@/store/settings.js'
+import logger from '@/utils/logger.js'
+
+/**
+ * Attachment object as created by `src/models/attachment.js`
+ */
+interface Attachment {
+	fileName: string
+	uri: string
+	path?: string
+	formatType?: string | null
+	xNcHasPreview?: boolean
+	xNcFileId?: string | number
+}
+
+interface ConfirmationButton {
+	label: string
+	type?: 'primary'
+	callback: () => void
+}
+
+withDefaults(defineProps<{
+	isReadOnly?: boolean
+	compact?: boolean
+}>(), {
+	isReadOnly: true,
+	compact: false,
+})
+
+const principalsStore = usePrincipalsStore()
+const settingsStore = useSettingsStore()
+const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
+
+const localAttachments = useTemplateRef<HTMLInputElement>('localAttachments')
+
+const showOpenConfirmation = ref(false)
+const openConfirmationMessage = ref('')
+const openConfirmationButtons = ref<ConfirmationButton[]>([])
+
+const attachments = computed<Attachment[]>(() => calendarObjectInstanceStore.calendarObjectInstance.attachments)
+
+/**
+ * Share a file of the user and attach the share link to the event
+ *
+ * @param path Path of the file in the files of the user
+ */
+async function addAttachmentFromFiles(path: string): Promise<void> {
+	// TODO do not share file, move to PHP
+	const data = await getFileInfo(path, principalsStore.getCurrentUserPrincipal.dav.userId)
+	const davRes = await parseXML(data)
+	const davRespObj = davRes?.multistatus?.response[0]?.propstat?.prop
+	davRespObj.fileName = path
+	davRespObj.url = generateUrl(`/f/${davRespObj.fileid}`)
+	davRespObj.value = davRespObj.url
+	calendarObjectInstanceStore.addAttachmentWithProperty({
+		calendarObjectInstance: calendarObjectInstanceStore.calendarObjectInstance,
+		sharedData: davRespObj,
+	})
+}
+
+/**
+ * Remove an attachment from the event
+ *
+ * @param attachment The attachment to remove
+ */
+function deleteAttachmentFromEvent(attachment: Attachment): void {
+	calendarObjectInstanceStore.deleteAttachment({
+		attachment,
+	})
+}
+
+/**
+ * Pick a file from the files of the user and attach it
+ */
+async function openFilesModal(): Promise<void> {
+	const picker = getFilePickerBuilder(t('calendar', 'Choose a file to add as attachment'))
+		.setMultiSelect(false)
+		.allowDirectories(true)
+		.addButton({
+			label: t('calendar', 'Pick'),
+			type: 'primary',
+			callback: (nodes) => logger.debug('Picked attachment', { nodes }),
+		})
+		.build()
+	try {
+		const filename = await picker.pick(t('calendar', 'Choose a file to share as a link'))
+		if (!isDuplicateAttachment(filename)) {
+			await addAttachmentFromFiles(filename)
+		}
+	} catch (error) {
+		logger.error(`Failed to attach file: ${error}`, { error })
+	}
+}
+
+/**
+ * Check if a file is attached already, and tell the user if so
+ *
+ * @param path Path of the file
+ */
+function isDuplicateAttachment(path: string): boolean {
+	for (const attachment of attachments.value) {
+		if (attachment.fileName === path) {
+			showError(t('calendar', 'Attachment {name} already exist!', { name: getBaseName(path) }))
+			return true
+		}
+	}
+	return false
+}
+
+/**
+ * Upload the files picked from the device and attach them
+ *
+ * @param e The change event of the file input
+ */
+async function onLocalAttachmentSelected(e: Event): Promise<void> {
+	const input = e.target as HTMLInputElement
+	try {
+		const attachmentsFolder: string = await settingsStore.createAttachmentsFolder()
+		const uploaded = await uploadLocalAttachment(attachmentsFolder, Array.from(input.files ?? []), principalsStore.getCurrentUserPrincipal.dav, attachments.value)
+		for (const attachment of uploaded) {
+			addAttachmentFromFiles(`${attachmentsFolder.replace(/\/$/, '')}${attachment.path}`)
+		}
+
+		input.value = ''
+	} catch (error) {
+		logger.error('Could not upload attachment(s)', { error })
+		showError(t('calendar', 'Could not upload attachment(s)'))
+	}
+}
+
+/**
+ * Get the preview of an attachment, or the icon of its type
+ *
+ * @param attachment The attachment
+ */
+function getPreview(attachment: Attachment): string {
+	if (attachment.xNcHasPreview) {
+		return generateUrl(`/core/preview?fileId=${attachment.xNcFileId}&x=100&y=100&a=0`)
+	}
+	return attachment.formatType
+		? OC.MimeType.getIconUrl(attachment.formatType)
+		: OC.MimeType.getIconUrl('folder')
+}
+
+/**
+ * Get the last segment of a path
+ *
+ * @param name The path
+ */
+function getBaseName(name: string): string {
+	return name.split('/').pop() as string
+}
+
+/**
+ * Open an attachment after the user confirmed to navigate to it
+ *
+ * @param rawUrl URL of the attachment
+ */
+function openFile(rawUrl: string): void {
+	let url: URL
+	try {
+		url = new URL(rawUrl, getBaseUrl())
+	} catch (error) {
+		logger.error(`Refusing to open invalid URL: ${rawUrl}`, { error })
+		return
+	}
+
+	const baseUrl = new URL(getBaseUrl())
+	if (url.href.startsWith(baseUrl.href)) {
+		showConfirmationDialog(
+			t('calendar', 'You are about to navigate to {link}. Are you sure to proceed?', { link: url.href }),
+			url,
+		)
+		return
+	}
+
+	// Otherwise, show a confirmation dialog for external links
+	showConfirmationDialog(
+		t('calendar', 'You are about to navigate to {host}. Are you sure to proceed? Link: {link}', {
+			host: url.host,
+			link: url.href,
+		}),
+		url,
+	)
+}
+
+/**
+ * Open the confirmation dialog for suspicious or external attachments.
+ *
+ * @param message The confirmation message to show.
+ * @param url The URL to navigate to after getting the user's confirmation.
+ */
+function showConfirmationDialog(message: string, url: URL): void {
+	openConfirmationMessage.value = message
+	openConfirmationButtons.value = [
+		{
+			label: t('calendar', 'Cancel'),
+			callback: () => {
+				showOpenConfirmation.value = false
+			},
+		},
+		{
+			label: t('calendar', 'Proceed'),
+			type: 'primary',
+			callback: () => {
+				window.open(url.href, '_blank', 'noopener noreferrer')
+			},
+		},
+	]
+	showOpenConfirmation.value = true
+}
+</script>
+
 <template>
 	<div id="attachments">
 		<input
@@ -27,13 +264,13 @@
 					<template #icon>
 						<Plus :size="20" />
 					</template>
-					<NcActionButton closeAfterClick="true" @click="openFilesModal()">
+					<NcActionButton :closeAfterClick="true" @click="openFilesModal">
 						<template #icon>
 							<Folder :size="20" />
 						</template>
 						{{ t('calendar', 'Add from Files') }}
 					</NcActionButton>
-					<NcActionButton closeAfterClick="true" @click="clickOnUploadButton">
+					<NcActionButton :closeAfterClick="true" @click="localAttachments?.click()">
 						<template #icon>
 							<Upload :size="20" />
 						</template>
@@ -56,7 +293,8 @@
 						<template #actions>
 							<NcActionButton
 								v-if="!isReadOnly"
-								closeAfterClick="true"
+								:closeAfterClick="true"
+
 								@click="deleteAttachmentFromEvent(attachment)">
 								<template #icon>
 									<Close :size="20" />
@@ -97,232 +335,6 @@
 		</NcDialog>
 	</div>
 </template>
-
-<script>
-import { getFilePickerBuilder, showError } from '@nextcloud/dialogs'
-import { generateUrl, getBaseUrl } from '@nextcloud/router'
-import {
-	NcActionButton,
-	NcActions,
-	NcChip,
-	NcDialog,
-	NcListItem,
-} from '@nextcloud/vue'
-import { mapState, mapStores } from 'pinia'
-import { parseXML } from 'webdav'
-import Close from 'vue-material-design-icons/Close.vue'
-import Folder from 'vue-material-design-icons/FolderOutline.vue'
-import Paperclip from 'vue-material-design-icons/Paperclip.vue'
-import Plus from 'vue-material-design-icons/Plus.vue'
-import Upload from 'vue-material-design-icons/UploadOutline.vue'
-import {
-	getFileInfo,
-	uploadLocalAttachment,
-} from '@/services/attachmentService.js'
-import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
-import usePrincipalsStore from '@/store/principals.js'
-import useSettingsStore from '@/store/settings.js'
-import logger from '@/utils/logger.js'
-
-export default {
-	name: 'AttachmentsList',
-	components: {
-		NcListItem,
-		NcActions,
-		NcActionButton,
-		NcChip,
-		Upload,
-		Close,
-		Folder,
-		Paperclip,
-		Plus,
-		NcDialog,
-	},
-
-	props: {
-		isReadOnly: {
-			type: Boolean,
-			default: true,
-		},
-
-		compact: {
-			type: Boolean,
-			default: false,
-		},
-	},
-
-	data() {
-		return {
-			uploading: false,
-			showOpenConfirmation: false,
-			openConfirmationMessage: '',
-			openConfirmationButtons: [],
-		}
-	},
-
-	computed: {
-		...mapStores(usePrincipalsStore, useSettingsStore, useCalendarObjectInstanceStore),
-		...mapState(useCalendarObjectInstanceStore, ['calendarObjectInstance']),
-		currentUser() {
-			return this.principalsStore.getCurrentUserPrincipal
-		},
-
-		attachments() {
-			return this.calendarObjectInstance.attachments
-		},
-	},
-
-	methods: {
-		addAttachmentWithProperty(calendarObjectInstance, sharedData) {
-			this.calendarObjectInstanceStore.addAttachmentWithProperty({
-				calendarObjectInstance,
-				sharedData,
-			})
-		},
-
-		deleteAttachmentFromEvent(attachment) {
-			this.calendarObjectInstanceStore.deleteAttachment({
-				attachment,
-			})
-		},
-
-		async openFilesModal() {
-			const picker = getFilePickerBuilder(t('calendar', 'Choose a file to add as attachment'))
-				.setMultiSelect(false)
-				.allowDirectories(true)
-				.addButton({
-					label: t('calendar', 'Pick'),
-					type: 'primary',
-					callback: (nodes) => logger.debug('Picked attachment', { nodes }),
-				})
-				.build()
-			try {
-				const filename = await picker.pick(t('calendar', 'Choose a file to share as a link'))
-				if (!this.isDuplicateAttachment(filename)) {
-					// TODO do not share Move this to PHP
-					const data = await getFileInfo(filename, this.currentUser.dav.userId)
-					const davRes = await parseXML(data)
-					const davRespObj = davRes?.multistatus?.response[0]?.propstat?.prop
-					davRespObj.fileName = filename
-					davRespObj.url = generateUrl(`/f/${davRespObj.fileid}`)
-					davRespObj.value = davRespObj.url
-					this.addAttachmentWithProperty(this.calendarObjectInstance, davRespObj)
-				}
-			} catch (error) {
-				logger.error(`Failed to attach file: ${error}`, { error })
-			}
-		},
-
-		isDuplicateAttachment(path) {
-			return this.attachments.find((attachment) => {
-				if (attachment.fileName === path) {
-					showError(t('calendar', 'Attachment {name} already exist!', { name: this.getBaseName(path) }))
-					return true
-				}
-				return false
-			})
-		},
-
-		clickOnUploadButton() {
-			this.$refs.localAttachments.click()
-		},
-
-		async onLocalAttachmentSelected(e) {
-			try {
-				const attachmentsFolder = await this.settingsStore.createAttachmentsFolder()
-				const attachments = await uploadLocalAttachment(attachmentsFolder, Array.from(e.target.files), this.currentUser.dav, this.attachments)
-				// TODO do not share file, move to PHP
-				attachments.map(async (attachment) => {
-					const path = `${attachmentsFolder.replace(/\/$/, '')}${attachment.path}`
-					const data = await getFileInfo(path, this.currentUser.dav.userId)
-					const davRes = await parseXML(data)
-					const davRespObj = davRes?.multistatus?.response[0]?.propstat?.prop
-					davRespObj.fileName = path
-					davRespObj.url = generateUrl(`/f/${davRespObj.fileid}`)
-					davRespObj.value = davRespObj.url
-					this.addAttachmentWithProperty(this.calendarObjectInstance, davRespObj)
-				})
-
-				e.target.value = ''
-			} catch (error) {
-				logger.error('Could not upload attachment(s)', { error })
-				showError(t('calendar', 'Could not upload attachment(s)'))
-			}
-		},
-
-		getIcon(mime) {
-			return OC.MimeType.getIconUrl(mime)
-		},
-
-		getPreview(attachment) {
-			if (attachment.xNcHasPreview) {
-				return generateUrl(`/core/preview?fileId=${attachment.xNcFileId}&x=100&y=100&a=0`)
-			}
-			return attachment.formatType
-				? OC.MimeType.getIconUrl(attachment.formatType)
-				: OC.MimeType.getIconUrl('folder')
-		},
-
-		getBaseName(name) {
-			return name.split('/').pop()
-		},
-
-		openFile(rawUrl) {
-			let url
-			try {
-				url = new URL(rawUrl, getBaseUrl())
-			} catch (error) {
-				logger.error(`Refusing to open invalid URL: ${rawUrl}`, { error })
-				return
-			}
-
-			const baseUrl = new URL(getBaseUrl())
-			if (url.href.startsWith(baseUrl.href)) {
-				this.showConfirmationDialog(
-					t('calendar', 'You are about to navigate to {link}. Are you sure to proceed?', { link: url.href }),
-					url,
-				)
-				return
-			}
-
-			// Otherwise, show a confirmation dialog for external links
-			this.showConfirmationDialog(
-				t('calendar', 'You are about to navigate to {host}. Are you sure to proceed? Link: {link}', {
-					host: url.host,
-					link: url.href,
-				}),
-				url,
-			)
-		},
-
-		/**
-		 * Open the confirmation dialog for suspicious or external attachments.
-		 *
-		 * @param {string} message The confirmation message to show.
-		 * @param {URL} url The URL to navigate to after getting the user's confirmation.
-		 */
-		showConfirmationDialog(message, url) {
-			this.openConfirmationMessage = message
-			this.openConfirmationButtons = [
-				{
-					label: t('calendar', 'Cancel'),
-					callback: () => {
-						this.showOpenConfirmation = false
-					},
-				},
-				{
-					label: t('calendar', 'Proceed'),
-					type: 'primary',
-					callback: () => {
-						window.open(url.href, '_blank', 'noopener noreferrer')
-					},
-				},
-			]
-			this.showOpenConfirmation = true
-		},
-	},
-}
-</script>
 
 <style lang="scss" scoped>
 .attachments-input {

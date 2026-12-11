@@ -3,6 +3,148 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
+import {
+	NcActionButton as ActionButton,
+	NcActions as Actions,
+	NcButton,
+} from '@nextcloud/vue'
+import { computed, ref } from 'vue'
+import CalendarQuestionIcon from 'vue-material-design-icons/CalendarQuestionOutline.vue'
+import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import logger from '@/utils/logger.js'
+
+type ParticipationResponse = 'ACCEPTED' | 'DECLINED' | 'TENTATIVE'
+
+const props = withDefaults(defineProps<{
+	/** The attendee object of the current user, see src/models/attendee.js */
+	attendee: { participationStatus: string }
+	narrow?: boolean
+	growHorizontally?: boolean
+}>(), {
+	narrow: false,
+	growHorizontally: false,
+})
+
+const emit = defineEmits<{
+	close: []
+}>()
+
+const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
+
+const loading = ref(false)
+
+const isAccepted = computed<boolean>(() => props.attendee.participationStatus === 'ACCEPTED')
+const isDeclined = computed<boolean>(() => props.attendee.participationStatus === 'DECLINED')
+const isTentative = computed<boolean>(() => props.attendee.participationStatus === 'TENTATIVE')
+
+/**
+ * Whether the response applies to a single occurrence or the entire series of a recurring event
+ */
+const responseScope = computed<'occurrence' | 'series' | null>(() => {
+	const eventComponent = calendarObjectInstanceStore.calendarObjectInstance?.eventComponent
+	if (!eventComponent?.isPartOfRecurrenceSet()) {
+		return null
+	}
+
+	return eventComponent.isRecurrenceException() ? 'occurrence' : 'series'
+})
+
+const acceptLabel = computed<string>(() => {
+	if (responseScope.value === 'occurrence') {
+		return t('calendar', 'Accept this occurrence')
+	}
+	if (responseScope.value === 'series') {
+		return t('calendar', 'Accept entire series')
+	}
+	return t('calendar', 'Accept')
+})
+
+const declineLabel = computed<string>(() => {
+	if (responseScope.value === 'occurrence') {
+		return t('calendar', 'Decline this occurrence')
+	}
+	if (responseScope.value === 'series') {
+		return t('calendar', 'Decline entire series')
+	}
+	return t('calendar', 'Decline')
+})
+
+const tentativeLabel = computed<string>(() => {
+	if (responseScope.value === 'occurrence') {
+		return t('calendar', 'Tentative for this occurrence')
+	}
+	if (responseScope.value === 'series') {
+		return t('calendar', 'Tentative for entire series')
+	}
+	return t('calendar', 'Tentative')
+})
+
+/**
+ * Accept the invitation
+ */
+async function accept(): Promise<void> {
+	try {
+		await setParticipationStatus('ACCEPTED')
+		showSuccess(t('calendar', 'The invitation has been accepted successfully.'))
+		emit('close')
+	} catch (error) {
+		logger.error('Failed to accept the invitation', { error })
+		showError(t('calendar', 'Failed to accept the invitation.'))
+	}
+}
+
+/**
+ * Decline the invitation
+ */
+async function decline(): Promise<void> {
+	try {
+		await setParticipationStatus('DECLINED')
+		showSuccess(t('calendar', 'The invitation has been declined successfully.'))
+		emit('close')
+	} catch (error) {
+		logger.error('Failed to decline the invitation', { error })
+		showError(t('calendar', 'Failed to decline the invitation.'))
+	}
+}
+
+/**
+ * Mark the participation as tentative
+ */
+async function tentative(): Promise<void> {
+	try {
+		await setParticipationStatus('TENTATIVE')
+		showSuccess(t('calendar', 'Your participation has been marked as tentative.'))
+		emit('close')
+	} catch (error) {
+		logger.error('Failed to set the participation status to tentative', { error })
+		showError(t('calendar', 'Failed to set the participation status to tentative.'))
+	}
+}
+
+/**
+ * Set the participation status and save the event
+ *
+ * @param participationStatus The new participation status
+ */
+async function setParticipationStatus(participationStatus: ParticipationResponse): Promise<void> {
+	loading.value = true
+	try {
+		await calendarObjectInstanceStore.saveAttendeeParticipationResponse({
+			attendee: props.attendee,
+			participationStatus,
+		})
+	} catch (error) {
+		logger.error('Failed to set participation status', { error, participationStatus })
+		throw error
+	} finally {
+		loading.value = false
+	}
+}
+</script>
+
 <template>
 	<div
 		class="invitation-response-buttons"
@@ -44,164 +186,6 @@
 		</template>
 	</div>
 </template>
-
-<script>
-import { showError, showSuccess } from '@nextcloud/dialogs'
-import {
-	NcActionButton as ActionButton,
-	NcActions as Actions,
-	NcButton,
-} from '@nextcloud/vue'
-import { mapStores } from 'pinia'
-import CalendarQuestionIcon from 'vue-material-design-icons/CalendarQuestionOutline.vue'
-import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
-import logger from '@/utils/logger.js'
-
-export default {
-	name: 'InvitationResponseButtons',
-	components: {
-		Actions,
-		ActionButton,
-		NcButton,
-		CalendarQuestionIcon,
-	},
-
-	props: {
-		attendee: {
-			type: Object,
-			required: true,
-		},
-
-		narrow: {
-			type: Boolean,
-			default: false,
-		},
-
-		growHorizontally: {
-			type: Boolean,
-			default: false,
-		},
-	},
-
-	emits: ['close'],
-
-	data() {
-		return {
-			loading: false,
-		}
-	},
-
-	computed: {
-		...mapStores(useCalendarObjectInstanceStore),
-		isAccepted() {
-			return this.attendee.participationStatus === 'ACCEPTED'
-		},
-
-		isDeclined() {
-			return this.attendee.participationStatus === 'DECLINED'
-		},
-
-		isTentative() {
-			return this.attendee.participationStatus === 'TENTATIVE'
-		},
-
-		responseScope() {
-			const eventComponent = this.calendarObjectInstanceStore.calendarObjectInstance?.eventComponent
-			if (!eventComponent?.isPartOfRecurrenceSet()) {
-				return null
-			}
-
-			return eventComponent.isRecurrenceException() ? 'occurrence' : 'series'
-		},
-
-		acceptLabel() {
-			if (this.responseScope === 'occurrence') {
-				return this.t('calendar', 'Accept this occurrence')
-			}
-			if (this.responseScope === 'series') {
-				return this.t('calendar', 'Accept entire series')
-			}
-			return this.t('calendar', 'Accept')
-		},
-
-		declineLabel() {
-			if (this.responseScope === 'occurrence') {
-				return this.t('calendar', 'Decline this occurrence')
-			}
-			if (this.responseScope === 'series') {
-				return this.t('calendar', 'Decline entire series')
-			}
-			return this.t('calendar', 'Decline')
-		},
-
-		tentativeLabel() {
-			if (this.responseScope === 'occurrence') {
-				return this.t('calendar', 'Tentative for this occurrence')
-			}
-			if (this.responseScope === 'series') {
-				return this.t('calendar', 'Tentative for entire series')
-			}
-			return this.t('calendar', 'Tentative')
-		},
-	},
-
-	methods: {
-		async accept() {
-			try {
-				await this.setParticipationStatus('ACCEPTED')
-				showSuccess(this.t('calendar', 'The invitation has been accepted successfully.'))
-				this.$emit('close')
-			} catch (error) {
-				logger.error('Failed to accept the invitation', { error })
-				showError(this.t('calendar', 'Failed to accept the invitation.'))
-			}
-		},
-
-		async decline() {
-			try {
-				await this.setParticipationStatus('DECLINED')
-				showSuccess(this.t('calendar', 'The invitation has been declined successfully.'))
-				this.$emit('close')
-			} catch (error) {
-				logger.error('Failed to decline the invitation', { error })
-				showError(this.t('calendar', 'Failed to decline the invitation.'))
-			}
-		},
-
-		async tentative() {
-			try {
-				await this.setParticipationStatus('TENTATIVE')
-				showSuccess(this.t('calendar', 'Your participation has been marked as tentative.'))
-				this.$emit('close')
-			} catch (error) {
-				logger.error('Failed to set the participation status to tentative', { error })
-				showError(this.t('calendar', 'Failed to set the participation status to tentative.'))
-			}
-		},
-
-		/**
-		 * Set the participation status and save the event
-		 *
-		 * @param {string} participationStatus The new participation status
-		 * @return {Promise<void>}
-		 */
-		async setParticipationStatus(participationStatus) {
-			this.loading = true
-			try {
-				await this.calendarObjectInstanceStore.saveAttendeeParticipationResponse({
-					attendee: this.attendee,
-					participationStatus,
-				})
-			} catch (error) {
-				logger.error('Failed to set participation status', { error, participationStatus })
-				throw error
-			} finally {
-				this.loading = false
-			}
-		},
-	},
-}
-</script>
 
 <style lang="scss" scoped>
 .invitation-response-buttons {
