@@ -95,8 +95,6 @@ OC.L10N.register(
     "Back" : "Uɣal",
     "Close" : "Mdel",
     "Labels" : "Tibzimin",
-    "on" : "yermed",
-    "at" : "deg",
     "Amount" : "Tasmekta",
     "Notification" : "Alɣu",
     "Email" : "Imayl",
@@ -148,6 +146,7 @@ OC.L10N.register(
     "first" : "amezwaru",
     "_day_::_days_" : ["ass","ussan"],
     "_month_::_months_" : ["ayyur","ayyuren"],
+    "on" : "yermed",
     "Resources" : "Tiɣbula",
     "Wheelchair accessible" : "D anekcum i at ukersi n yimeεdar",
     "unavailable" : "ulac-it",
@@ -196,6 +195,7 @@ OC.L10N.register(
     "Import failed" : "Akter ur yeddi ara",
     "User not found" : "Ur yettwaf ara useqdac",
     "Filename" : "Isem n ufaylu",
+    "at" : "deg",
     "Global" : "Amatu"
 },
 "nplurals=2; plural=(n != 1);");
