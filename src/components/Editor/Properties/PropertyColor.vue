@@ -3,6 +3,42 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import type { PropertyModel } from '@/composables/usePropertyModel.ts'
+
+import { t } from '@nextcloud/l10n'
+import { NcButton, NcColorPicker } from '@nextcloud/vue'
+import { computed, ref } from 'vue'
+import Undo from 'vue-material-design-icons/Undo.vue'
+import { usePropertyModel } from '@/composables/usePropertyModel.ts'
+
+const props = withDefaults(defineProps<{
+	/** Information about the displayed property, see `src/models/rfcProps.js` */
+	propModel: PropertyModel
+	/** Whether the event is viewed read-only */
+	isReadOnly: boolean
+	/** The custom color of the event as HEX, null if it uses the calendar color */
+	value: string | null
+	/** Whether to show the icon left of the input */
+	showIcon?: boolean
+	/** The color of the calendar this event is in */
+	calendarColor?: string | null
+}>(), {
+	showIcon: true,
+	calendarColor: null,
+})
+
+const emit = defineEmits<{
+	'update:value': [color: string | null]
+}>()
+
+const { icon, readableName } = usePropertyModel(props)
+
+const selectorOpen = ref(false)
+
+const selectedColor = computed(() => props.value || props.calendarColor)
+</script>
+
 <template>
 	<div class="property-color" :class="{ 'property-color--readonly': isReadOnly }">
 		<component
@@ -28,17 +64,17 @@
 				v-model:open="selectorOpen"
 				:modelValue="selectedColor"
 				:advancedFields="true"
-				@submit="changeColor">
+				@submit="emit('update:value', $event)">
 				<NcButton
 					class="property-color__color-preview"
-					:ariaLabel="$t('calendar', 'Open color picker')"
+					:ariaLabel="t('calendar', 'Open color picker')"
 					:style="{ 'background-color': selectedColor }" />
 			</NcColorPicker>
 			<NcButton
 				v-if="!isReadOnly && !!value"
 				variant="tertiary"
-				:ariaLabel="$t('calendar', 'Remove color')"
-				@click="deleteColor">
+				:ariaLabel="t('calendar', 'Remove color')"
+				@click="emit('update:value', null)">
 				<template #icon>
 					<Undo :size="20" decorative />
 				</template>
@@ -46,74 +82,3 @@
 		</div>
 	</div>
 </template>
-
-<script>
-import {
-	NcActionButton as ActionButton,
-	NcActions as Actions,
-	NcButton,
-	NcColorPicker,
-} from '@nextcloud/vue'
-import Undo from 'vue-material-design-icons/Undo.vue'
-import PropertyMixin from '@/mixins/PropertyMixin.js'
-
-export default {
-	name: 'PropertyColor',
-	components: {
-		Actions,
-		ActionButton,
-		NcButton,
-		NcColorPicker,
-		Undo,
-	},
-
-	mixins: [
-		PropertyMixin,
-	],
-
-	props: {
-		/**
-		 * The color of the calendar
-		 * this event is in
-		 */
-		calendarColor: {
-			type: String,
-			default: null,
-		},
-	},
-
-	emits: ['update:value'],
-
-	data() {
-		return {
-			selectorOpen: false,
-		}
-	},
-
-	computed: {
-		selectedColor() {
-			return this.value || this.calendarColor
-		},
-	},
-
-	methods: {
-
-		/**
-		 * Changes / Sets the custom color of this event
-		 *
-		 * @param {string} newColor The new Color as HEX
-		 */
-		changeColor(newColor) {
-			this.$emit('update:value', newColor)
-		},
-
-		/**
-		 * Removes the custom color from this event,
-		 * defaulting the color back to the calendar-color
-		 */
-		deleteColor() {
-			this.$emit('update:value', null)
-		},
-	},
-}
-</script>
