@@ -270,22 +270,23 @@ export default {
 		 * @return {?object}
 		 */
 		userAsAttendee() {
-			if (!this.calendarObjectInstance || this.isReadOnly || !this.principalsStore.getCurrentUserPrincipalEmail || !this.calendarObjectInstance.organizer) {
+			if (!this.calendarObjectInstance || this.isReadOnly || !this.calendarObjectInstance.organizer || this.isViewedByOrganizer) {
 				return null
 			}
 
-			if (this.isViewedByOrganizer) {
+			const { organizer, attendees } = this.calendarObjectInstance
+			const principal = this.principalsStore.getCurrentUserPrincipal
+			const aliases = new Set((principal?.dav?.calendarUserAddressSet ?? [])
+				.filter((uri) => uri.toLowerCase().startsWith('mailto:'))
+				.map((uri) => removeMailtoPrefix(uri).toLowerCase())
+				.filter(Boolean))
+			if (aliases.has(removeMailtoPrefix(organizer.uri).toLowerCase())) {
 				return null
 			}
 
-			const principal = removeMailtoPrefix(this.principalsStore.getCurrentUserPrincipalEmail)
-			for (const attendee of this.calendarObjectInstance.attendees) {
-				if (removeMailtoPrefix(attendee.uri) === principal) {
-					return attendee
-				}
-			}
-
-			return null
+			const primaryEmail = removeMailtoPrefix(this.principalsStore.getCurrentUserPrincipalEmail).toLowerCase()
+			const primaryAttendee = primaryEmail && attendees.find((attendee) => removeMailtoPrefix(attendee.uri).toLowerCase() === primaryEmail)
+			return primaryAttendee || attendees.find((attendee) => aliases.has(removeMailtoPrefix(attendee.uri).toLowerCase())) || null
 		},
 		/**
 		 * Returns all calendars selectable by the user

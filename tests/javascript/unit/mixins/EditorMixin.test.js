@@ -45,16 +45,23 @@ describe('mixins/EditorMixin test suite', () => {
 		/**
 		 * @param {string} organizerUri ORGANIZER of the event
 		 * @param {string[]} attendeeUris ATTENDEEs of the event
-		 * @param {string} principalEmail Current user's principal address
+		 * @param {string|null} principalEmail Current user's principal address
+		 * @param {string[]=} calendarUserAddressSet Addresses advertised by DAV
+		 * @param {object} overrides Additional editor state
 		 */
-		function editor(organizerUri, attendeeUris, principalEmail = 'mailto:user@example.com') {
+		function editor(organizerUri, attendeeUris, principalEmail = 'mailto:user@example.com', calendarUserAddressSet = undefined, overrides = {}) {
 			const vm = {
 				isReadOnly: false,
-				principalsStore: { getCurrentUserPrincipalEmail: principalEmail },
+				principalsStore: {
+					getCurrentUserPrincipalEmail: principalEmail,
+					getCurrentUserPrincipal: { dav: { calendarUserAddressSet } },
+					getPrincipalByUrl: () => ({ emailAddress: 'organizer@example.com' }),
+				},
 				calendarObjectInstance: {
 					organizer: { uri: organizerUri },
 					attendees: attendeeUris.map((uri) => ({ uri })),
 				},
+				...overrides,
 			}
 			vm.isViewedByOrganizer = EditorMixin.computed.isViewedByOrganizer.call(vm)
 			vm.userAsAttendee = EditorMixin.computed.userAsAttendee.call(vm)
@@ -80,6 +87,41 @@ describe('mixins/EditorMixin test suite', () => {
 
 		it('is null when the current user is not invited', () => {
 			expect(editor('mailto:organizer@example.com', ['mailto:other@example.com']).userAsAttendee).toBeNull()
+		})
+
+		it.each(['user@example.com', null])('returns the actual attendee for an additional address (primary: %s)', (primaryEmail) => {
+			const vm = editor('mailto:organizer@example.com', ['mailto:other@example.com', 'MAILTO:User@Brand.Example'], primaryEmail, [
+				'mailto:user@first.example',
+				'Mailto:user@brand.example',
+			])
+
+			expect(vm.userAsAttendee).toBe(vm.calendarObjectInstance.attendees[1])
+			expect(EditorMixin.computed.isViewedByAttendee.call(vm)).toBe(true)
+		})
+
+		it('preserves the primary attendee when both addresses are invited', () => {
+			const vm = editor('mailto:organizer@example.com', ['mailto:user@brand.example', 'mailto:user@example.com'], undefined, ['mailto:user@brand.example'])
+
+			expect(vm.userAsAttendee).toBe(vm.calendarObjectInstance.attendees[1])
+		})
+
+		it('ignores non-mailto DAV addresses', () => {
+			const principalUri = '/remote.php/dav/principals/users/user/'
+			const vm = editor('mailto:organizer@example.com', [principalUri], undefined, [principalUri])
+
+			expect(vm.userAsAttendee).toBeNull()
+		})
+
+		it.each([
+			['an organizer using their alias', 'mailto:user@brand.example', {}],
+			['a read-only viewer', 'mailto:organizer@example.com', { isReadOnly: true }],
+			['a write delegate acting for the organizer', 'mailto:organizer@example.com', {
+				selectedCalendar: { isDelegated: true, canModifyObject: true, delegatorUrl: '/principals/users/organizer/' },
+			}],
+		])('keeps RSVP hidden for %s', (_role, organizerUri, overrides) => {
+			const vm = editor(organizerUri, ['mailto:user@brand.example'], undefined, ['mailto:user@brand.example'], overrides)
+
+			expect(vm.userAsAttendee).toBeNull()
 		})
 	})
 
