@@ -169,12 +169,12 @@
 						<InviteesList
 							v-if="!isViewing || (isViewing && hasAttendees)"
 							class="event-popover__invitees"
-							:hideButtons="true"
 							:hideErrors="true"
 							:showHeader="true"
 							:isReadOnly="isReadOnlyOrViewing || isViewedByOrganizer === false"
 							:isSharedWithMe="isSharedWithMe"
-							:calendar="selectedCalendar" />
+							:calendar="selectedCalendar"
+							@updateDates="updateDates" />
 
 						<InvitationResponseButtons
 							v-if="isViewedByAttendee && isViewing && !isCancelled"
@@ -991,6 +991,10 @@ export default {
 		overflow-y: auto;
 		overflow-x: hidden;
 		min-height: 0;
+
+		.event-popover__invitees {
+			margin-top: calc(var(--default-grid-baseline) * 2);
+		}
 
 		:deep(.property-title-time-picker__time-pickers-from) {
 			margin-inline-start: calc(var(--default-grid-baseline) * 3);

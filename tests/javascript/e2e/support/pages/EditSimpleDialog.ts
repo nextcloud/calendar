@@ -6,6 +6,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { EditFullDialog } from './EditFullDialog.ts'
+import { FreeBusyDialog } from './FreeBusyDialog.ts'
 
 /**
  * Encapsulate interactions with the simple event editor dialog.
@@ -21,6 +22,11 @@ export class EditSimpleDialog {
 		const attendeesInput = this.locator.getByRole('combobox', { name: 'Search for attendees' })
 		await attendeesInput.fill(name)
 		await this.page.getByRole('option', { name }).click()
+	}
+
+	async openFreeBusyDialog() {
+		await this.locator.getByRole('button', { name: 'Find a time' }).click()
+		return new FreeBusyDialog(this.page)
 	}
 
 	async openDetailedEditor() {
