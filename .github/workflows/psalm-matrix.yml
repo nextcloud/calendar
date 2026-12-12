@@ -95,7 +95,13 @@ jobs:
       - name: Install nextcloud/ocp:${{ matrix.ocp-version }}
         env:
           OCP_VERSION: ${{ matrix.ocp-version }}
-        run: composer require --dev "nextcloud/ocp:$OCP_VERSION" --ignore-platform-reqs --with-dependencies
+        # Only nextcloud/ocp may change: the post-update scripts would update all vendor-bin tools past their lock files
+        run: |
+          if [ -f vendor-bin/nextcloud-ocp/composer.json ]; then
+            composer bin nextcloud-ocp require --dev "nextcloud/ocp:$OCP_VERSION" --ignore-platform-reqs --with-dependencies
+          else
+            composer require --dev "nextcloud/ocp:$OCP_VERSION" --ignore-platform-reqs --with-dependencies --no-scripts
+          fi
 
       - name: Run coding standards check
         run: composer run psalm -- --threads=1 --monochrome --no-progress --output-format=github
