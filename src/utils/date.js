@@ -153,6 +153,30 @@ export function formatDateWithTimezone(date, locale, options, convertTimezone = 
 }
 
 /**
+ * Convert the inclusive end date of an all-day event to FullCalendar's exclusive one
+ *
+ * @param {Date} end Inclusive end date
+ * @return {Date} Exclusive end date
+ */
+export function toExclusiveAllDayEnd(end) {
+	const exclusiveEnd = new Date(end)
+	exclusiveEnd.setDate(exclusiveEnd.getDate() + 1)
+	return exclusiveEnd
+}
+
+/**
+ * Convert FullCalendar's exclusive end date of an all-day event to an inclusive one
+ *
+ * @param {Date} end Exclusive end date
+ * @return {Date} Inclusive end date
+ */
+export function toInclusiveAllDayEnd(end) {
+	const inclusiveEnd = new Date(end)
+	inclusiveEnd.setDate(inclusiveEnd.getDate() - 1)
+	return inclusiveEnd
+}
+
+/**
  * Check if an all-day event spans multiple days
  *
  * @param {Date} start Start date

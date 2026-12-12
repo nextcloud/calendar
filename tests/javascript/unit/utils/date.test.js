@@ -10,6 +10,8 @@ import {
 	getYYYYMMDDFromDate,
 	getYYYYMMDDFromFirstdayParam,
 	modifyDate,
+	toExclusiveAllDayEnd,
+	toInclusiveAllDayEnd,
 } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 vi.mock('@/utils/logger.js')
@@ -140,5 +142,42 @@ describe('utils/alarms test suite', () => {
 		expect(date7.getFullYear()).toEqual(2020)
 		expect(date7.getMonth()).toEqual(3)
 		expect(date7.getDate()).toEqual(13)
+	})
+
+	it('should convert an inclusive all-day end date to an exclusive one', () => {
+		const end = new Date(2019, 0, 1, 0, 0, 0, 0)
+		const exclusiveEnd = toExclusiveAllDayEnd(end)
+
+		expect(exclusiveEnd.getFullYear()).toEqual(2019)
+		expect(exclusiveEnd.getMonth()).toEqual(0)
+		expect(exclusiveEnd.getDate()).toEqual(2)
+
+		// The given date must not be modified
+		expect(end.getDate()).toEqual(1)
+	})
+
+	it('should convert an exclusive all-day end date to an inclusive one', () => {
+		const end = new Date(2019, 0, 2, 0, 0, 0, 0)
+		const inclusiveEnd = toInclusiveAllDayEnd(end)
+
+		expect(inclusiveEnd.getFullYear()).toEqual(2019)
+		expect(inclusiveEnd.getMonth()).toEqual(0)
+		expect(inclusiveEnd.getDate()).toEqual(1)
+
+		// The given date must not be modified
+		expect(end.getDate()).toEqual(2)
+	})
+
+	it('should convert all-day end dates over month and year boundaries', () => {
+		const lastDayOfYear = new Date(2019, 11, 31, 0, 0, 0, 0)
+		const exclusiveEnd = toExclusiveAllDayEnd(lastDayOfYear)
+
+		expect(exclusiveEnd.getFullYear()).toEqual(2020)
+		expect(exclusiveEnd.getMonth()).toEqual(0)
+		expect(exclusiveEnd.getDate()).toEqual(1)
+
+		expect(toInclusiveAllDayEnd(exclusiveEnd)).toEqual(lastDayOfYear)
+		expect(toExclusiveAllDayEnd(toInclusiveAllDayEnd(new Date(2020, 2, 1, 0, 0, 0, 0))))
+			.toEqual(new Date(2020, 2, 1, 0, 0, 0, 0))
 	})
 })
