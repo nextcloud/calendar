@@ -1005,10 +1005,14 @@ export default defineStore('calendars', {
 		 * @param {string} data.calendarObjectId The calendar object ids to delete
 		 */
 		deleteCalendarObjectFromCalendarMutation({ calendar, calendarObjectId }) {
-			const index = this.calendarsById[calendar.id].calendarObjects.indexOf(calendarObjectId)
+			const calendarObjectIds = this.calendarsById[calendar.id]?.calendarObjects
+			if (!calendarObjectIds) {
+				return
+			}
 
+			const index = calendarObjectIds.indexOf(calendarObjectId)
 			if (index !== -1) {
-				this.calendarsById[calendar.id].calendarObjects.slice(index, 1)
+				calendarObjectIds.splice(index, 1)
 			}
 		},
 
