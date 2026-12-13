@@ -1292,4 +1292,32 @@ describe('store/calendarObjectInstance test suite', () => {
 			expect([...store.calendarObjectInstance.eventComponent.getAttendeeIterator()]).toHaveLength(0)
 		})
 	})
+
+	describe('updateTimeOfNewEvent', () => {
+		it.each([
+			['the start of DST', '2024-03-31', '2024-04-01'],
+			['the end of DST', '2024-10-27', '2024-10-28'],
+			['a regular day', '2024-05-15', '2024-05-16'],
+		])('keeps the selected all-day date on %s', (_, day, nextDay) => {
+			const originalTz = process.env.TZ
+			process.env.TZ = 'Europe/Berlin'
+			try {
+				const store = useCalendarObjectInstanceStore()
+				store.calendarObjectInstance = markRaw({ isAllDay: true, eventComponent: { isDirty: () => true } })
+				vi.spyOn(store, 'changeStartTimezone').mockImplementation(() => {})
+				vi.spyOn(store, 'changeEndTimezone').mockImplementation(() => {})
+				vi.spyOn(store, 'changeStartDateMutation').mockImplementation(() => {})
+				const changeEndDate = vi.spyOn(store, 'changeEndDateMutation').mockImplementation(() => {})
+
+				const start = new Date(`${day}T00:00:00`).getTime() / 1000
+				const end = new Date(`${nextDay}T00:00:00`).getTime() / 1000
+				store.updateTimeOfNewEvent({ start, end, timezoneId: 'Europe/Berlin', isAllDay: true })
+
+				const { endDate } = changeEndDate.mock.calls[0][0]
+				expect(endDate.toDateString()).toBe(new Date(`${day}T00:00:00`).toDateString())
+			} finally {
+				process.env.TZ = originalTz
+			}
+		})
+	})
 })
