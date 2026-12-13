@@ -314,6 +314,7 @@
     "Limit number of events shown in Month view" : "Ограничить число событий в режиме просмотра «Месяц»",
     "Density in Day and Week View" : "Плотность сетки в режимах просмотра «День» и «Неделя»",
     "Tasks in calendar" : "Задачи в календаре",
+    "Show completed tasks" : "Показать выполненные задачи",
     "Editing" : "Редактирование",
     "Simple event editor" : "Простой редактор событий",
     "\"More details\" opens the detailed editor" : "При нажатии «Подробнее» открывать расширенный редактор",
