@@ -9,6 +9,7 @@ import { markRaw } from 'vue'
 import { mapEventComponentToEventObject } from '@/models/event.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useCalendarObjectsStore from '@/store/calendarObjects.js'
+import useCalendarsStore from '@/store/calendars.js'
 import { getObjectAtRecurrenceId } from '@/utils/calendarObject.js'
 
 vi.mock('@/models/event.js')
@@ -337,6 +338,36 @@ describe('store/calendarObjectInstance edit modes', () => {
 			await store.saveCalendarObjectInstance({ calendarId: 'personal' })
 
 			expect(store.finishEdit()).toBe(false)
+		})
+	})
+
+	describe('getCalendarObjectInstanceByObjectIdAndRecurrenceId', () => {
+		it('opens the same occurrence again after its editor was left in an edit mode', async () => {
+			const { store, calendarObject } = openOccurrence(SECOND_OCCURRENCE)
+			store.beginEdit({ mode: 'occurrence', ...notAttendee })
+			vi.spyOn(useCalendarsStore(), 'getEventByObjectId').mockResolvedValue(calendarObject)
+
+			await store.getCalendarObjectInstanceByObjectIdAndRecurrenceId({
+				objectId: calendarObject.id,
+				recurrenceId: SECOND_OCCURRENCE,
+			})
+
+			expect(store.editMode).toBeNull()
+			expect(() => store.beginEdit({ mode: 'occurrence', ...notAttendee })).not.toThrow()
+		})
+
+		it('keeps the open occurrence while no edit mode was chosen', async () => {
+			const { store, calendarObject } = openOccurrence(SECOND_OCCURRENCE)
+			const eventComponent = store.calendarObjectInstance.eventComponent
+			const getEventByObjectId = vi.spyOn(useCalendarsStore(), 'getEventByObjectId')
+
+			await store.getCalendarObjectInstanceByObjectIdAndRecurrenceId({
+				objectId: calendarObject.id,
+				recurrenceId: SECOND_OCCURRENCE,
+			})
+
+			expect(getEventByObjectId).not.toHaveBeenCalled()
+			expect(store.calendarObjectInstance.eventComponent).toBe(eventComponent)
 		})
 	})
 
