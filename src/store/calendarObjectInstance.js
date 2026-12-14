@@ -112,6 +112,7 @@ export default defineStore('calendarObjectInstance', {
 		},
 
 		resetCalendarObjectInstanceObjectIdAndRecurrenceId() {
+			this.discardUnfinishedEdit()
 			this.isNew = false
 			this.calendarObject = null
 			this.calendarObjectInstance = null
@@ -1348,6 +1349,7 @@ export default defineStore('calendarObjectInstance', {
 				return
 			}
 
+			this.discardUnfinishedEdit()
 			const recurrenceIdDate = new Date(recurrenceId * 1000)
 			const calendarObject = await calendarsStore.getEventByObjectId({ objectId })
 			const eventComponent = getObjectAtRecurrenceId(calendarObject, recurrenceIdDate)
@@ -1386,6 +1388,7 @@ export default defineStore('calendarObjectInstance', {
 				return
 			}
 
+			this.discardUnfinishedEdit()
 			const calendarObject = await calendarObjectsStore.createNewEvent({
 				start,
 				end,
@@ -1507,6 +1510,20 @@ export default defineStore('calendarObjectInstance', {
 			}
 
 			this.editMode = mode
+		},
+
+		/**
+		 * Resets the calendar-object to its server state when it was edited but neither saved nor cancelled.
+		 * The series mode edits the cached calendar-object directly, so its changes would otherwise
+		 * end up in the next save of any of its occurrences.
+		 */
+		discardUnfinishedEdit() {
+			if (this.calendarObject === null || this.editMode === null || !this.calendarObjectInstance.eventComponent.isDirty()) {
+				return
+			}
+
+			const calendarObjectsStore = useCalendarObjectsStore()
+			calendarObjectsStore.resetCalendarObjectToDavMutation({ calendarObject: this.calendarObject })
 		},
 
 		/**
@@ -1634,6 +1651,7 @@ export default defineStore('calendarObjectInstance', {
 			})
 			const eventComponent = getObjectAtRecurrenceId(calendarObject, startDate.jsDate)
 			copyCalendarObjectInstanceIntoEventComponent(oldCalendarObjectInstance, eventComponent)
+			this.discardUnfinishedEdit()
 			const calendarObjectInstance = mapEventComponentToEventObject(eventComponent)
 
 			this.setCalendarObjectInstanceForNewEvent({

@@ -44,6 +44,7 @@ const SERIES_ICS = [
 const FIRST_OCCURRENCE = Date.UTC(2026, 8, 7, 10) / 1000
 const SECOND_OCCURRENCE = Date.UTC(2026, 8, 14, 10) / 1000
 const EXCEPTION_OCCURRENCE = Date.UTC(2026, 8, 21, 10) / 1000
+const FOURTH_OCCURRENCE = Date.UTC(2026, 8, 28, 10) / 1000
 
 const notAttendee = { isReadOnly: false, isViewedByAttendee: false }
 
@@ -77,6 +78,37 @@ function openOccurrence(recurrenceId: number) {
 		recurrenceId,
 	})
 	return { store, calendarObject }
+}
+
+/**
+ * Stores the calendar-object as fetched from the server, so it can be reset to its server state
+ *
+ * @param calendarObject Calendar-object model
+ */
+function registerAsFetched(calendarObject) {
+	calendarObject.dav = { data: SERIES_ICS }
+	useCalendarObjectsStore().calendarObjects[calendarObject.id] = calendarObject
+}
+
+/**
+ * Starts editing the series from its second occurrence and renames it without saving
+ *
+ * @return The store and the calendar-object
+ */
+function renameSeriesWithoutSaving() {
+	const { store, calendarObject } = openOccurrence(SECOND_OCCURRENCE)
+	registerAsFetched(calendarObject)
+	store.beginEdit({ mode: 'series', ...notAttendee })
+	store.calendarObjectInstance.eventComponent.title = 'Unsaved title'
+	return { store, calendarObject }
+}
+
+/**
+ * @param calendarObject Calendar-object model
+ * @return The title of the base component of the series
+ */
+function getSeriesTitle(calendarObject) {
+	return getComponents(calendarObject).find((component) => !component.hasProperty('RECURRENCE-ID')).title
 }
 
 /**
@@ -381,6 +413,52 @@ describe('store/calendarObjectInstance edit modes', () => {
 
 			expect(getEventByObjectId).not.toHaveBeenCalled()
 			expect(store.calendarObjectInstance.eventComponent).toBe(eventComponent)
+		})
+	})
+
+	describe('unfinished edits', () => {
+		it('discards an unsaved series edit when another occurrence is opened', async () => {
+			const { store, calendarObject } = renameSeriesWithoutSaving()
+			vi.spyOn(useCalendarsStore(), 'getEventByObjectId').mockResolvedValue(calendarObject)
+
+			await store.getCalendarObjectInstanceByObjectIdAndRecurrenceId({
+				objectId: calendarObject.id,
+				recurrenceId: FOURTH_OCCURRENCE,
+			})
+			store.beginEdit({ mode: 'occurrence', ...notAttendee })
+			store.calendarObjectInstance.eventComponent.location = 'Room 2'
+			await store.saveCalendarObjectInstance({ calendarId: 'personal' })
+
+			expect(store.calendarObjectInstance.eventComponent.title).toBe('Series')
+			expect(getSeriesTitle(calendarObject)).toBe('Series')
+		})
+
+		it('discards an unsaved series edit after duplicating it', async () => {
+			const { store, calendarObject } = renameSeriesWithoutSaving()
+			vi.spyOn(calendarObjectsStore, 'createNewEvent').mockResolvedValue({ ...parseCalendarObject(), id: 'object-2', existsOnServer: false })
+
+			await store.duplicateCalendarObjectInstance({ calendarId: 'personal' })
+
+			expect(store.isNew).toBe(true)
+			expect(getSeriesTitle(calendarObject)).toBe('Series')
+		})
+
+		it('discards an unsaved series edit when the editor is closed', () => {
+			const { store, calendarObject } = renameSeriesWithoutSaving()
+
+			store.resetCalendarObjectInstanceObjectIdAndRecurrenceId()
+
+			expect(getSeriesTitle(calendarObject)).toBe('Series')
+		})
+
+		it('keeps the calendar-object while viewing an occurrence', () => {
+			const { store, calendarObject } = openOccurrence(SECOND_OCCURRENCE)
+			registerAsFetched(calendarObject)
+			const calendarComponent = calendarObject.calendarComponent
+
+			store.resetCalendarObjectInstanceObjectIdAndRecurrenceId()
+
+			expect(calendarObject.calendarComponent).toBe(calendarComponent)
 		})
 	})
 
