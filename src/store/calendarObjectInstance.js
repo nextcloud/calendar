@@ -1334,7 +1334,8 @@ export default defineStore('calendarObjectInstance', {
 			recurrenceId,
 		}) {
 			const calendarsStore = useCalendarsStore()
-			if (this.existingEvent.objectId === objectId && this.existingEvent.recurrenceId === recurrenceId) {
+			// An editor left without closing it keeps its edit mode, so the instance is loaded anew
+			if (this.existingEvent.objectId === objectId && this.existingEvent.recurrenceId === recurrenceId && this.editMode === null) {
 				return
 			}
 
