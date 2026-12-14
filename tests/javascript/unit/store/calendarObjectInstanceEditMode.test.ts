@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { DurationValue, getParserManager } from '@nextcloud/calendar-js'
+import { getParserManager } from '@nextcloud/calendar-js'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
@@ -186,19 +186,31 @@ describe('store/calendarObjectInstance edit modes', () => {
 			expect(calendarObjectsStore.moveCalendarObject).not.toHaveBeenCalled()
 		})
 
-		it('keeps exceptions when the series is shifted in time', async () => {
+		it('keeps exceptions when the start of the series is changed in the editor', async () => {
 			const { store, calendarObject } = openOccurrence(SECOND_OCCURRENCE)
 			store.beginEdit({ mode: 'series', ...notAttendee })
-			const masterComponent = store.calendarObjectInstance.eventComponent
 
-			const startDate = masterComponent.startDate.clone()
-			startDate.addDuration(DurationValue.fromSeconds(30 * 60))
-			masterComponent.startDate = startDate
+			// The editor passes dates in the local timezone
+			store.changeStartDateMutation({ startDate: new Date(2026, 8, 7, 10, 30) })
+
+			expect(store.getOrphanedRecurrenceExceptions()).toEqual([])
 			await store.saveCalendarObjectInstance({ calendarId: 'personal' })
 
 			const exception = getComponents(calendarObject).find((component) => component.hasProperty('RECURRENCE-ID'))
 			expect(exception.title).toBe('Moved occurrence')
 			expect(exception.recurrenceId.unixTime).toBe(EXCEPTION_OCCURRENCE + 30 * 60)
+			expect(exception.startDate.unixTime).toBe(Date.UTC(2026, 8, 21, 12) / 1000)
+		})
+
+		it('keeps the exceptions of the series when the start of an occurrence is changed', async () => {
+			const { store, calendarObject } = openOccurrence(SECOND_OCCURRENCE)
+			store.beginEdit({ mode: 'occurrence', ...notAttendee })
+
+			store.changeStartDateMutation({ startDate: new Date(2026, 8, 14, 10, 30) })
+			await store.saveCalendarObjectInstance({ calendarId: 'personal' })
+
+			const exceptions = getComponents(calendarObject).filter((component) => component.hasProperty('RECURRENCE-ID'))
+			expect(exceptions.map((exception) => exception.recurrenceId.unixTime)).toEqual([EXCEPTION_OCCURRENCE, SECOND_OCCURRENCE])
 		})
 
 		it('removes exceptions the changed recurrence rule no longer generates', async () => {

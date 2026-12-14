@@ -141,12 +141,21 @@ export default defineStore('calendarObjectInstance', {
 		changeStartDateMutation({
 			startDate,
 		}) {
+			const oldStartDate = this.calendarObjectInstance.eventComponent.startDate.clone()
+
 			this.calendarObjectInstance.eventComponent.startDate.year = startDate.getFullYear()
 			this.calendarObjectInstance.eventComponent.startDate.month = startDate.getMonth() + 1
 			this.calendarObjectInstance.eventComponent.startDate.day = startDate.getDate()
 			this.calendarObjectInstance.eventComponent.startDate.hour = startDate.getHours()
 			this.calendarObjectInstance.eventComponent.startDate.minute = startDate.getMinutes()
 			this.calendarObjectInstance.eventComponent.startDate.second = 0
+
+			// Changing the start in place bypasses calendar-js, which moves the recurrence-exceptions,
+			// exclusion-dates and end of a series along with its start
+			const eventComponent = this.calendarObjectInstance.eventComponent
+			if (eventComponent.isMasterItem() && eventComponent.isRecurring()) {
+				eventComponent.recurrenceManager.updateStartDateOfMasterItem(eventComponent.startDate, oldStartDate)
+			}
 
 			const isAllDay = this.calendarObjectInstance.eventComponent.isAllDay()
 			const endDateObj = this.calendarObjectInstance.eventComponent.endDate.clone()
