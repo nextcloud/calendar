@@ -347,13 +347,20 @@ export default {
 				return ''
 			}
 
-			return this.t('calendar', '{confirmedCount} confirmed, {waitingCount} awaiting response', {
-				confirmedCount: this.invitees
-					.filter((attendee) => attendee.participationStatus === 'ACCEPTED')
-					.length + 1, // +1 for organizer
-				waitingCount: this.invitees
-					.filter((attendee) => attendee.participationStatus === 'NEEDS-ACTION').length,
-			})
+			const confirmedCount = this.invitees
+				.filter((attendee) => attendee.participationStatus === 'ACCEPTED')
+				.length + 1 // +1 for organizer
+			const waitingCount = this.invitees
+				.filter((attendee) => attendee.participationStatus === 'NEEDS-ACTION')
+				.length
+
+			// TRANSLATORS Summary of attendee responses, e.g. "3 confirmed, 1 awaiting response". {confirmed} and {waiting} are the translated counters below
+			return this.t('calendar', '{confirmed}, {waiting}', {
+				// TRANSLATORS Number of attendees who accepted the invitation
+				confirmed: this.n('calendar', '%n confirmed', '%n confirmed', confirmedCount),
+				// TRANSLATORS Number of attendees who have not responded to the invitation yet
+				waiting: this.n('calendar', '%n awaiting response', '%n awaiting response', waitingCount),
+			}, undefined, { escape: false })
 		},
 
 		selectedOrganizer() {
