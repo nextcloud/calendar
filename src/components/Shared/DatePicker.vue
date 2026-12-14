@@ -64,31 +64,34 @@ export default {
 	},
 
 	computed: {
+		// TODO: Remove the DAV date-limit fallbacks once the minimum supported Nextcloud version is 36.
 		...mapStores(useDavRestrictionsStore),
 		/**
 		 * The earliest date a user is allowed to pick in the timezone
 		 *
-		 * @return {Date}
+		 * @return {Date|null}
 		 */
 		minimumDate() {
 			if (!this.min && this.type === 'time') {
 				return null
 			}
 
-			return this.min || new Date(this.davRestrictionsStore.minimumDate)
+			const minimumDate = this.davRestrictionsStore.minimumDate
+			return this.min || (minimumDate ? new Date(minimumDate) : null)
 		},
 
 		/**
 		 * The latest date a user is allowed to pick in the timezone
 		 *
-		 * @return {Date}
+		 * @return {Date|null}
 		 */
 		maximumDate() {
 			if (!this.max && this.type === 'time') {
 				return null
 			}
 
-			return this.max || new Date(this.davRestrictionsStore.maximumDate)
+			const maximumDate = this.davRestrictionsStore.maximumDate
+			return this.max || (maximumDate ? new Date(maximumDate) : null)
 		},
 	},
 
@@ -130,7 +133,8 @@ export default {
 				return false
 			}
 
-			return date < this.minimumDate || date > this.maximumDate
+			return (this.minimumDate !== null && date < this.minimumDate)
+				|| (this.maximumDate !== null && date > this.maximumDate)
 		},
 	},
 }
