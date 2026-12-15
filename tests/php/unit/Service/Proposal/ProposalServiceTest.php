@@ -42,10 +42,13 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IMailer;
+use OCP\Mail\IMessage;
 use OCP\Mail\Provider\IManager as IMailManager;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\Notification\INotification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Sabre\DAV\ICollection;
@@ -434,6 +437,106 @@ class ProposalServiceTest extends TestCase {
 		$this->calendarManager->expects($this->any())->method('getCalendarsForPrincipal')->willReturn([$calendar]);
 
 		$this->service->destroyProposal($this->user, 1);
+	}
+
+	public function testCanceledProposalEmailHasNoRespondButton(): void {
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->arrangeDestroyWithOneExternalParticipant($template);
+		$buttons = [];
+		$template->method('addBodyButton')
+			->willReturnCallback(function (string $text) use (&$buttons): void {
+				$buttons[] = $text;
+			});
+
+		$this->service->destroyProposal($this->user, 1);
+
+		$this->assertSame([], $buttons);
+	}
+
+	public function testCanceledProposalEmailStillIdentifiesTheMeeting(): void {
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->arrangeDestroyWithOneExternalParticipant($template);
+		$listedLabels = [];
+		$template->method('addBodyListItem')
+			->willReturnCallback(function (string $text, string $label) use (&$listedLabels): void {
+				$listedLabels[] = $label;
+			});
+
+		$this->service->destroyProposal($this->user, 1);
+
+		$this->assertContains('Description:', $listedLabels);
+		$this->assertContains('Location:', $listedLabels);
+		$this->assertContains('Duration:', $listedLabels);
+		$this->assertContains('Dates:', $listedLabels);
+	}
+
+	public static function proposedAndUpdatedEmailReasons(): array {
+		return [
+			'proposed' => ['C'],
+			'updated' => ['M'],
+		];
+	}
+
+	#[DataProvider('proposedAndUpdatedEmailReasons')]
+	public function testProposedOrUpdatedProposalEmailHasRespondButtonDurationAndDates(string $reason): void {
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->arrangeDestroyWithOneExternalParticipant($template);
+		$buttons = [];
+		$template->method('addBodyButton')
+			->willReturnCallback(function (string $text) use (&$buttons): void {
+				$buttons[] = $text;
+			});
+		$listedLabels = [];
+		$template->method('addBodyListItem')
+			->willReturnCallback(function (string $text, string $label) use (&$listedLabels): void {
+				$listedLabels[] = $label;
+			});
+		$proposal = $this->service->fetchProposal($this->user, 1);
+		$participant = $proposal->getParticipants()[0];
+
+		// Reflection: the public create and modify methods also write calendar blockers, which needs a real DAV server.
+		$send = new \ReflectionMethod($this->service, 'sendEmailNotifications');
+		$send->invoke($this->service, $this->user, $proposal, $participant, $reason);
+
+		$this->assertContains('Respond', $buttons);
+		$this->assertContains('Duration:', $listedLabels);
+		$this->assertContains('Dates:', $listedLabels);
+	}
+
+	private function arrangeDestroyWithOneExternalParticipant(IEMailTemplate|MockObject $template): void {
+		$proposalEntry = $this->createProposalEntry(1, 'Test Proposal');
+		$proposalEntry->setDuration(30);
+		$proposalEntry->setDescription('Agenda');
+		$proposalEntry->setLocation('Room 1');
+		$dateEntry = new ProposalDateEntry();
+		$dateEntry->setId(10);
+		$dateEntry->setPid(1);
+		$dateEntry->setUid('testuser');
+		$dateEntry->setDate((new \DateTimeImmutable('+1 day'))->getTimestamp());
+		$participantEntry = $this->createParticipantEntry(20, 1, 'alice@example.com', 'tok20');
+		$participantEntry->setName('Alice');
+		$participantEntry->setAttendance('R');
+		$participantEntry->setStatus('P');
+		$participantEntry->setRealm('E');
+
+		$this->proposalMapper->method('fetchById')->willReturn($proposalEntry);
+		$this->proposalParticipantMapper->method('fetchByProposalId')->willReturn([$participantEntry]);
+		$this->proposalDateMapper->method('fetchByProposalId')->willReturn([$dateEntry]);
+		$this->proposalVoteMapper->method('fetchByProposalId')->willReturn([]);
+
+		$calendar = $this->createMock(ICreateFromString::class);
+		$calendar->method('isDeleted')->willReturn(false);
+		$calendar->method('getUri')->willReturn('test-calendar-uri');
+		$calendar->method('search')->willReturn([]);
+		$this->calendarManager->method('getPrimaryCalendar')->willReturn($calendar);
+		$this->calendarManager->method('getCalendarsForPrincipal')->willReturn([$calendar]);
+
+		$this->l10n->method('t')->willReturnCallback(
+			fn (string $text, array $parameters = []): string => vsprintf($text, $parameters)
+		);
+		$this->l10n->method('l')->willReturn('formatted');
+		$this->systemMailManager->method('createEMailTemplate')->willReturn($template);
+		$this->systemMailManager->method('createMessage')->willReturn($this->createMock(IMessage::class));
 	}
 
 	public function testDestroyProposalNotFound(): void {
