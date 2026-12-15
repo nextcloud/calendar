@@ -394,7 +394,6 @@ OC.L10N.register(
     "Copy name and email address" : "Ism va elektron pochta manzilini nusxalash",
     "Send email to {email}" : "Elektron pochta xabarini {email} ga yuboring",
     "No attendees yet" : "Hozircha ishtirokchilar yoʻq",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} tasdiqlandi, {waitingCount} javob kutmoqda",
     "Please add at least one attendee to use the \"Find a time\" feature." : "“Vaqt topish” funksiyasidan foydalanish uchun kamida bitta ishtirokchi qo‘shing.",
     "Status" : "Holat",
     "Chairperson" : "Rais",

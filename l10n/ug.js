@@ -384,7 +384,6 @@ OC.L10N.register(
     "Failed to set the participation status to tentative." : "قاتنىشىش ھالىتىنى ۋاقتىنچە بەلگىلىيەلمىدى.",
     "Copied to clipboard" : "چاپلاش تاختىسىغا كۆچۈرۈلدى",
     "No attendees yet" : "ھازىرغىچە قاتناشقۇچىلار يوق",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} جەزىملەشتۈرۈلدى، {waitingCount} جاۋاپ ساقلاۋاتىدۇ",
     "Please add at least one attendee to use the \"Find a time\" feature." : "\"ۋاقىت ئىزدە\" ئىقتىدارىنى ئىشلىتىش ئۈچۈن ئەڭ كەمدە بىر قاتناشقۇچى تاللاڭ.",
     "Status" : "ھالەت",
     "Role" : "رولى",

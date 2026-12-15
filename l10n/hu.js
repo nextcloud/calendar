@@ -479,7 +479,6 @@ OC.L10N.register(
     "Copy name and email address" : "Név és e-mail-cím másolása",
     "Send email to {email}" : "E-mail küldése ide: {email}",
     "No attendees yet" : "Még nincs résztvevő",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} megerősítve, {waitingCount} válaszra vár",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Az „Idő keresése” funkcióhoz adjon hozzá legalább egy résztvevőt.",
     "Status" : "Állapot",
     "Role" : "Szerepkör",

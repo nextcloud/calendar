@@ -469,7 +469,6 @@ OC.L10N.register(
     "Copy name and email address" : "کپی نام و آدرس ایمیل",
     "Send email to {email}" : "ارسال ایمیل به {email}",
     "No attendees yet" : "هنوز شرکت‌کننده‌ای وجود ندارد",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} تایید شده، {waitingCount} در انتظار پاسخ",
     "Please add at least one attendee to use the \"Find a time\" feature." : "لطفاً حداقل یک شرکت‌کننده اضافه کنید تا از ویژگی «پیدا کردن زمان» استفاده کنید.",
     "Status" : "وضعیت",
     "Role" : "نقش",

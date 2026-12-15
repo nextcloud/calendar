@@ -504,7 +504,6 @@
     "Copy name and email address" : "複製名字與電郵地址",
     "Send email to {email}" : "傳送電子郵件至 {email}",
     "No attendees yet" : "還沒有任何參與者",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} 個已確認，{waitingCount} 個正在等待回應",
     "Please add at least one attendee to use the \"Find a time\" feature." : "請至少添加一位與會者以使用「尋找時間」功能。",
     "Status" : "狀態",
     "Role" : "角色",

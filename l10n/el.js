@@ -467,7 +467,6 @@ OC.L10N.register(
     "Copy name and email address" : "Αντιγραφή ονόματος και διεύθυνσης email",
     "Send email to {email}" : "Αποστολή email στο {email}",
     "No attendees yet" : "Δεν υπάρχουν ακόμη συμμετέχοντες",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} επιβεβαιώθηκαν, {waitingCount} σε αναμονή απάντησης",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Παρακαλούμε προσθέστε τουλάχιστον έναν συμμετέχοντα για να χρησιμοποιήσετε τη λειτουργία \"Εύρεση ώρας\".",
     "Status" : "Κατάσταση",
     "Role" : "Ρόλος",

@@ -377,7 +377,6 @@ OC.L10N.register(
     "Failed to set the participation status to tentative." : "Failed to set the participation status to tentative.",
     "Copied to clipboard" : "ສໍາເນົາຄລິບ",
     "No attendees yet" : "No attendees yet",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} confirmed, {waitingCount} awaiting response",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Please add at least one attendee to use the \"Find a time\" feature.",
     "Status" : "Status",
     "Role" : "ບົດບາດ",

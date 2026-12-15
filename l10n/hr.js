@@ -402,7 +402,6 @@ OC.L10N.register(
     "Copy name and email address" : "Kopiraj ime i adresu e-pošte",
     "Send email to {email}" : "Pošalji poruku e-pošte {email}",
     "No attendees yet" : "Još nema sudionika",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} potvrđeno, {waitingCount} čeka odgovor",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Dodajte barem jednog sudionika kako biste koristili značajku \"Pronađi termin\".",
     "Status" : "Status",
     "Role" : "Uloga",
