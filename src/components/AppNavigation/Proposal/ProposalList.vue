@@ -83,12 +83,6 @@
 				</template>
 			</NcAppNavigationItem>
 		</template>
-		<NcDialog
-			:open="showDeleteDialog"
-			:name="t('calendar', 'Delete proposal')"
-			:message="deleteDialogMessage"
-			:buttons="deleteDialogButtons"
-			@update:open="showDeleteDialog = $event" />
 	</div>
 </template>
 
@@ -113,7 +107,7 @@ import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
+import { useDialog } from '@/composables/useDialog'
 import usePrincipalStore from '@/store/principals'
 // types, object and stores
 import useProposalStore from '@/store/proposalStore'
@@ -121,31 +115,12 @@ import { ProposalParticipantStatus } from '@/types/proposals/proposalEnums'
 
 const principalStore = usePrincipalStore()
 const proposalStore = useProposalStore()
+const { confirm } = useDialog()
 
 const storedProposals = ref<Proposal[]>([])
-const showDeleteDialog = ref(false)
-const pendingDeleteProposal = ref<Proposal | null>(null)
 
 const userHasEmailAddress = computed(() => (principalStore?.getCurrentUserPrincipal?.emailAddress?.length ?? 0) > 0)
 const userSettingsUrl = generateUrl('settings/user', {}, { baseURL: getBaseUrl() })
-
-const deleteDialogMessage = computed(() => {
-	const title = pendingDeleteProposal.value?.title ?? t('calendar', 'No title')
-	return t('calendar', 'Are you sure you want to delete "{title}"?', { title })
-})
-
-const deleteDialogButtons = computed(() => [
-	{
-		label: t('calendar', 'Delete'),
-		variant: 'secondary',
-		callback: () => destroyProposal(),
-	},
-	{
-		label: t('calendar', 'Cancel'),
-		variant: 'primary',
-		callback: () => { showDeleteDialog.value = false },
-	},
-])
 
 function onProposalView(proposal: Proposal): void {
 	proposalStore.showModal('view', proposal)
@@ -159,16 +134,14 @@ function onProposalModify(proposal: Proposal): void {
 	proposalStore.showModal('modify', proposal)
 }
 
-function onProposalDestroy(proposal: Proposal): void {
-	pendingDeleteProposal.value = proposal
-	showDeleteDialog.value = true
-}
-
-async function destroyProposal(): Promise<void> {
-	const proposal = pendingDeleteProposal.value
-	pendingDeleteProposal.value = null
-	showDeleteDialog.value = false
-	if (!proposal) {
+async function onProposalDestroy(proposal: Proposal): Promise<void> {
+	const confirmed = await confirm({
+		name: t('calendar', 'Delete proposal'),
+		message: t('calendar', 'Are you sure you want to delete "{title}"?', { title: proposal.title ?? t('calendar', 'No title') }),
+		confirmLabel: t('calendar', 'Delete'),
+		confirmVariant: 'error',
+	})
+	if (!confirmed) {
 		return
 	}
 	try {

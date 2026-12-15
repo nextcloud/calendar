@@ -11,6 +11,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { parseXML } from 'webdav'
 import AttachmentsList from '@/components/Editor/Attachments/AttachmentsList.vue'
+import { useDialog } from '@/composables/useDialog'
 import { getFileInfo, uploadLocalAttachment } from '@/services/attachmentService.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import usePrincipalsStore from '@/store/principals.js'
@@ -39,6 +40,7 @@ vi.mock('@/services/attachmentService.js', () => ({
 }))
 
 describe('components/Editor/Attachments/AttachmentsList', () => {
+	const { dialogCurrent, answerDialog, closeDialog } = useDialog()
 	let store: ReturnType<typeof useCalendarObjectInstanceStore>
 	let settingsStore: ReturnType<typeof useSettingsStore>
 	const currentUserDav = { userId: 'me' }
@@ -57,12 +59,6 @@ describe('components/Editor/Attachments/AttachmentsList', () => {
 			global: {
 				stubs: {
 					NcActions: { template: '<div><slot /></div>' },
-					NcDialog: {
-						name: 'NcDialog',
-						props: ['name', 'buttons', 'open'],
-						emits: ['update:open'],
-						template: '<div class="dialog"><slot /></div>',
-					},
 				},
 			},
 		})
@@ -103,6 +99,7 @@ describe('components/Editor/Attachments/AttachmentsList', () => {
 	})
 
 	afterEach(() => {
+		closeDialog()
 		vi.unstubAllGlobals()
 	})
 
@@ -224,11 +221,11 @@ describe('components/Editor/Attachments/AttachmentsList', () => {
 
 		await wrapper.findAllComponents(NcListItem)[0].vm.$emit('click')
 
-		const dialog = wrapper.findComponent({ name: 'NcDialog' })
-		expect(dialog.text()).toBe(`You are about to navigate to ${window.location.origin}/f/12. Are you sure to proceed?`)
+		expect(dialogCurrent.value?.options.message).toBe(`You are about to navigate to ${window.location.origin}/f/12. Are you sure to proceed?`)
 		expect(open).not.toHaveBeenCalled()
 
-		dialog.props('buttons')[1].callback()
+		answerDialog('confirm')
+		await flushPromises()
 		expect(open).toHaveBeenCalledWith(`${window.location.origin}/f/12`, '_blank', 'noopener noreferrer')
 	})
 
@@ -237,18 +234,19 @@ describe('components/Editor/Attachments/AttachmentsList', () => {
 
 		await wrapper.findAllComponents(NcListItem)[1].vm.$emit('click')
 
-		expect(wrapper.findComponent({ name: 'NcDialog' }).text())
+		expect(dialogCurrent.value?.options.message)
 			.toBe('You are about to navigate to example.com. Are you sure to proceed? Link: https://example.com/photos')
 	})
 
-	it('closes the confirmation when cancelled', async () => {
+	it('does not open the attachment when cancelled', async () => {
+		const open = vi.spyOn(window, 'open').mockImplementation(() => null)
 		const wrapper = mountList()
 		await wrapper.findAllComponents(NcListItem)[1].vm.$emit('click')
 
-		wrapper.findComponent({ name: 'NcDialog' }).props('buttons')[0].callback()
+		answerDialog('cancel')
 		await flushPromises()
 
-		expect(wrapper.findComponent({ name: 'NcDialog' }).exists()).toBe(false)
+		expect(open).not.toHaveBeenCalled()
 	})
 
 	it('refuses to open an invalid link', async () => {
@@ -257,7 +255,7 @@ describe('components/Editor/Attachments/AttachmentsList', () => {
 
 		await wrapper.findComponent(NcListItem).vm.$emit('click')
 
-		expect(wrapper.findComponent({ name: 'NcDialog' }).exists()).toBe(false)
+		expect(dialogCurrent.value).toBeNull()
 	})
 
 	it('shows the attachments as chips when compact', async () => {
@@ -274,7 +272,7 @@ describe('components/Editor/Attachments/AttachmentsList', () => {
 
 		chips[1].vm.$emit('click')
 		await flushPromises()
-		expect(wrapper.findComponent({ name: 'NcDialog' }).exists()).toBe(true)
+		expect(dialogCurrent.value).not.toBeNull()
 	})
 
 	it('shows nothing when compact without attachments', () => {

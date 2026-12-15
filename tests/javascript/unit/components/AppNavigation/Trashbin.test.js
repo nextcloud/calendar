@@ -5,6 +5,7 @@
 import { translate, translatePlural } from '@nextcloud/l10n'
 import { mount } from '@vue/test-utils'
 import Trashbin from '@/components/AppNavigation/CalendarList/Trashbin.vue'
+import { useDialog } from '@/composables/useDialog'
 import useCalendarsStore from '@/store/calendars.js'
 
 vi.mock('@/store/calendars.js', () => {
@@ -129,8 +130,6 @@ describe('components/AppNavigation/CalendarList/Trashbin', () => {
 	})
 
 	it('allows emptying writable items without the read-only hint', async () => {
-		const confirm = vi.fn()
-		vi.stubGlobal('OC', { dialogs: { confirm } })
 		const wrapper = mountOpenTrashbin([deletedObject({
 			isSharedWithMe: false,
 			readOnly: false,
@@ -143,6 +142,51 @@ describe('components/AppNavigation/CalendarList/Trashbin', () => {
 
 		expect(wrapper.text()).not.toContain('shared with you as read-only')
 		expect(findEmptyButton(wrapper).attributes('disabled')).toBeUndefined()
-		expect(confirm).toHaveBeenCalledTimes(1)
+
+		const { dialogCurrent, answerDialog, closeDialog } = useDialog()
+		expect(dialogCurrent.value?.options.name).toBe('Empty trash bin')
+		answerDialog()
+		closeDialog()
+	})
+
+	describe('onEmptyTrashBin', () => {
+		/**
+		 * @return {object} Trash bin with one deletable and one protected item
+		 */
+		function trashbin() {
+			vi.stubGlobal('t', translate)
+			return {
+				items: [
+					{ url: 'deletable', canDelete: true },
+					{ url: 'protected', canDelete: false },
+				],
+				onDeletePermanently: vi.fn(),
+			}
+		}
+
+		it('deletes every deletable item once the user confirms', async () => {
+			const vm = trashbin()
+			const { answerDialog, closeDialog } = useDialog()
+
+			const emptied = Trashbin.methods.onEmptyTrashBin.call(vm)
+			answerDialog('confirm')
+			closeDialog()
+			await emptied
+
+			expect(vm.onDeletePermanently).toHaveBeenCalledTimes(1)
+			expect(vm.onDeletePermanently).toHaveBeenCalledWith(vm.items[0])
+		})
+
+		it('deletes nothing when the user cancels', async () => {
+			const vm = trashbin()
+			const { answerDialog, closeDialog } = useDialog()
+
+			const emptied = Trashbin.methods.onEmptyTrashBin.call(vm)
+			answerDialog()
+			closeDialog()
+			await emptied
+
+			expect(vm.onDeletePermanently).not.toHaveBeenCalled()
+		})
 	})
 })

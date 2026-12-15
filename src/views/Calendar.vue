@@ -15,6 +15,7 @@
 		<EmptyCalendar v-else />
 
 		<EditSimple v-if="showWidgetEventDetails" :isWidget="true" />
+		<CalendarDialog />
 	</div>
 
 	<NcContent v-else appName="calendar" :class="classNames">
@@ -89,6 +90,7 @@
 		</NcAppSidebar>
 		<!-- Edit modal -->
 		<router-view :key="$route.fullPath" />
+		<CalendarDialog />
 	</NcContent>
 </template>
 
@@ -119,6 +121,7 @@ import Settings from '@/components/AppNavigation/Settings.vue'
 import UnscheduledTasksList from '@/components/AppNavigation/UnscheduledTasksList.vue'
 import CalendarGrid from '@/components/CalendarGrid.vue'
 import EmptyCalendar from '@/components/EmptyCalendar.vue'
+import CalendarDialog from '@/components/Shared/CalendarDialog.vue'
 import EditSimple from '@/views/EditSimple.vue'
 import ProposalEditor from '@/views/Proposal/ProposalEditor.vue'
 import eventClick from '@/fullcalendar/interaction/eventClick.js'
@@ -175,6 +178,7 @@ export default {
 		NcAppSidebarTab,
 		ProposalEditor,
 		ProposalList,
+		CalendarDialog,
 	},
 
 	props: {
