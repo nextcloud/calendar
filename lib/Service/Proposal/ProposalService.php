@@ -556,6 +556,11 @@ class ProposalService {
 				$this->urlGenerator->linkToRouteAbsolute('Calendar.ProposalPublic.index', ['token' => $recipientToken])
 			);
 		}
+		// title
+		$title = $proposal->getTitle();
+		if (!empty($title)) {
+			$template->addBodyListItem($title, $this->l10n->t('Title:'));
+		}
 		// description
 		if (!empty($proposal->getDescription())) {
 			$template->addBodyListItem($proposal->getDescription(), $this->l10n->t('Description:'));
