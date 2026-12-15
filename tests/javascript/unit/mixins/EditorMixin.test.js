@@ -99,6 +99,21 @@ describe('mixins/EditorMixin test suite', () => {
 			expect(EditorMixin.computed.isViewedByAttendee.call(vm)).toBe(true)
 		})
 
+		it.each([
+			['mailto:user%2bwork@example.com', 'mailto:user+work@example.com'],
+			['mailto:user%work@example.com', 'mailto:user%work@example.com'],
+		])('matches the DAV alias %s to the invited attendee', (alias, attendee) => {
+			const vm = editor('mailto:organizer@example.com', [attendee], undefined, [alias])
+
+			expect(vm.userAsAttendee).toBe(vm.calendarObjectInstance.attendees[0])
+		})
+
+		it('keeps RSVP hidden for an organizer with a percent-encoded DAV alias', () => {
+			const vm = editor('mailto:user+work@example.com', ['mailto:user@example.com'], undefined, ['mailto:user%2bwork@example.com'])
+
+			expect(vm.userAsAttendee).toBeNull()
+		})
+
 		it('preserves the primary attendee when both addresses are invited', () => {
 			const vm = editor('mailto:organizer@example.com', ['mailto:user@brand.example', 'mailto:user@example.com'], undefined, ['mailto:user@brand.example'])
 
