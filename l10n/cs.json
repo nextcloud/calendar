@@ -421,7 +421,6 @@
     "Copy name and email address" : "Zkopírovat jméno a e-mailovou adresu",
     "Send email to {email}" : "Odeslat e-mail na {email}",
     "No attendees yet" : "Zatím žádní účastníci",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} potvrdili, u {waitingCount} se čeká na odezvu",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Aby bylo možné použít funkci „Najít čas“, je třeba přidat alespoň jednoho účastníka.",
     "Status" : "Stav",
     "Role" : "Role",

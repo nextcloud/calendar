@@ -467,7 +467,6 @@ OC.L10N.register(
     "Copy name and email address" : "名前とメールアドレスをコピー",
     "Send email to {email}" : "{email}にメールを送信",
     "No attendees yet" : "出席者はまだいません",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount}人確定、{waitingCount}人返答待ち",
     "Please add at least one attendee to use the \"Find a time\" feature." : "「時間を見つける」機能を使用するには、少なくとも1人の出席者を追加してください。",
     "Status" : "ステータス",
     "Role" : "ロール",

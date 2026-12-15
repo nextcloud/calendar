@@ -506,7 +506,6 @@ OC.L10N.register(
     "Copy name and email address" : "Naam en e-mailadres kopiëren",
     "Send email to {email}" : "E-mail naar {email} versturen",
     "No attendees yet" : "Nog geen deelnemers",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} bevestigd, {waitingCount} wacht op antwoord",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Voeg minimaal één deelnemer toe om de functie \"Vind een tijdstip\" te gebruiken.",
     "Status" : "Status",
     "Role" : "Rol",

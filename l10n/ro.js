@@ -481,7 +481,6 @@ OC.L10N.register(
     "Copy name and email address" : "Copiază numele și adresa de e-mail",
     "Send email to {email}" : "Trimite un e-mail la {email}",
     "No attendees yet" : "Încă nu există participanți",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} confirmați, {waitingCount} așteaptă răspunsul",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Adaugă cel puțin un participant pentru a folosi funcția „Găsește o oră”.",
     "Status" : "Stare",
     "Role" : "Rol",

@@ -504,7 +504,6 @@
     "Copy name and email address" : "Kopiera namn och e-postadress",
     "Send email to {email}" : "Skicka e-post till {email}",
     "No attendees yet" : "Inga deltagare än",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} bekräftade, {waitingCount} väntar på svar",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Lägg till minst en deltagare för att använda funktionen “Hitta en tid”.",
     "Status" : "Status",
     "Role" : "Roll",

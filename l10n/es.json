@@ -422,7 +422,6 @@
     "Copy name and email address" : "Copiar nombre y dirección de correo electrónico",
     "Send email to {email}" : "Enviar email a {email}",
     "No attendees yet" : "Aún no hay asistentes",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount}confirmado,{waitingCount}esperando respuesta",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Por favor, añada al menos un asistente para utilizar la característica de \"Buscar una hora\".",
     "Status" : "Estado",
     "Role" : "Cargo",

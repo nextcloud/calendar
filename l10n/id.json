@@ -471,7 +471,6 @@
     "Copy name and email address" : "Salin nama dan alamat email",
     "Send email to {email}" : "Kirim email ke {email}",
     "No attendees yet" : "Belum ada peserta",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} dikonfirmasi, {waitingCount} menunggu respons",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Silakan tambahkan setidaknya satu peserta untuk menggunakan fitur \"Temukan waktu\".",
     "Status" : "Status",
     "Role" : "Peran",

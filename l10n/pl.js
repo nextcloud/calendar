@@ -440,7 +440,6 @@ OC.L10N.register(
     "Copy name and email address" : "Skopiuj nazwę oraz adres e-mail",
     "Send email to {email}" : "Wyślij e-mail do {email}",
     "No attendees yet" : "Brak uczestników",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} potwierdzone, {waitingCount} oczekuje na odpowiedź",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Proszę dodaj chociaż jedną osobę mającą uczestniczyć, żeby użyć funkcji \"Znajdź czas\".",
     "Status" : "Status",
     "Role" : "Rola społeczna",
