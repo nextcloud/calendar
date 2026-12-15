@@ -3,6 +3,167 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import { DateTimeValue } from '@nextcloud/calendar-js'
+import { t } from '@nextcloud/l10n'
+import moment from '@nextcloud/moment'
+import { NcButton, NcTimezonePicker } from '@nextcloud/vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import CalendarIcon from 'vue-material-design-icons/CalendarOutline.vue'
+import IconTimezone from 'vue-material-design-icons/Web.vue'
+import DatePicker from '@/components/Shared/DatePicker.vue'
+import getTimezoneManager from '@/services/timezoneDataProviderService.js'
+import useSettingsStore from '@/store/settings.js'
+import { getDateFromDateTimeValue } from '@/utils/date'
+
+const props = withDefaults(defineProps<{
+	/** Whether or not the editor is viewed in read-only */
+	isReadOnly: boolean
+	startDate: Date
+	startTimezone: string
+	endDate: Date
+	endTimezone: string
+	isAllDay: boolean
+	/**
+	 * Whether or not the user can toggle the all-day property.
+	 * This is set to false, whenever this event is part of a recurrence-set
+	 */
+	canModifyAllDay: boolean
+	/** The current timezone of the user, used to highlight events in a different timezone */
+	userTimezone: string
+	wrap?: boolean
+}>(), {
+	wrap: true,
+})
+
+const emit = defineEmits<{
+	updateStartDate: [date: Date]
+	updateStartTime: [date: Date]
+	updateStartTimezone: [timezone: string]
+	updateEndTimezone: [timezone: string]
+	updateEndDate: [date: Date]
+	updateEndTime: [date: Date]
+}>()
+
+const MOBILE_MAX_WIDTH = 840
+
+const settingsStore = useSettingsStore()
+
+const showTimezoneSelect = ref(false)
+const windowWidth = ref(window.innerWidth)
+
+/** Accessible name of the button that reveals the time zone pickers */
+const timezoneButtonLabel = computed(() => t('calendar', 'Change time zone (current: {timezone})', { timezone: props.startTimezone }))
+
+const formattedStart = computed(() => formatDate(props.startDate))
+
+const formattedEnd = computed(() => formatDate(props.endDate))
+
+const highlightTimezones = computed(() => props.startTimezone !== props.userTimezone || props.endTimezone !== props.userTimezone)
+
+/** Whether the event is an all-day event that starts and ends on the same date */
+const isAllDayOneDayEvent = computed(() => props.isAllDay
+	&& props.startDate.getDate() === props.endDate.getDate()
+	&& props.startDate.getMonth() === props.endDate.getMonth()
+	&& props.startDate.getFullYear() === props.endDate.getFullYear())
+
+const isMobile = computed(() => windowWidth.value <= MOBILE_MAX_WIDTH)
+
+const subtitleStart = computed(() => getSubtitle(props.startDate, props.startTimezone))
+
+const subtitleEnd = computed(() => getSubtitle(props.endDate, props.endTimezone))
+
+onMounted(() => {
+	if (props.startTimezone !== props.endTimezone) {
+		showTimezoneSelect.value = true
+	}
+
+	window.addEventListener('resize', updateWindowWidth)
+})
+
+onBeforeUnmount(() => {
+	window.removeEventListener('resize', updateWindowWidth)
+})
+
+/**
+ * Formats a date for the read-only view, without time for all-day events
+ *
+ * @param date The date to format
+ */
+function formatDate(date: Date): string {
+	return moment(date).locale(settingsStore.momentLocale).format(props.isAllDay ? 'll' : 'lll')
+}
+
+/**
+ * The time in the user's timezone, if it differs from the time in the event's timezone
+ *
+ * @param date The date of the event
+ * @param timezone The timezone of the date
+ */
+function getSubtitle(date: Date, timezone: string): string | null {
+	if (props.isAllDay) {
+		return null
+	}
+
+	const localDate = getDateInUserTimezone(date, timezone)
+	if (localDate.getTime() === date.getTime()) {
+		return null
+	}
+
+	return moment(localDate).locale(settingsStore.momentLocale).format('LT')
+}
+
+/**
+ * Updates the timezone of the start date, also applying it to the end date
+ *
+ * @param value The new start timezone, null if it did not change
+ */
+function changeStartTimezone(value: string | null): void {
+	if (!value) {
+		return
+	}
+
+	emit('updateStartTimezone', value)
+	emit('updateEndTimezone', value)
+}
+
+/**
+ * Updates the timezone of the end date
+ *
+ * @param value The new end timezone, null if it did not change
+ */
+function changeEndTimezone(value: string | null): void {
+	if (!value) {
+		return
+	}
+
+	emit('updateEndTimezone', value)
+}
+
+/**
+ * Converts a date from the given timezone into the user's timezone
+ *
+ * @param date The date to convert
+ * @param timezone The timezone of the date
+ */
+function getDateInUserTimezone(date: Date, timezone: string): Date {
+	const tzManager = getTimezoneManager()
+	const dateTimezone = tzManager.getTimezoneForId(timezone)
+	const userTimezone = tzManager.getTimezoneForId(props.userTimezone)
+
+	const dateTimeValue = DateTimeValue.fromJSDate(date)
+	dateTimeValue.replaceTimezone(dateTimezone)
+	return getDateFromDateTimeValue(dateTimeValue.getInTimezone(userTimezone))
+}
+
+/**
+ * Keeps track of the window width to detect mobile layouts
+ */
+function updateWindowWidth(): void {
+	windowWidth.value = window.innerWidth
+}
+</script>
+
 <template>
 	<div
 		class="property-title-time-picker"
@@ -21,20 +182,20 @@
 				<div class="property-title-time-picker__time-pickers-from">
 					<!-- TRANSLATORS Start of an event -->
 					<div class="datepicker-label">
-						{{ $t('calendar', 'From') }}
+						{{ t('calendar', 'From') }}
 					</div>
 					<div class="property-title-time-picker__time-pickers-from-inner">
 						<div class="property-title-time-picker__time-pickers-from-inner__selectors">
 							<DatePicker
 								:date="startDate"
-								:ariaLabel="$t('calendar', 'Start date')"
-								@change="changeStartDate" />
+								:ariaLabel="t('calendar', 'Start date')"
+								@change="emit('updateStartDate', $event)" />
 							<DatePicker
 								v-if="!isAllDay"
 								:date="startDate"
 								type="time"
-								:ariaLabel="$t('calendar', 'Start time')"
-								@change="changeStartTime" />
+								:ariaLabel="t('calendar', 'Start time')"
+								@change="emit('updateStartTime', $event)" />
 						</div>
 						<div v-if="showTimezoneSelect && !isAllDay" class="property-title-time-picker__time-pickers-from-inner__timezone">
 							<NcTimezonePicker
@@ -58,20 +219,20 @@
 				<div class="property-title-time-picker__time-pickers-to">
 					<!-- TRANSLATORS End of an event -->
 					<div class="datepicker-label">
-						{{ $t('calendar', 'To') }}
+						{{ t('calendar', 'To') }}
 					</div>
 					<div class="property-title-time-picker__time-pickers-to-inner">
 						<div class="property-title-time-picker__time-pickers-from-inner__selectors">
 							<DatePicker
 								:date="endDate"
-								:ariaLabel="$t('calendar', 'End date')"
-								@change="changeEndDate" />
+								:ariaLabel="t('calendar', 'End date')"
+								@change="emit('updateEndDate', $event)" />
 							<DatePicker
 								v-if="!isAllDay"
 								:date="endDate"
 								type="time"
-								:ariaLabel="$t('calendar', 'End time')"
-								@change="changeEndTime" />
+								:ariaLabel="t('calendar', 'End time')"
+								@change="emit('updateEndTime', $event)" />
 						</div>
 						<div v-if="showTimezoneSelect && !isAllDay" class="property-title-time-picker__time-pickers-to-inner__timezone">
 							<NcTimezonePicker v-if="showTimezoneSelect && !isAllDay" :modelValue="endTimezone" @update:modelValue="changeEndTimezone" />
@@ -134,313 +295,6 @@
 		</div>
 	</div>
 </template>
-
-<script>
-import { DateTimeValue } from '@nextcloud/calendar-js'
-import moment from '@nextcloud/moment'
-import { NcButton, NcTimezonePicker } from '@nextcloud/vue'
-import { mapState } from 'pinia'
-import CalendarIcon from 'vue-material-design-icons/CalendarOutline.vue'
-import IconTimezone from 'vue-material-design-icons/Web.vue'
-import DatePicker from '@/components/Shared/DatePicker.vue'
-import getTimezoneManager from '@/services/timezoneDataProviderService.js'
-import useSettingsStore from '@/store/settings.js'
-import { getDateFromDateTimeValue } from '@/utils/date'
-
-export default {
-	name: 'PropertyTitleTimePicker',
-	components: {
-		DatePicker,
-		IconTimezone,
-		CalendarIcon,
-		NcButton,
-		NcTimezonePicker,
-	},
-
-	props: {
-		/**
-		 * Whether or not the editor is viewed in read-only
-		 */
-		isReadOnly: {
-			type: Boolean,
-			required: true,
-		},
-
-		/**
-		 * Start date of the event
-		 */
-		startDate: {
-			type: Date,
-			required: true,
-		},
-
-		/**
-		 * Timezone of the start date
-		 */
-		startTimezone: {
-			type: String,
-			required: true,
-		},
-
-		/**
-		 * End date of the event
-		 */
-		endDate: {
-			type: Date,
-			required: true,
-		},
-
-		/**
-		 * Timezone of the end date
-		 */
-		endTimezone: {
-			type: String,
-			required: true,
-		},
-
-		/**
-		 * Whether or not the event is all-day
-		 */
-		isAllDay: {
-			type: Boolean,
-			required: true,
-		},
-
-		/**
-		 * Whether or not the user can toggle the all-day property
-		 * This is set to false, whenever this event is part of a recurrence-set
-		 */
-		canModifyAllDay: {
-			type: Boolean,
-			required: true,
-		},
-
-		/**
-		 * The current timezone of the user
-		 * This is used to highlight if the event is in a different timezone
-		 */
-		userTimezone: {
-			type: String,
-			required: true,
-		},
-
-		wrap: {
-			type: Boolean,
-			default: true,
-		},
-	},
-
-	emits: ['updateStartDate', 'updateStartTime', 'updateStartTimezone', 'updateEndTimezone', 'updateEndDate', 'updateEndTime'],
-
-	data() {
-		return {
-			/**
-			 * Whether to show the timezone selector
-			 */
-			showTimezoneSelect: false,
-			windowWidth: window.innerWidth,
-		}
-	},
-
-	computed: {
-		...mapState(useSettingsStore, {
-			locale: 'momentLocale',
-		}),
-
-		/**
-		 * Tooltip for the All-day checkbox.
-		 * If the all-day checkbox is disabled, this tooltip gives an explanation to the user
-		 * why it is disabled
-		 *
-		 * @return {string|null}
-		 */
-		allDayTooltip() {
-			if (this.canModifyAllDay) {
-				return null
-			}
-			if (this.isReadOnly) {
-				return null
-			}
-
-			return this.$t('calendar', 'Cannot modify all-day setting for events that are part of a recurrence-set.')
-		},
-
-		/**
-		 * Accessible name of the button that reveals the time zone pickers
-		 *
-		 * @return {string}
-		 */
-		timezoneButtonLabel() {
-			return this.$t('calendar', 'Change time zone (current: {timezone})', { timezone: this.startTimezone })
-		},
-
-		/**
-		 *
-		 * @return {string}
-		 */
-		formattedStart() {
-			if (this.isAllDay) {
-				return moment(this.startDate).locale(this.locale).format('ll')
-			}
-
-			return moment(this.startDate).locale(this.locale).format('lll')
-		},
-
-		/**
-		 *
-		 * @return {string}
-		 */
-		formattedEnd() {
-			if (this.isAllDay) {
-				return moment(this.endDate).locale(this.locale).format('ll')
-			}
-
-			return moment(this.endDate).locale(this.locale).format('lll')
-		},
-
-		/**
-		 * @return {boolean}
-		 */
-		highlightTimezones() {
-			return this.startTimezone !== this.userTimezone || this.endTimezone !== this.userTimezone
-		},
-
-		/**
-		 * True if the event is an all day event, starts and ends on the same date
-		 *
-		 * @return {boolean}
-		 */
-		isAllDayOneDayEvent() {
-			return this.isAllDay
-				&& this.startDate.getDate() === this.endDate.getDate()
-				&& this.startDate.getMonth() === this.endDate.getMonth()
-				&& this.startDate.getFullYear() === this.endDate.getFullYear()
-		},
-
-		isMobile() {
-			return this.windowWidth <= 840
-		},
-
-		subtitleStart() {
-			if (this.isAllDay) {
-				return null
-			}
-			const localDate = this.getDateInUserTimezone(this.startDate, this.startTimezone)
-
-			if (localDate.getTime() === this.startDate.getTime()) {
-				return null
-			}
-
-			return moment(localDate).locale(this.locale).format('LT')
-		},
-
-		subtitleEnd() {
-			if (this.isAllDay) {
-				return null
-			}
-			const localDate = this.getDateInUserTimezone(this.endDate, this.endTimezone)
-			if (localDate.getTime() === this.endDate.getTime()) {
-				return null
-			}
-
-			return moment(localDate).locale(this.locale).format('LT')
-		},
-	},
-
-	mounted() {
-		if (this.startTimezone !== this.endTimezone) {
-			this.showTimezoneSelect = true
-		}
-
-		window.addEventListener('resize', this.updateWindowWidth)
-	},
-
-	beforeUnmount() {
-		window.removeEventListener('resize', this.updateWindowWidth)
-	},
-
-	methods: {
-		/**
-		 * Update the start date
-		 *
-		 * @param {Date} value The new start date
-		 */
-		changeStartDate(value) {
-			this.$emit('updateStartDate', value)
-		},
-
-		/**
-		 * Update the start time
-		 *
-		 * @param {Date} value The new start time
-		 */
-		changeStartTime(value) {
-			this.$emit('updateStartTime', value)
-		},
-
-		/**
-		 * Updates the timezone of the start date
-		 *
-		 * @param {string} value The new start timezone
-		 */
-		changeStartTimezone(value) {
-			// If the value didn't change, value is null
-			if (!value) {
-				return
-			}
-
-			this.$emit('updateStartTimezone', value)
-			this.$emit('updateEndTimezone', value)
-		},
-
-		/**
-		 * Update the end date
-		 *
-		 * @param {Date} value The new end date
-		 */
-		changeEndDate(value) {
-			this.$emit('updateEndDate', value)
-		},
-
-		/**
-		 * Update the end time
-		 *
-		 * @param {Date} value The new end time
-		 */
-		changeEndTime(value) {
-			this.$emit('updateEndTime', value)
-		},
-
-		/**
-		 * Updates the timezone of the end date
-		 *
-		 * @param {string} value The new end timezone
-		 */
-		changeEndTimezone(value) {
-			// If the value didn't change, value is null
-			if (!value) {
-				return
-			}
-
-			this.$emit('updateEndTimezone', value)
-		},
-
-		getDateInUserTimezone(date, timezone) {
-			const tzManager = getTimezoneManager()
-			const dateTimezone = tzManager.getTimezoneForId(timezone)
-			const userTimezone = tzManager.getTimezoneForId(this.userTimezone)
-
-			const dateTimeValue = DateTimeValue.fromJSDate(date)
-			dateTimeValue.replaceTimezone(dateTimezone)
-			return getDateFromDateTimeValue(dateTimeValue.getInTimezone(userTimezone))
-		},
-
-		updateWindowWidth() {
-			this.windowWidth = window.innerWidth
-		},
-	},
-}
-</script>
 
 <style lang="scss" scoped>
 /* Needed because the timezone picker has old styling */

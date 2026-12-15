@@ -3,6 +3,32 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import type { PropertyOption } from '@/composables/usePropertyModel.ts'
+
+import { computed } from 'vue'
+import { generateTextColorForRGB } from '@/utils/color.js'
+import { uidToColor } from '@/utils/uidToColor.js'
+
+const props = defineProps<{
+	option: string | PropertyOption
+}>()
+
+const label = computed<string>(() => typeof props.option === 'string' ? props.option : props.option.label)
+
+const colorObject = computed(() => uidToColor(label.value))
+
+const borderColor = computed(() => `rgb(${colorObject.value.r},${colorObject.value.g},${colorObject.value.b})`)
+
+const color = computed(() => `rgba(${colorObject.value.r},${colorObject.value.g},${colorObject.value.b},0.7)`)
+
+const textColor = computed(() => generateTextColorForRGB({
+	red: colorObject.value.r,
+	green: colorObject.value.g,
+	blue: colorObject.value.b,
+}))
+</script>
+
 <template>
 	<span
 		class="multiselect__tag"
@@ -10,53 +36,3 @@
 		<span>{{ label }}</span>
 	</span>
 </template>
-
-<script>
-import { generateTextColorForRGB } from '@/utils/color.js'
-import { uidToColor } from '@/utils/uidToColor.js'
-
-export default {
-	name: 'PropertySelectMultipleColoredTag',
-	props: {
-		option: {
-			type: [String, Object],
-			required: true,
-		},
-	},
-
-	computed: {
-		label() {
-			if (typeof this.option === 'string') {
-				return this.option
-			}
-			return this.option.label
-		},
-
-		colorObject() {
-			if (typeof this.option === 'string') {
-				return uidToColor(this.option)
-			}
-			return uidToColor(this.option.label)
-		},
-
-		borderColor() {
-			const color = this.colorObject
-			return `rgb(${color.r},${color.g},${color.b})`
-		},
-
-		color() {
-			const color = this.colorObject
-			return `rgba(${color.r},${color.g},${color.b},0.7)`
-		},
-
-		textColor() {
-			const color = this.colorObject
-			return generateTextColorForRGB({
-				red: color.r,
-				green: color.g,
-				blue: color.b,
-			})
-		},
-	},
-}
-</script>

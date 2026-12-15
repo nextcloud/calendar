@@ -3,6 +3,126 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import type { PropertyModel, PropertyOption } from '@/composables/usePropertyModel.ts'
+
+import { getLocale } from '@nextcloud/l10n'
+import { NcSelect } from '@nextcloud/vue'
+import { computed, ref } from 'vue'
+import PropertySelectMultipleColoredOption from '@/components/Editor/Properties/PropertySelectMultipleColoredOption.vue'
+import PropertySelectMultipleColoredTag from '@/components/Editor/Properties/PropertySelectMultipleColoredTag.vue'
+import { usePropertyModel } from '@/composables/usePropertyModel.ts'
+
+const props = withDefaults(defineProps<{
+	/** Information about the displayed property, see `src/models/rfcProps.js` */
+	propModel: PropertyModel
+	/** Whether the event is viewed read-only */
+	isReadOnly: boolean
+	/** The selected values */
+	value: string[]
+	/** Whether to show the icon left of the input */
+	showIcon?: boolean
+	coloredOptions?: boolean
+}>(), {
+	showIcon: true,
+	coloredOptions: false,
+})
+
+const emit = defineEmits<{
+	removeSingleValue: [value: string | number]
+	addSingleValue: [value: string | number]
+}>()
+
+const { icon, info, placeholder, readableName } = usePropertyModel(props)
+
+const selectionData = ref<PropertyOption[]>([])
+/** Custom options removed from the selection, kept to still offer them */
+const customLabelBuffer = ref<PropertyOption[]>([])
+
+const display = computed(() => !(props.isReadOnly && selectionData.value.length === 0))
+
+const options = computed<PropertyOption[]>(() => {
+	const options = (props.propModel.options ?? []).slice()
+	for (const category of selectionData.value) {
+		if (options.find((option) => option.value === category.value)) {
+			continue
+		}
+
+		// Add pseudo options for unknown values
+		options.push({
+			value: category.value,
+			label: category.label,
+		})
+	}
+
+	for (const category of props.value) {
+		if (!options.find((option) => option.value === category) && category !== undefined) {
+			options.splice(options.findIndex((options) => options.value === category), 1)
+		}
+	}
+
+	for (const category of customLabelBuffer.value) {
+		if (!options.find((option) => option.value === category.value)) {
+			options.push(category)
+		}
+	}
+
+	return options
+		.sort((a, b) => {
+			return a.label.localeCompare(
+				b.label,
+				getLocale().replace('_', '-'),
+				{ sensitivity: 'base' },
+			)
+		})
+})
+
+for (const category of props.value) {
+	// Create and select pseudo option if is not yet known
+	const option = options.value.find((option) => option.value === category)
+		?? { label: category, value: category }
+	selectionData.value.push(option)
+}
+
+/**
+ * Removes a value from the selection
+ *
+ * @param value The deselected option
+ */
+function unselectValue(value: PropertyOption | null): void {
+	if (!value) {
+		return
+	}
+
+	emit('removeSingleValue', value.value)
+
+	selectionData.value.splice(selectionData.value.findIndex((option) => option.value === value.value), 1)
+
+	if (!(props.propModel.options ?? []).find((option) => option.value === value.value)) {
+		customLabelBuffer.value.push(value)
+	}
+}
+
+/**
+ * Adds a value to the selection
+ *
+ * @param value The selected or created option
+ */
+function tag(value: PropertyOption | null): void {
+	if (!value) {
+		return
+	}
+
+	// budget deselectFromDropdown since the vue-select implementation doesn't work
+	if (selectionData.value.find((option) => option.value === value.value)) {
+		selectionData.value.splice(selectionData.value.findIndex((option) => option.value === value.value), 1)
+	}
+
+	selectionData.value.push(value)
+	emit('addSingleValue', value.value)
+}
+</script>
+
 <template>
 	<div v-if="display" class="property-select-multiple">
 		<component
@@ -27,7 +147,7 @@
 				:taggable="true"
 				:noWrap="false"
 				:deselectFromDropdown="false"
-				:createOption="(label) => ({ value: label, label })"
+				:createOption="(label: string) => ({ value: label, label })"
 				:inputId="readableName + '-select-multiple-input'"
 				:inputLabel="readableName"
 				:ariaLabelListbox="readableName"
@@ -45,137 +165,9 @@
 			<div v-else class="property-select-multiple-colored-tag-wrapper">
 				<PropertySelectMultipleColoredTag
 					v-for="singleValue in value"
-					:key="singleValue.value"
+					:key="singleValue"
 					:option="singleValue" />
 			</div>
 		</div>
 	</div>
 </template>
-
-<script>
-import { getLocale } from '@nextcloud/l10n'
-import { NcSelect } from '@nextcloud/vue'
-import InformationVariant from 'vue-material-design-icons/InformationVariant.vue'
-import PropertySelectMultipleColoredOption from '@/components/Editor/Properties/PropertySelectMultipleColoredOption.vue'
-import PropertySelectMultipleColoredTag from '@/components/Editor/Properties/PropertySelectMultipleColoredTag.vue'
-import PropertyMixin from '@/mixins/PropertyMixin.js'
-
-export default {
-	name: 'PropertySelectMultiple',
-	components: {
-		PropertySelectMultipleColoredOption,
-		PropertySelectMultipleColoredTag,
-
-		NcSelect,
-		InformationVariant,
-	},
-
-	mixins: [
-		PropertyMixin,
-	],
-
-	props: {
-		coloredOptions: {
-			type: Boolean,
-			default: false,
-		},
-	},
-
-	emits: ['removeSingleValue', 'addSingleValue'],
-
-	data() {
-		return {
-			selectionData: [],
-			customLabelBuffer: [],
-		}
-	},
-
-	computed: {
-		display() {
-			return !(this.isReadOnly && this.selectionData.length === 0)
-		},
-
-		options() {
-			const options = this.propModel.options.slice()
-			for (const category of (this.selectionData ?? [])) {
-				if (options.find((option) => option.value === category.value)) {
-					continue
-				}
-
-				// Add pseudo options for unknown values
-				options.push({
-					value: category.value,
-					label: category.label,
-				})
-			}
-
-			for (const category of this.value) {
-				if (!options.find((option) => option.value === category) && category !== undefined) {
-					options.splice(options.findIndex((options) => options.value === category), 1)
-				}
-			}
-
-			if (this.customLabelBuffer) {
-				for (const category of this.customLabelBuffer) {
-					if (!options.find((option) => option.value === category.value)) {
-						options.push(category)
-					}
-				}
-			}
-
-			return options
-				.sort((a, b) => {
-					return a.label.localeCompare(
-						b.label,
-						getLocale().replace('_', '-'),
-						{ sensitivity: 'base' },
-					)
-				})
-		},
-	},
-
-	created() {
-		for (const category of this.value) {
-			// Create and select pseudo option if is not yet known
-			const option = this.options.find((option) => option.value === category)
-				?? { label: category, value: category }
-			this.selectionData.push(option)
-		}
-	},
-
-	methods: {
-		unselectValue(value) {
-			if (!value) {
-				return
-			}
-
-			this.$emit('removeSingleValue', value.value)
-
-			this.selectionData.splice(this.selectionData.findIndex((option) => option.value === value.value), 1)
-
-			// store removed custom options to keep it in the option list
-			const options = this.propModel.options.slice()
-			if (!options.find((option) => option.value === value.value)) {
-				if (!this.customLabelBuffer) {
-					this.customLabelBuffer = []
-				}
-				this.customLabelBuffer.push(value)
-			}
-		},
-
-		tag(value) {
-			if (!value) {
-				return
-			}
-
-			// budget deselectFromDropdown since the vue-select implementation doesn't work
-			if (this.selectionData.find((option) => option.value === value.value)) {
-				this.selectionData.splice(this.selectionData.findIndex((option) => option.value === value.value), 1)
-			}
-
-			this.selectionData.push(value)
-			this.$emit('addSingleValue', value.value)
-		},
-	},
-}
-</script>
