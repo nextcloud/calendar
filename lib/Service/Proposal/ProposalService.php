@@ -589,7 +589,7 @@ class ProposalService {
 		$temporaryText .= '(' . $userTimezone->getName() . ')';
 		$template->addBodyListItem($temporaryText, $this->l10n->t('Dates:'));
 
-		$template->addFooter();
+		$template->addFooter($this->l10n->t('Replies to this email will be sent to the organizer.'));
 
 		try {
 			if ($this->appConfig->getValueBool('core', 'mail_providers_enabled', true)) {
