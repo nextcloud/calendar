@@ -20,10 +20,12 @@ use OCA\Calendar\Db\ProposalParticipantMapper;
 use OCA\Calendar\Db\ProposalVoteEntry;
 use OCA\Calendar\Db\ProposalVoteMapper;
 use OCA\Calendar\Objects\Proposal\ProposalCollection;
+use OCA\Calendar\Objects\Proposal\ProposalDateCollection;
 use OCA\Calendar\Objects\Proposal\ProposalDateObject;
 use OCA\Calendar\Objects\Proposal\ProposalDateVote;
 use OCA\Calendar\Objects\Proposal\ProposalObject;
 use OCA\Calendar\Objects\Proposal\ProposalParticipantAttendance;
+use OCA\Calendar\Objects\Proposal\ProposalParticipantCollection;
 use OCA\Calendar\Objects\Proposal\ProposalParticipantObject;
 use OCA\Calendar\Objects\Proposal\ProposalParticipantRealm;
 use OCA\Calendar\Objects\Proposal\ProposalParticipantStatus;
@@ -1016,6 +1018,109 @@ class ProposalServiceTest extends TestCase {
 		// test mapping with no vote
 		$votes = new ProposalVoteCollection();
 		$this->assertSame('NEEDS-ACTION', $this->service->convertProposalAttendeeAttendance($dateObj, $participantObj, $votes));
+	}
+
+	/**
+	 * @return array<string, array{0: string}>
+	 */
+	public static function proposedAndUpdatedReasonsForTitleLine(): array {
+		return [
+			'proposed' => ['C'],
+			'updated' => ['M'],
+		];
+	}
+
+	// Reflection (via captureEmailBodyListItems): the public create and modify methods also write calendar blockers, which needs a real DAV server.
+	#[DataProvider('proposedAndUpdatedReasonsForTitleLine')]
+	public function testProposedOrUpdatedMeetingEmailStartsWithTheMeetingTitle(string $reason): void {
+		$proposal = $this->createProposalWithOneExternalParticipant('Quarterly planning');
+
+		$items = $this->captureEmailBodyListItems($proposal, $reason);
+
+		$this->assertSame(['Title:', 'Quarterly planning'], $items[0]);
+	}
+
+	public function testCanceledMeetingEmailStartsWithTheMeetingTitle(): void {
+		$template = $this->createMock(IEMailTemplate::class);
+		$this->arrangeDestroyWithOneExternalParticipant($template);
+		$items = [];
+		$template->method('addBodyListItem')
+			->willReturnCallback(function (string $text, string $label) use (&$items): void {
+				$items[] = [$label, $text];
+			});
+
+		$this->service->destroyProposal($this->user, 1);
+
+		$this->assertSame(['Title:', 'Test Proposal'], $items[0]);
+	}
+
+	public function testMeetingEmailKeepsTheOtherDetailsAfterTheTitle(): void {
+		$proposal = $this->createProposalWithOneExternalParticipant('Quarterly planning');
+
+		$items = $this->captureEmailBodyListItems($proposal, 'C');
+
+		$this->assertSame(['Title:', 'Description:', 'Location:', 'Duration:', 'Dates:'], array_column($items, 0));
+	}
+
+	public function testMeetingEmailWithoutATitleHasNoTitleLine(): void {
+		$proposal = $this->createProposalWithOneExternalParticipant(null);
+
+		$items = $this->captureEmailBodyListItems($proposal, 'C');
+
+		$this->assertNotContains('Title:', array_column($items, 0));
+	}
+
+	public function testMeetingEmailWithAnEmptyTitleHasNoTitleLine(): void {
+		$proposal = $this->createProposalWithOneExternalParticipant('');
+
+		$items = $this->captureEmailBodyListItems($proposal, 'C');
+
+		$this->assertNotContains('Title:', array_column($items, 0));
+	}
+
+	/**
+	 * @return list<array{0: string, 1: string}> the [label, text] pairs added to the body of the email sent to the participant
+	 */
+	private function captureEmailBodyListItems(ProposalObject $proposal, string $reason): array {
+		$items = [];
+		$template = $this->createMock(IEMailTemplate::class);
+		$template->method('addBodyListItem')->willReturnCallback(
+			function (string $text, string $title = '') use (&$items): void {
+				$items[] = [$title, $text];
+			}
+		);
+		$this->systemMailManager->method('createEMailTemplate')->willReturn($template);
+		$this->l10n->method('t')->willReturnCallback(fn (string $text, array $parameters = []) => vsprintf($text, $parameters));
+
+		$generateNotifications = new \ReflectionMethod($this->service, 'generateNotifications');
+		$generateNotifications->invoke($this->service, $this->user, $proposal, $reason);
+
+		return $items;
+	}
+
+	private function createProposalWithOneExternalParticipant(?string $title): ProposalObject {
+		$participant = new ProposalParticipantObject();
+		$participant->setId(20);
+		$participant->setName('Alice');
+		$participant->setAddress('alice@example.com');
+		$participant->setAttendance(ProposalParticipantAttendance::Required);
+		$participant->setStatus(ProposalParticipantStatus::Pending);
+		$participant->setRealm(ProposalParticipantRealm::External);
+		$participant->setToken('token20');
+		$participants = new ProposalParticipantCollection();
+		$participants->append($participant);
+
+		$date = new ProposalDateObject();
+		$date->setId(10);
+		$date->setDate(new \DateTimeImmutable('+1 day'));
+		$dates = new ProposalDateCollection();
+		$dates->append($date);
+
+		$proposal = $this->createProposal(1, $title);
+		$proposal->setDuration(60);
+		$proposal->setParticipants($participants);
+		$proposal->setDates($dates);
+		return $proposal;
 	}
 
 	private function createProposalEntry(int $id, string $title, bool $responseNotify = true): ProposalDetailsEntry {
