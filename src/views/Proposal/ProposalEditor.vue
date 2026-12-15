@@ -991,6 +991,7 @@ onBeforeUnmount(() => {
 
 	:deep(.modal-wrapper--normal .modal-container) {
 		width: unset !important;
+		inset-inline: 0;
 	}
 }
 
