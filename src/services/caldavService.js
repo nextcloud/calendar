@@ -10,6 +10,8 @@ const clients = {}
 
 const getClientKey = (headers) => JSON.stringify(headers)
 
+let schedulingOutbox = null
+
 function getClient(headers = {}) {
 	const clientKey = getClientKey(headers)
 	if (clients[clientKey]) {
@@ -141,11 +143,20 @@ async function findSchedulingInbox() {
  *
  * https://tools.ietf.org/html/rfc6638#section-2.1.1
  *
+ * The outbox is looked up once and reused; a failed lookup is retried on the next call.
+ *
  * @return {Promise<ScheduleOutbox>}
  */
-async function findSchedulingOutbox() {
-	const outboxes = await getCalendarHome().findAllScheduleOutboxes()
-	return outboxes[0]
+function findSchedulingOutbox() {
+	if (!schedulingOutbox) {
+		schedulingOutbox = getCalendarHome().findAllScheduleOutboxes()
+			.then((outboxes) => outboxes[0])
+			.catch((error) => {
+				schedulingOutbox = null
+				throw error
+			})
+	}
+	return schedulingOutbox
 }
 
 /**

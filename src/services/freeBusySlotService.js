@@ -7,6 +7,7 @@ import { AttendeeProperty, createFreeBusyRequest, DateTimeValue } from '@nextclo
 import freeBusyResourceEventSourceFunction from '@/fullcalendar/eventSources/freeBusyResourceEventSourceFunction.js'
 import { findSchedulingOutbox } from '@/services/caldavService.js'
 import getTimezoneManager from '@/services/timezoneDataProviderService.js'
+import { removeMailtoPrefix } from '@/utils/attendee.js'
 import logger from '@/utils/logger.js'
 
 const daysToSearch = 7
@@ -19,7 +20,8 @@ const daysToSearch = 7
  * @param {Date} start The start date and time of the event
  * @param {Date} end The end date and time of the event
  * @param {string} timeZoneId The time zone id to interpret start and end in
- * @param {boolean} bulk fetch all attendees in one request
+ * @param {boolean} bulk add the organizer as attendee and leave the busy slots unnamed,
+ *                      otherwise name each busy slot after its attendee
  * @return {Promise<>}
  */
 export async function getBusySlots(organizer, attendees, start, end, timeZoneId, bulk = true) {
@@ -35,13 +37,11 @@ export async function getBusySlots(organizer, attendees, start, end, timeZoneId,
 	const startDateTime = DateTimeValue.fromJSDate(clonedStart, true)
 	const endDateTime = DateTimeValue.fromJSDate(end, true)
 	let freeBusyComponent
-	let isOrganizer = false
 	if (bulk) {
 		const organizerAsAttendee = new AttendeeProperty('ATTENDEE', organizer.email)
 		freeBusyComponent = createFreeBusyRequest(startDateTime, endDateTime, organizer, [organizerAsAttendee, ...attendees])
 	} else {
 		freeBusyComponent = createFreeBusyRequest(startDateTime, endDateTime, organizer, attendees)
-		isOrganizer = attendees[0].email === organizer.email
 	}
 	const freeBusyICS = freeBusyComponent.toICS()
 	let outbox
@@ -62,10 +62,21 @@ export async function getBusySlots(organizer, attendees, start, end, timeZoneId,
 		if (bulk) {
 			events.push(...freeBusyResourceEventSourceFunction(uri, data.calendarData, data.success, startDateTime, endDateTime, timezoneObject))
 		} else {
-			events.push(...freeBusyResourceEventSourceFunction(uri, data.calendarData, data.success, startDateTime, endDateTime, timezoneObject, attendees[0].commonName, isOrganizer))
+			const attendee = attendees.find((attendee) => isSameAddress(attendee.email, uri))
+			const isOrganizer = isSameAddress(organizer.email, uri)
+			events.push(...freeBusyResourceEventSourceFunction(uri, data.calendarData, data.success, startDateTime, endDateTime, timezoneObject, attendee?.commonName, isOrganizer))
 		}
 	}
 	return { events }
+}
+
+/**
+ * @param {string} a A calendar user address, with or without mailto prefix
+ * @param {string} b A calendar user address, with or without mailto prefix
+ * @return {boolean}
+ */
+function isSameAddress(a, b) {
+	return removeMailtoPrefix(a).toLowerCase() === removeMailtoPrefix(b).toLowerCase()
 }
 
 /**
