@@ -393,7 +393,6 @@ OC.L10N.register(
     "Failed to copy" : "Imeshindwa kunakili",
     "Copy name and email address" : "Nakili jina na anwani ya barua pepe",
     "No attendees yet" : "Hakuna mhudhuriaji bado",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} imethibitishwa, {waitingCount} inasubiri jibu",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Tafadhali ongeza angalau mhudhuliaji mmoja wa kutumia sifa ya \"Tafuta muda\"",
     "Status" : "Wadhifa",
     "Role" : "Role",

@@ -506,7 +506,6 @@ OC.L10N.register(
     "Copy name and email address" : "Скопировать имя и адрес эл. почты",
     "Send email to {email}" : "Отправить электронное письмо на {email}",
     "No attendees yet" : "Ещё нет участников",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "Подтвердили: {confirmedCount}, ожидание ответа: {waitingCount}",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Добавьте хотя бы одного участника, чтобы использовать функцию «Найти время».",
     "Status" : "Состояние",
     "Role" : "Роль",

@@ -504,7 +504,6 @@
     "Copy name and email address" : "Skopírovať meno a e-mailovú adresu",
     "Send email to {email}" : "Odoslať e-mail na {email}",
     "No attendees yet" : "Zatiaľ žiadni účastníci",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "Potvrdených: {confirmedCount}, čakajúcich na odpoveď: {waitingCount}",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Prosím, pridajte aspoň jedného účastníka na použitie funkcie \"Nájsť čas\".",
     "Status" : "Stav",
     "Role" : "Rola",

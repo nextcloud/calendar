@@ -503,7 +503,6 @@ OC.L10N.register(
     "Copy name and email address" : "Copia nome e indirizzo email",
     "Send email to {email}" : "Invia email a {email}",
     "No attendees yet" : "Ancora nessun partecipante",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} confermato, {waitingCount} in attesa di risposta",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Aggiungi almeno un partecipante per utilizzare la funzione \"Trova un orario\".",
     "Status" : "Stato",
     "Role" : "Ruolo",

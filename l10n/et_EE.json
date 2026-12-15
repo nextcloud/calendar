@@ -504,7 +504,6 @@
     "Copy name and email address" : "Kopeeri nimi ja e-posti aadress",
     "Send email to {email}" : "Saada e-kiri aadressile {email}",
     "No attendees yet" : "Osalejaid veel pole",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} kinnitust, {waitingCount} vastuse ootel",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Et „Otsi aega“ toimiks lisa palun vähemalt üks osaleja.",
     "Status" : "Olek",
     "Role" : "Roll",

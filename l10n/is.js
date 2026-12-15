@@ -478,7 +478,6 @@ OC.L10N.register(
     "Copy name and email address" : "Afrita nafn og tölvupóstfang",
     "Send email to {email}" : "Senda tölvupóst til {email}",
     "No attendees yet" : "Engir þátttakendur ennþá",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} staðfestir, {waitingCount} bíða svars",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Bættu við a.m.k. einum þátttakanda til að nota \"Finna tíma\" eiginleikann.",
     "Status" : "Staða",
     "Role" : "Hlutverk",

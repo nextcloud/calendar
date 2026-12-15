@@ -460,7 +460,6 @@
     "Copy name and email address" : "复制名称和电子邮件地址",
     "Send email to {email}" : "发送邮件至 {email}",
     "No attendees yet" : "暂无参加者",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} 个已确认，{waitingCount} 个正在等待响应",
     "Please add at least one attendee to use the \"Find a time\" feature." : "请至少添加一位参加者以使用“查找时间”功能。",
     "Status" : "状态",
     "Role" : "角色",

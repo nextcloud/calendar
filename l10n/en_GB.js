@@ -506,7 +506,6 @@ OC.L10N.register(
     "Copy name and email address" : "Copy name and email address",
     "Send email to {email}" : "Send email to {email}",
     "No attendees yet" : "No attendees yet",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} confirmed, {waitingCount} awaiting response",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Please add at least one attendee to use the \"Find a time\" feature.",
     "Status" : "Status",
     "Role" : "Role",

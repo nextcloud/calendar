@@ -471,7 +471,6 @@
     "Copy name and email address" : "Копіювати ім'я та ел. адресу",
     "Send email to {email}" : "Надіслати ел.пошт до {email}",
     "No attendees yet" : "Поки жодного учасника",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} підтверджено, {waitingCount} очікує на відповідь",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Додайте принаймні одного учасника, щоби скористатися функціональністю \"Визначити час\"",
     "Status" : "Статус",
     "Role" : "Роль",

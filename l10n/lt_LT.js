@@ -470,7 +470,6 @@ OC.L10N.register(
     "Copy name and email address" : "Kopijuoti vardą ir el. pašto adresą",
     "Send email to {email}" : "Nusiųsti el. laišką į {email}",
     "No attendees yet" : "Kol kas dalyvių nėra",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} patvirtinta, {waitingCount} laukiama atsakymo",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Norėdami naudoti funkciją „Rasti laiką“, pridėkite bent vieną dalyvį.",
     "Status" : "Būsena",
     "Role" : "Vaidmuo",

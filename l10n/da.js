@@ -506,7 +506,6 @@ OC.L10N.register(
     "Copy name and email address" : "Kopiér navn og e-mailadresse",
     "Send email to {email}" : "Send e-mail til {email}",
     "No attendees yet" : "Ingen deltagere endnu",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} bekræftet, {waitingCount} afventer svar",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Tilføj mindst én deltager for at bruge funktionen \"Find et tidspunkt\".",
     "Status" : "Status",
     "Role" : "Rolle",

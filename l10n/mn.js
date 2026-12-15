@@ -479,7 +479,6 @@ OC.L10N.register(
     "Copy name and email address" : "Нэр болон имэйл хаяг хуулах",
     "Send email to {email}" : "{email} рүү цахим шуудан илгээх",
     "No attendees yet" : "Одоохондоо оролцогч байхгүй",
-    "{confirmedCount} confirmed, {waitingCount} awaiting response" : "{confirmedCount} баталгаажсан, {waitingCount} хариу хүлээж байна",
     "Please add at least one attendee to use the \"Find a time\" feature." : "\"Цаг олох\" функцыг ашиглахын тулд дор хаяж нэг оролцогч нэмнэ үү.",
     "Status" : "төлөв",
     "Role" : "Үүрэг",
