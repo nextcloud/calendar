@@ -523,6 +523,42 @@ class ProposalServiceTest extends TestCase {
 		$this->assertContains('Dates:', $listedLabels);
 	}
 
+	public function testCanceledProposalEmailFooterTellsRepliesGoToTheOrganizer(): void {
+		$template = $this->createMock(IEMailTemplate::class);
+		$footers = $this->captureFooters($template);
+		$this->arrangeDestroyWithOneExternalParticipant($template);
+
+		$this->service->destroyProposal($this->user, 1);
+
+		$this->assertSame(['Replies to this email will be sent to the organizer.'], $footers->getArrayCopy());
+	}
+
+	#[DataProvider('proposedAndUpdatedEmailReasons')]
+	public function testProposedOrUpdatedProposalEmailFooterTellsRepliesGoToTheOrganizer(string $reason): void {
+		$template = $this->createMock(IEMailTemplate::class);
+		$footers = $this->captureFooters($template);
+		$this->arrangeDestroyWithOneExternalParticipant($template);
+		$proposal = $this->service->fetchProposal($this->user, 1);
+		$participant = $proposal->getParticipants()[0];
+
+		// Reflection: the public create and modify methods also write calendar blockers, which needs a real DAV server.
+		$send = new \ReflectionMethod($this->service, 'sendEmailNotifications');
+		$send->invoke($this->service, $this->user, $proposal, $participant, $reason);
+
+		$this->assertSame(['Replies to this email will be sent to the organizer.'], $footers->getArrayCopy());
+	}
+
+	/**
+	 * @return \ArrayObject<int, string>
+	 */
+	private function captureFooters(IEMailTemplate|MockObject $template): \ArrayObject {
+		$footers = new \ArrayObject();
+		$template->method('addFooter')->willReturnCallback(function (string $text = '') use ($footers): void {
+			$footers[] = $text;
+		});
+		return $footers;
+	}
+
 	private function arrangeDestroyWithOneExternalParticipant(IEMailTemplate|MockObject $template): void {
 		$proposalEntry = $this->createProposalEntry(1, 'Test Proposal');
 		$proposalEntry->setDuration(30);
