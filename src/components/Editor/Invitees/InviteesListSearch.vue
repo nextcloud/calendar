@@ -38,14 +38,18 @@
 					:displayName="option.commonName" />
 
 				<div class="invitees-search-list-item__label">
-					<div>
+					<div class="invitees-search-list-item__name">
 						{{ option.commonName }}
 					</div>
-					<div v-if="option.email !== option.commonName && option.type !== 'circle' && option.type !== 'contactsgroup'">
+					<div v-if="option.email !== option.commonName && option.type !== 'circle' && option.type !== 'contactsgroup'" class="invitees-search-list-item__secondary">
 						{{ option.email }}
 					</div>
-					<div v-if="option.type === 'circle' || option.type === 'contactsgroup'">
+					<div v-if="option.type === 'circle' || option.type === 'contactsgroup'" class="invitees-search-list-item__secondary">
 						{{ option.subtitle }}
+					</div>
+					<div v-else-if="option.looksLikeMailingList" class="invitees-search-list-item__warning">
+						<AlertCircleOutline class="invitees-search-list-item__warning-icon" :size="14" />
+						{{ $t('calendar', 'List subscribers cannot accept invites.') }}
 					</div>
 				</div>
 			</div>
@@ -62,13 +66,14 @@ import {
 	NcSelect,
 } from '@nextcloud/vue'
 import debounce from 'debounce'
+import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import GoogleCirclesCommunitiesIcon from 'vue-material-design-icons/GoogleCirclesCommunities.vue'
 import {
 	circleGetMembers,
 	circleSearchByName,
 } from '@/services/circleService.js'
 import isCirclesEnabled from '@/services/isCirclesEnabled.js'
-import { removeMailtoPrefix } from '@/utils/attendee.js'
+import { looksLikeMailingList, removeMailtoPrefix } from '@/utils/attendee.js'
 import logger from '@/utils/logger.js'
 import { randomId } from '@/utils/randomId.js'
 
@@ -78,6 +83,7 @@ export default {
 		Avatar,
 		NcSelect,
 		GoogleCirclesCommunitiesIcon,
+		AlertCircleOutline,
 	},
 
 	props: {
@@ -154,6 +160,7 @@ export default {
 							timezoneId: null,
 							hasMultipleEMails: false,
 							dropdownName: query,
+							looksLikeMailingList: looksLikeMailingList(query),
 						})
 					}
 				}
@@ -290,6 +297,7 @@ export default {
 						timezoneId: result.tzid,
 						hasMultipleEMails,
 						dropdownName: name + ' ' + email,
+						looksLikeMailingList: looksLikeMailingList(email),
 					})
 				})
 

@@ -5,6 +5,7 @@
 /// <reference types="@rspack/core/module" />
 import type { App, Component } from 'vue'
 
+import { translate, translatePlural } from '@nextcloud/l10n'
 import { createApp, h, shallowRef } from 'vue'
 
 import '@/styles/calendar.scss'
@@ -43,6 +44,10 @@ let app: App | undefined;
 	props.value = next ?? {}
 	if (!app) { // mount once; the ref updates above re-render in place
 		app = createApp(host)
+		app.config.globalProperties.$t = translate
+		app.config.globalProperties.$n = translatePlural
+		app.config.globalProperties.t = translate
+		app.config.globalProperties.n = translatePlural
 		app.mount('#root')
 	}
 };

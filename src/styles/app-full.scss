@@ -301,6 +301,8 @@
 	margin-bottom: 0 !important;
 }
 
+// NOTE: Eventually move this into a shared list item component for the invitee and resource search,
+// so the label rows no longer have to be styled with class names.
 .resource-search-list-item,
 .invitees-search-list-item {
 	display: flex;
@@ -316,21 +318,37 @@
 		&__availability {
 			color: var(--color-text-maxcontrast);
 		}
+	}
 
-		div {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
+	&__name,
+	&__secondary {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 
-		div:nth-child(1) {
-			color: var(--color-main-text)
-		}
+	&__name {
+		color: var(--color-main-text);
+	}
 
-		div:nth-child(2) {
-			color: var(--color-text-lighter);
-			line-height: 1;
-		}
+	&__secondary {
+		color: var(--color-text-lighter);
+		line-height: 1;
+	}
+
+	&__warning {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--default-grid-baseline);
+		color: var(--color-warning-text);
+		// vue-select options don't wrap by default
+		white-space: normal;
+	}
+
+	// Combined with .material-design-icon to outrank its `align-self: center` from @nextcloud/vue
+	&__warning-icon.material-design-icon {
+		align-self: flex-start;
+		height: 1lh;
 	}
 }
 
