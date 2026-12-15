@@ -3,6 +3,114 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
+<script setup lang="ts">
+import type { Attendee } from '@/types/editor/invitees.ts'
+
+import { n, t } from '@nextcloud/l10n'
+import {
+	NcActionButton as ActionButton,
+	NcActionCheckbox as ActionCheckbox,
+	NcActionRadio as ActionRadio,
+	NcActions as Actions,
+	NcButton,
+} from '@nextcloud/vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
+import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
+import ChevronUp from 'vue-material-design-icons/ChevronUp.vue'
+import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
+import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
+import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
+import { getAttendeeDetails } from '@/services/attendeeDetails.js'
+import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import { removeMailtoPrefix } from '@/utils/attendee.js'
+
+const props = withDefaults(defineProps<{
+	attendee: Attendee
+	organizerDisplayName: string
+	isReadOnly: boolean
+	members?: Attendee[]
+	isViewedByOrganizer?: boolean
+}>(), {
+	members: () => [],
+	isViewedByOrganizer: false,
+})
+
+const emit = defineEmits<{
+	removeAttendee: [attendee: Attendee]
+}>()
+
+const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
+
+const memberListExpanded = ref(false)
+const timezone = ref<string | null>(null)
+
+const radioName = useId() + '-role-radio-input-group'
+
+const isGroup = computed(() => props.attendee.attendeeProperty.userType === 'GROUP')
+
+const removeAttendeeText = computed(() => isGroup.value ? t('calendar', 'Remove group') : t('calendar', 'Remove attendee'))
+
+/** Common name of the attendee or the uri without the 'mailto:' prefix */
+const commonName = computed<string>(() => {
+	if (props.attendee.commonName) {
+		return props.attendee.commonName
+	}
+
+	if (props.attendee.uri) {
+		return removeMailtoPrefix(props.attendee.uri)
+	}
+
+	return ''
+})
+
+/** Email address without the 'mailto:' prefix */
+const attendeeEmail = computed<string>(() => props.attendee.uri ? removeMailtoPrefix(props.attendee.uri) : '')
+
+watch(() => calendarObjectInstanceStore.calendarObjectInstance.isAllDay, (isAllDay: boolean) => {
+	if (isAllDay) {
+		timezone.value = null
+	} else {
+		loadTimezone()
+	}
+})
+
+onMounted(() => {
+	if (!calendarObjectInstanceStore.calendarObjectInstance.isAllDay) {
+		loadTimezone()
+	}
+})
+
+/**
+ * Loads the timezone of the attendee, shown for timed events only
+ */
+function loadTimezone(): void {
+	getAttendeeDetails(props.attendee.uri).then((details: { timezone?: string } | null) => {
+		timezone.value = details?.timezone ?? null
+	})
+}
+
+/**
+ * Toggles the RSVP flag of the attendee
+ */
+function toggleRSVP(): void {
+	calendarObjectInstanceStore.toggleAttendeeRSVP({
+		attendee: props.attendee,
+	})
+}
+
+/**
+ * Updates the role of the attendee
+ *
+ * @param role The new role of the attendee
+ */
+function changeRole(role: string): void {
+	calendarObjectInstanceStore.changeAttendeesRole({
+		attendee: props.attendee,
+		role,
+	})
+}
+</script>
+
 <template>
 	<div class="invitees-list-item">
 		<AvatarParticipationStatus
@@ -25,7 +133,7 @@
 				<span
 					v-if="members.length"
 					class="invitees-list-item__member-count">
-					({{ $n('calendar', '%n member', '%n members', members.length) }})
+					({{ n('calendar', '%n member', '%n members', members.length) }})
 				</span>
 			</template>
 		</AttendeeDisplay>
@@ -34,12 +142,12 @@
 			<NcButton
 				v-if="members.length"
 				class="icon-collapse"
-				:class="{ 'icon-collapse--open': memberListExpaneded }"
+				:class="{ 'icon-collapse--open': memberListExpanded }"
 				variant="tertiary"
-				@click="toggleMemberList">
+				@click="memberListExpanded = !memberListExpanded">
 				<template #icon>
 					<ChevronUp
-						v-if="memberListExpaneded"
+						v-if="memberListExpanded"
 						:size="20" />
 					<ChevronDown
 						v-else
@@ -51,7 +159,7 @@
 					v-if="!members.length"
 					:modelValue="attendee.rsvp"
 					@update:modelValue="toggleRSVP">
-					{{ $t('calendar', 'Request reply') }}
+					{{ t('calendar', 'Request reply') }}
 				</ActionCheckbox>
 
 				<ActionRadio
@@ -60,7 +168,7 @@
 					value="CHAIR"
 					:modelValue="attendee.role"
 					@update:modelValue="changeRole">
-					{{ $t('calendar', 'Chairperson') }}
+					{{ t('calendar', 'Chairperson') }}
 				</ActionRadio>
 				<ActionRadio
 					v-if="!members.length"
@@ -68,7 +176,7 @@
 					value="REQ-PARTICIPANT"
 					:modelValue="attendee.role"
 					@update:modelValue="changeRole">
-					{{ $t('calendar', 'Required participant') }}
+					{{ t('calendar', 'Required participant') }}
 				</ActionRadio>
 				<ActionRadio
 					v-if="!members.length"
@@ -76,7 +184,7 @@
 					value="OPT-PARTICIPANT"
 					:modelValue="attendee.role"
 					@update:modelValue="changeRole">
-					{{ $t('calendar', 'Optional participant') }}
+					{{ t('calendar', 'Optional participant') }}
 				</ActionRadio>
 				<ActionRadio
 					v-if="!members.length"
@@ -84,10 +192,10 @@
 					value="NON-PARTICIPANT"
 					:modelValue="attendee.role"
 					@update:modelValue="changeRole">
-					{{ $t('calendar', 'Non-participant') }}
+					{{ t('calendar', 'Non-participant') }}
 				</ActionRadio>
 
-				<ActionButton :closeAfterClick="true" @click="removeAttendee(attendee)">
+				<ActionButton :closeAfterClick="true" @click="emit('removeAttendee', attendee)">
 					<template #icon>
 						<Delete :size="20" decorative />
 					</template>
@@ -98,206 +206,19 @@
 		<div
 			v-if="members.length"
 			class="member-list"
-			:class="{ 'member-list--open': memberListExpaneded }">
+			:class="{ 'member-list--open': memberListExpanded }">
 			<InviteesListItem
 				v-for="member in members"
-				:key="member.email"
+				:key="member.uri ?? undefined"
 				:attendee="member"
 				:isReadOnly="isReadOnly"
 				:organizerDisplayName="organizerDisplayName"
 				:members="member.members"
 				:isViewedByOrganizer="isViewedByOrganizer"
-				@removeAttendee="removeAttendee(member)" />
+				@removeAttendee="emit('removeAttendee', member)" />
 		</div>
 	</div>
 </template>
-
-<script>
-import {
-	NcActionButton as ActionButton,
-	NcActionCheckbox as ActionCheckbox,
-	NcActionRadio as ActionRadio,
-	NcActions as Actions,
-	NcButton,
-} from '@nextcloud/vue'
-import { mapState, mapStores } from 'pinia'
-import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
-import ChevronUp from 'vue-material-design-icons/ChevronUp.vue'
-import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
-import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
-import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
-import { getAttendeeDetails } from '@/services/attendeeDetails.js'
-import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
-import { removeMailtoPrefix } from '@/utils/attendee.js'
-
-export default {
-	name: 'InviteesListItem',
-	components: {
-		AvatarParticipationStatus,
-		ActionButton,
-		ActionCheckbox,
-		ActionRadio,
-		Actions,
-		Delete,
-		NcButton,
-		ChevronDown,
-		ChevronUp,
-		AttendeeDisplay,
-	},
-
-	props: {
-		attendee: {
-			type: Object,
-			required: true,
-		},
-
-		organizerDisplayName: {
-			type: String,
-			required: true,
-		},
-
-		isReadOnly: {
-			type: Boolean,
-			required: true,
-		},
-
-		members: {
-			type: Array,
-			default: () => [],
-			required: false,
-		},
-
-		isViewedByOrganizer: {
-			type: Boolean,
-			default: false,
-		},
-	},
-
-	emits: ['removeAttendee'],
-
-	data() {
-		return {
-			memberListExpaneded: false,
-			timezone: null,
-		}
-	},
-
-	computed: {
-		...mapStores(useCalendarObjectInstanceStore),
-		...mapState(useCalendarObjectInstanceStore, ['calendarObjectInstance']),
-		/**
-		 * @return {string}
-		 */
-		avatarLink() {
-			return this.commonName
-		},
-
-		/**
-		 * @return {string}
-		 */
-		removeAttendeeText() {
-			if (this.isGroup) {
-				return this.$t('calendar', 'Remove group')
-			} else {
-				return this.$t('calendar', 'Remove attendee')
-			}
-		},
-
-		/**
-		 * Common name of the organizer or the uri without the 'mailto:' prefix.
-		 *
-		 * @return {string}
-		 */
-		commonName() {
-			if (this.attendee.commonName) {
-				return this.attendee.commonName
-			}
-
-			if (this.attendee.uri) {
-				return removeMailtoPrefix(this.attendee.uri)
-			}
-
-			return ''
-		},
-
-		/**
-		 * Email address without the 'mailto:' prefix
-		 *
-		 * @return {string}
-		 */
-		attendeeEmail() {
-			return this.attendee.uri ? removeMailtoPrefix(this.attendee.uri) : ''
-		},
-
-		radioName() {
-			return this.$.uid + '-role-radio-input-group'
-		},
-
-		isGroup() {
-			return this.attendee.attendeeProperty.userType === 'GROUP'
-		},
-	},
-
-	watch: {
-		'calendarObjectInstance.isAllDay': function(newVal) {
-			if (!newVal) {
-				getAttendeeDetails(this.attendee.uri).then((res) => {
-					this.timezone = res?.timezone
-				})
-			} else {
-				this.timezone = null
-			}
-		},
-	},
-
-	mounted() {
-		if (!this.calendarObjectInstance.isAllDay) {
-			getAttendeeDetails(this.attendee.uri).then((res) => {
-				this.timezone = res?.timezone
-			})
-		}
-	},
-
-	methods: {
-		/**
-		 * Toggles the RSVP flag of the attendee
-		 */
-		toggleRSVP() {
-			this.calendarObjectInstanceStore.toggleAttendeeRSVP({
-				attendee: this.attendee,
-			})
-		},
-
-		/**
-		 * Updates the role of the attendee
-		 *
-		 * @param {string} role The new role of the attendee
-		 */
-		changeRole(role) {
-			this.calendarObjectInstanceStore.changeAttendeesRole({
-				attendee: this.attendee,
-				role,
-			})
-		},
-
-		/**
-		 * Removes an attendee from the event
-		 *
-		 * @param {object} attendee Attendee object to remove
-		 */
-		removeAttendee(attendee) {
-			this.$emit('removeAttendee', attendee)
-		},
-
-		/**
-		 * Toggle member list if attendee is a group
-		 */
-		toggleMemberList() {
-			this.memberListExpaneded = !this.memberListExpaneded
-		},
-	},
-}
-</script>
 
 <style lang="scss" scoped>
 .invitees-list-item {
