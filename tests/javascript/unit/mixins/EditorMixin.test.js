@@ -344,6 +344,25 @@ describe('mixins/EditorMixin test suite', () => {
 		})
 	})
 
+	describe('updateDates', () => {
+		it('applies the picked start and end to date and time', () => {
+			const vm = {
+				updateStartDate: vi.fn(),
+				updateStartTime: vi.fn(),
+				updateEndDate: vi.fn(),
+				updateEndTime: vi.fn(),
+			}
+			const start = new Date('2026-12-08T10:00:00Z')
+			const end = new Date('2026-12-08T11:30:00Z')
+			EditorMixin.methods.updateDates.call(vm, { start, end })
+
+			expect(vm.updateStartDate).toHaveBeenCalledWith(start)
+			expect(vm.updateStartTime).toHaveBeenCalledWith(start)
+			expect(vm.updateEndDate).toHaveBeenCalledWith(end)
+			expect(vm.updateEndTime).toHaveBeenCalledWith(end)
+		})
+	})
+
 	describe('keyboardCloseEditor', () => {
 		it('cancels the editor', () => {
 			const cancel = vi.fn()
