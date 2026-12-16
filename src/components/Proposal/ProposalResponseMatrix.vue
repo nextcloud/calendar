@@ -4,7 +4,7 @@
 -->
 
 <template>
-	<div class="proposal-matrix-wrapper">
+	<div class="proposal-matrix-wrapper" :class="{ 'proposal-matrix-wrapper--stacked': stacked }">
 		<div v-if="proposal?.participants.length && proposal?.dates.length" class="proposal-matrix__details">
 			<table class="proposal-matrix__table" role="table">
 				<thead>
@@ -19,23 +19,25 @@
 							colspan="2">
 							{{ t('calendar', 'Select your meeting availability') }}
 						</th>
-						<th
-							v-for="participant in proposal.participants"
-							:key="'head-' + participant.id"
-							scope="col"
-							class="proposal-matrix__table-participant-header">
-							<div class="proposal-matrix__table-participant-header-avatar">
-								<NcAvatar
-									:user="participant.name || participant.address"
-									:displayName="participant.name || participant.address"
-									:disableTooltip="false"
-									:isNoUser="true"
-									:size="32" />
-								<div class="proposal-matrix__table-participant-header-name">
-									{{ participant.name || participant.address }}
+						<template v-if="!stacked">
+							<th
+								v-for="participant in proposal.participants"
+								:key="'head-' + participant.id"
+								scope="col"
+								class="proposal-matrix__table-participant-header">
+								<div class="proposal-matrix__table-participant-header-avatar">
+									<NcAvatar
+										:user="participant.name || participant.address"
+										:displayName="participant.name || participant.address"
+										:disableTooltip="false"
+										:isNoUser="true"
+										:size="32" />
+									<div class="proposal-matrix__table-participant-header-name">
+										{{ participant.name || participant.address }}
+									</div>
 								</div>
-							</div>
-						</th>
+							</th>
+						</template>
 						<th v-if="mode === 'organizer'" scope="col" class="proposal-matrix__table-action-header">
 							&nbsp;
 						</th>
@@ -95,13 +97,35 @@
 									</div>
 								</NcCheckboxRadioSwitch>
 							</div>
+							<ul v-if="stacked" class="proposal-matrix__others" :aria-label="t('calendar', 'Other participants')">
+								<li
+									v-for="participant in proposal.participants"
+									:key="participant.id + '-' + date.id"
+									class="proposal-matrix__others-item"
+									:title="(participant.name || participant.address) + ': ' + participantVoteLabel(participant.id, date.id)">
+									<span class="proposal-matrix__others-visual" aria-hidden="true">
+										<NcAvatar
+											:user="participant.name || participant.address"
+											:displayName="participant.name || participant.address"
+											:disableTooltip="true"
+											:isNoUser="true"
+											:size="32" />
+										<span class="proposal-matrix__others-vote" :class="'proposal-matrix__others-vote--' + participantVoteClass(participant.id, date.id)">
+											<component :is="participantVoteIcon(participant.id, date.id)" :size="12" />
+										</span>
+									</span>
+									<span class="hidden-visually">{{ participant.name || participant.address }}: {{ participantVoteLabel(participant.id, date.id) }}</span>
+								</li>
+							</ul>
 						</td>
-						<td v-for="participant in proposal.participants" :key="participant.id + '-' + date.id" class="proposal-matrix__table-votes">
-							<component
-								:is="participantVoteIcon(participant.id, date.id)"
-								:title="participantVoteLabel(participant.id, date.id)"
-								:size="20" />
-						</td>
+						<template v-if="!stacked">
+							<td v-for="participant in proposal.participants" :key="participant.id + '-' + date.id" class="proposal-matrix__table-votes">
+								<component
+									:is="participantVoteIcon(participant.id, date.id)"
+									:title="participantVoteLabel(participant.id, date.id)"
+									:size="20" />
+							</td>
+						</template>
 						<td v-if="mode === 'organizer'" class="proposal-matrix__table-actions-organizer">
 							<NcButton
 								variant="tertiary"
@@ -129,6 +153,7 @@ import type { Proposal, ProposalDate, ProposalResponse } from '@/models/proposal
 
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { computed } from 'vue'
 import CreateIcon from 'vue-material-design-icons/CalendarOutline'
 // icons
@@ -162,6 +187,10 @@ defineEmits<{
 	dateConvert: [date: ProposalDate]
 	dateVote: [payload: { date: ProposalDate, vote: ProposalDateVote }]
 }>()
+
+const isMobile = useIsMobile()
+// On small screens the voting form is one block per date, without the other participants' columns
+const stacked = computed<boolean>(() => props.mode === 'participant' && isMobile.value)
 
 const datesGrouped = computed<DateGroup[]>(() => {
 	if (!props.proposal) {
@@ -229,6 +258,19 @@ function participantVoteIcon(participantId: number | null, dateId: number | null
 	}
 }
 
+function participantVoteClass(participantId: number | null, dateId: number | null): string {
+	switch (participantVote(participantId, dateId)) {
+		case ProposalDateVote.Yes:
+			return 'yes'
+		case ProposalDateVote.No:
+			return 'no'
+		case ProposalDateVote.Maybe:
+			return 'maybe'
+		default:
+			return 'none'
+	}
+}
+
 function participantVoteLabel(participantId: number | null, dateId: number | null): string {
 	const vote = participantVote(participantId, dateId)
 	switch (vote) {
@@ -256,6 +298,95 @@ function participantVote(participantId: number | null, dateId: number | null): P
 </script>
 
 <style lang="scss" scoped>
+
+.proposal-matrix-wrapper--stacked {
+	.proposal-matrix__details {
+		max-height: none;
+	}
+
+	.proposal-matrix__table,
+	.proposal-matrix__table thead,
+	.proposal-matrix__table tbody,
+	.proposal-matrix__table tr,
+	.proposal-matrix__table th,
+	.proposal-matrix__table td {
+		display: block;
+	}
+
+	.proposal-matrix__table th {
+		white-space: normal;
+	}
+
+	.proposal-matrix__table tbody {
+		border: none;
+		border-bottom: 1px solid var(--color-border);
+		padding-block: calc(var(--default-grid-baseline) * 2);
+	}
+
+	.proposal-matrix__table-actions-participant {
+		min-width: 0;
+		padding-inline: 0;
+	}
+
+	.voting-options-container :deep(.checkbox-radio-switch) {
+		flex: 1;
+	}
+
+	.voting-options-container :deep(.checkbox-content) {
+		justify-content: center;
+		width: 100%;
+		max-width: none;
+	}
+
+	.proposal-matrix__table tr:hover {
+		background-color: transparent;
+	}
+
+	.proposal-matrix__table tbody:last-of-type {
+		border-bottom: none;
+	}
+
+	.proposal-matrix__others {
+		display: flex;
+		flex-wrap: wrap;
+		gap: calc(var(--default-grid-baseline) * 2);
+		margin: calc(var(--default-grid-baseline) * 3) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.proposal-matrix__others-visual {
+		position: relative;
+		display: flex;
+	}
+
+	.proposal-matrix__others-vote {
+		position: absolute;
+		inset-inline-end: calc(var(--default-grid-baseline) * -1);
+		inset-block-end: calc(var(--default-grid-baseline) * -1);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: calc(var(--default-grid-baseline) * 4);
+		height: calc(var(--default-grid-baseline) * 4);
+		border-radius: 50%;
+		background-color: var(--color-main-background);
+		box-shadow: 0 0 0 1px var(--color-border);
+		color: var(--color-text-maxcontrast);
+
+		&--yes {
+			color: var(--color-success-text);
+		}
+
+		&--no {
+			color: var(--color-error-text);
+		}
+
+		&--maybe {
+			color: var(--color-warning-text);
+		}
+	}
+}
 
 .proposal-matrix__details {
 	max-height: 50vh;
