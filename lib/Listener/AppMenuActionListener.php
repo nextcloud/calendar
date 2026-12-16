@@ -75,7 +75,7 @@ class AppMenuActionListener implements IEventListener {
 			'order' => 4,
 			// The action is handled in JavaScript, but a href is required by the navigation manager
 			'href' => '',
-			'icon' => $this->urlGenerator->imagePath(Application::APP_ID, 'calendar.svg'),
+			'icon' => $this->urlGenerator->imagePath(Application::APP_ID, 'calendar-action-menu.svg'),
 			'name' => $this->l10n->t('Event'), // TRANSLATORS: This is the label of the action in the app menu to create a new calendar event
 			'type' => self::TYPE_ACTION,
 		]);
