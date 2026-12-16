@@ -12,7 +12,7 @@ import {
 	showWarning,
 } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
-import { NcButton, NcCounterBubble } from '@nextcloud/vue'
+import { NcActionButton, NcActionLink, NcActions, NcButton, NcCounterBubble } from '@nextcloud/vue'
 import { computed, ref } from 'vue'
 import AccountMultipleIcon from 'vue-material-design-icons/AccountMultipleOutline.vue'
 import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
@@ -371,27 +371,20 @@ async function copyAttendeesToClipboard(): Promise<void> {
 				<AccountMultipleIcon :size="20" />
 				<span class="invitees-list__header__title__text">{{ t('calendar', 'Attendees') }}</span>
 				<NcCounterBubble :count="invitees.length + 1" />
-				<NcButton
-					variant="tertiary"
-					:disabled="!attendeesMailtoLink"
-					:aria-label="t('calendar', 'Send email to all attendees')"
-					:title="t('calendar', 'Send email to all attendees')"
-					:href="attendeesMailtoLink || undefined"
-					:tag="attendeesMailtoLink ? 'a' : 'button'">
-					<template #icon>
-						<EmailMultipleOutline :size="20" />
-					</template>
-				</NcButton>
-				<NcButton
-					variant="tertiary"
-					:disabled="invitees.length === 0"
-					:aria-label="t('calendar', 'Copy attendees to clipboard')"
-					:title="t('calendar', 'Copy attendees to clipboard')"
-					@click="copyAttendeesToClipboard">
-					<template #icon>
-						<ContentCopy :size="20" />
-					</template>
-				</NcButton>
+				<NcActions v-if="invitees.length">
+					<NcActionLink v-if="attendeesMailtoLink" :href="attendeesMailtoLink">
+						<template #icon>
+							<EmailMultipleOutline :size="20" />
+						</template>
+						{{ t('calendar', 'Send email to all attendees') }}
+					</NcActionLink>
+					<NcActionButton :closeAfterClick="true" @click="copyAttendeesToClipboard">
+						<template #icon>
+							<ContentCopy :size="20" />
+						</template>
+						{{ t('calendar', 'Copy attendees to clipboard') }}
+					</NcActionButton>
+				</NcActions>
 			</div>
 
 			<template v-if="!hideButtons">
