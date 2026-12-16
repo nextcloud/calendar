@@ -23,6 +23,9 @@ export default defineConfig({
 		environment: 'jsdom',
 		// Required for transforming CSS files
 		pool: 'vmForks',
+		// vm workers keep every test file in memory until they are recycled at this limit,
+		// the default (system memory / workers) can exceed the heap limit on small runners
+		vmMemoryLimit: '1GB',
 		// Increase timeouts for slow CI environments
 		testTimeout: 300000, // 2 minutes per test
 		hookTimeout: 60000, // 60 seconds for hooks,
