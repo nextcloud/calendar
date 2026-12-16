@@ -79,6 +79,7 @@ import useCalendarsStore from '@/store/calendars.js'
 import useFetchedTimeRangesStore from '@/store/fetchedTimeRanges.js'
 import useSettingsStore from '@/store/settings.js'
 import useWidgetStore from '@/store/widget.js'
+import { findCalendarByUrl } from '@/utils/calendar.ts'
 import { getAllObjectsInTimeRange } from '@/utils/calendarObject.js'
 import { getYYYYMMDDFromFirstdayParam } from '@/utils/date.js'
 
@@ -215,7 +216,7 @@ export default {
 
 		eventSources() {
 			if (this.isWidget) {
-				const calendar = this.calendarsStore.getCalendarByUrl(this.url)
+				const calendar = this.url ? findCalendarByUrl(this.calendarsStore.calendars, this.url) : undefined
 				if (!calendar) {
 					return []
 				}
