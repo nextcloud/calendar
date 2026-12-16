@@ -10,19 +10,24 @@ import { n, t } from '@nextcloud/l10n'
 import {
 	NcActionButton as ActionButton,
 	NcActionCheckbox as ActionCheckbox,
+	NcActionLink as ActionLink,
 	NcActionRadio as ActionRadio,
 	NcActions as Actions,
+	NcActionSeparator as ActionSeparator,
 	NcButton,
 } from '@nextcloud/vue'
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import ChevronUp from 'vue-material-design-icons/ChevronUp.vue'
+import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
+import EmailOutline from 'vue-material-design-icons/EmailOutline.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
 import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
 import { getAttendeeDetails } from '@/services/attendeeDetails.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import { removeMailtoPrefix } from '@/utils/attendee.js'
+import { copyAttendeeToClipboard } from '@/utils/clipboard.ts'
 
 const props = withDefaults(defineProps<{
 	attendee: Attendee
@@ -65,6 +70,10 @@ const commonName = computed<string>(() => {
 
 /** Email address without the 'mailto:' prefix */
 const attendeeEmail = computed<string>(() => props.attendee.uri ? removeMailtoPrefix(props.attendee.uri) : '')
+
+const hasContactActions = computed(() => !!attendeeEmail.value && !props.members.length)
+
+const canEdit = computed(() => !props.isReadOnly && props.isViewedByOrganizer)
 
 watch(() => calendarObjectInstanceStore.calendarObjectInstance.isAllDay, (isAllDay: boolean) => {
 	if (isAllDay) {
@@ -154,16 +163,32 @@ function changeRole(role: string): void {
 						:size="20" />
 				</template>
 			</NcButton>
-			<Actions v-if="!isReadOnly && isViewedByOrganizer">
+			<Actions v-if="hasContactActions || canEdit">
+				<template v-if="hasContactActions">
+					<ActionLink :href="`mailto:${attendeeEmail}`">
+						<template #icon>
+							<EmailOutline :size="20" />
+						</template>
+						{{ t('calendar', 'Send email') }}
+					</ActionLink>
+					<ActionButton :closeAfterClick="true" @click="copyAttendeeToClipboard(commonName, attendeeEmail)">
+						<template #icon>
+							<ContentCopy :size="20" />
+						</template>
+						{{ t('calendar', 'Copy name and email address') }}
+					</ActionButton>
+				</template>
+				<ActionSeparator v-if="hasContactActions && canEdit" />
+
 				<ActionCheckbox
-					v-if="!members.length"
+					v-if="canEdit && !members.length"
 					:modelValue="attendee.rsvp"
 					@update:modelValue="toggleRSVP">
 					{{ t('calendar', 'Request reply') }}
 				</ActionCheckbox>
 
 				<ActionRadio
-					v-if="!members.length"
+					v-if="canEdit && !members.length"
 					:name="radioName"
 					value="CHAIR"
 					:modelValue="attendee.role"
@@ -171,7 +196,7 @@ function changeRole(role: string): void {
 					{{ t('calendar', 'Chairperson') }}
 				</ActionRadio>
 				<ActionRadio
-					v-if="!members.length"
+					v-if="canEdit && !members.length"
 					:name="radioName"
 					value="REQ-PARTICIPANT"
 					:modelValue="attendee.role"
@@ -179,7 +204,7 @@ function changeRole(role: string): void {
 					{{ t('calendar', 'Required participant') }}
 				</ActionRadio>
 				<ActionRadio
-					v-if="!members.length"
+					v-if="canEdit && !members.length"
 					:name="radioName"
 					value="OPT-PARTICIPANT"
 					:modelValue="attendee.role"
@@ -187,7 +212,7 @@ function changeRole(role: string): void {
 					{{ t('calendar', 'Optional participant') }}
 				</ActionRadio>
 				<ActionRadio
-					v-if="!members.length"
+					v-if="canEdit && !members.length"
 					:name="radioName"
 					value="NON-PARTICIPANT"
 					:modelValue="attendee.role"
@@ -195,7 +220,7 @@ function changeRole(role: string): void {
 					{{ t('calendar', 'Non-participant') }}
 				</ActionRadio>
 
-				<ActionButton :closeAfterClick="true" @click="emit('removeAttendee', attendee)">
+				<ActionButton v-if="canEdit" :closeAfterClick="true" @click="emit('removeAttendee', attendee)">
 					<template #icon>
 						<Delete :size="20" decorative />
 					</template>

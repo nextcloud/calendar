@@ -9,11 +9,16 @@ import type { Attendee, OrganizerOption } from '@/types/editor/invitees.ts'
 import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActions from '@nextcloud/vue/components/NcActions'
+import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
+import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
 import Crown from 'vue-material-design-icons/CrownOutline.vue'
+import EmailOutline from 'vue-material-design-icons/EmailOutline.vue'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
 import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
 import { removeMailtoPrefix } from '@/utils/attendee.js'
+import { copyAttendeeToClipboard } from '@/utils/clipboard.ts'
 
 const props = withDefaults(defineProps<{
 	organizer: Attendee
@@ -45,6 +50,8 @@ const commonName = computed<string>(() => {
 /** Email address without the 'mailto:' prefix */
 const organizerEmail = computed<string>(() => props.organizer.uri ? removeMailtoPrefix(props.organizer.uri) : '')
 
+const canChangeOrganizer = computed(() => !props.isReadOnly && props.isSharedWithMe)
+
 /**
  * Whether the given address is the one of the current organizer
  *
@@ -74,10 +81,25 @@ function isSelectedOrganizer(address: string): boolean {
 			{{ t('calendar', '(organizer)') }}
 		</div>
 		<div class="invitees-list-item__actions">
-			<NcActions v-if="!isReadOnly && isSharedWithMe">
+			<NcActions v-if="organizerEmail || canChangeOrganizer">
+				<template v-if="organizerEmail">
+					<NcActionLink :href="`mailto:${organizerEmail}`">
+						<template #icon>
+							<EmailOutline :size="20" />
+						</template>
+						{{ t('calendar', 'Send email') }}
+					</NcActionLink>
+					<NcActionButton :closeAfterClick="true" @click="copyAttendeeToClipboard(commonName, organizerEmail)">
+						<template #icon>
+							<ContentCopy :size="20" />
+						</template>
+						{{ t('calendar', 'Copy name and email address') }}
+					</NcActionButton>
+				</template>
+				<NcActionSeparator v-if="organizerEmail && canChangeOrganizer" />
 				<template v-for="person in organizerSelection">
 					<NcActionButton
-						v-if="!isSelectedOrganizer(person.address)"
+						v-if="canChangeOrganizer && !isSelectedOrganizer(person.address)"
 						:key="person.address + '-1'"
 						:closeAfterClick="true"
 						@click="emit('changeOrganizer', person, false)">
@@ -87,7 +109,7 @@ function isSelectedOrganizer(address: string): boolean {
 						{{ t('calendar', 'Make {label} the organizer', { label: person.label }) }}
 					</NcActionButton>
 					<NcActionButton
-						v-if="!isSelectedOrganizer(person.address)"
+						v-if="canChangeOrganizer && !isSelectedOrganizer(person.address)"
 						:key="person.address + '-2'"
 						:closeAfterClick="true"
 						@click="emit('changeOrganizer', person, true)">
