@@ -276,8 +276,7 @@ function addAttendee(attendee: AttendeeSearchResult): void {
 		calendarObjectInstanceStore.removeAttendee({
 			attendee: modifiedMember,
 		})
-		members = member!.split(',')
-		members.push(group)
+		members = members.split(',').concat(group ?? [])
 	}
 
 	calendarObjectInstanceStore.addAttendee({
