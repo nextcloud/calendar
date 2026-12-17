@@ -500,6 +500,7 @@ OC.L10N.register(
     "Failed to copy" : "Échec de la copie",
     "Copy name and email address" : "Copier le nom et l'adresse e-mail",
     "Send email to {email}" : "Envoyer un e-mail à {email}",
+    "{confirmed}, {waiting}" : "{confirmed}, {waiting}",
     "Please add at least one attendee to use the \"Find a time\" feature." : "Veuillez ajouter au moins un participant pour utiliser la fonction « Trouver un horaire ».",
     "Status" : "Statut",
     "Role" : "Rôle",
