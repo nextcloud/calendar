@@ -179,14 +179,31 @@ export default defineStore('calendarObjects', {
 		 * @return {Promise<void>}
 		 */
 		async deleteCalendarObject({ calendarObject }) {
-			const calendarsStore = useCalendarsStore()
-			const fetchedTimeRangesStore = useFetchedTimeRangesStore()
-
 			// If this calendar-object was not created on the server yet,
 			// no need to send requests to the server
 			if (calendarObject.existsOnServer) {
-				await calendarObject.dav.delete()
+				try {
+					await calendarObject.dav.delete()
+				} catch (error) {
+					// Another client may already have deleted this object.
+					if (error.status !== 404) {
+						throw error
+					}
+				}
 			}
+
+			this.removeCalendarObjectFromStore({ calendarObject })
+		},
+
+		/**
+		 * Removes a calendar-object from local stores without deleting it on the server
+		 *
+		 * @param {object} data destructuring object
+		 * @param {CalendarObject} data.calendarObject Calendar-object to remove
+		 */
+		removeCalendarObjectFromStore({ calendarObject }) {
+			const calendarsStore = useCalendarsStore()
+			const fetchedTimeRangesStore = useFetchedTimeRangesStore()
 
 			delete this.calendarObjects[calendarObject.id]
 			calendarsStore.deleteCalendarObjectFromCalendarMutation({

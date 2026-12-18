@@ -940,7 +940,7 @@ export default defineStore('calendars', {
 			const index = this.calendarsById[calendar.id].calendarObjects.indexOf(calendarObjectId)
 
 			if (index !== -1) {
-				this.calendarsById[calendar.id].calendarObjects.slice(index, 1)
+				this.calendarsById[calendar.id].calendarObjects.splice(index, 1)
 			}
 		},
 
