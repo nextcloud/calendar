@@ -4,8 +4,12 @@
  */
 
 import { DateTimeValue } from '@nextcloud/calendar-js'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import router from '@/router.js'
+import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import useWidgetStore from '@/store/widget.js'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn().mockImplementation((app, key, fallback) => {
@@ -139,5 +143,41 @@ describe('views/EditSimple', () => {
 		await showMore({ isNew: false })
 
 		expect(router.currentRoute.value.path).toBe('/dayGridMonth/2026-05-01/edit/full/sourceObjectId/1778576400')
+	})
+
+	it('should close and reopen the popover of a widget while a part of it takes its element out of the body', async () => {
+		const pinia = createPinia()
+		setActivePinia(pinia)
+		useWidgetStore().setWidgetRef({ widgetRef: document.createElement('div') })
+		vi.spyOn(useCalendarObjectInstanceStore(), 'getCalendarObjectInstanceByObjectIdAndRecurrenceId').mockReturnValue(new Promise(() => {}))
+		// Stands for the element that an open popover of @nextcloud/vue has in the body until its component is unmounted
+		const elementInBody = document.createElement('div')
+		const PartWithElementInBody = {
+			template: '<div />',
+			beforeUnmount: () => elementInBody.remove(),
+		}
+		vi.stubGlobal('t', (app, text) => text)
+		const wrapper = mount({
+			components: { EditSimple },
+			data: () => ({ isOpen: true }),
+			template: '<div><EditSimple v-if="isOpen" isWidget /></div>',
+		}, {
+			global: {
+				plugins: [pinia],
+				mocks: { t: (app, text) => text, $t: (app, text) => text },
+				stubs: { EmptyContent: PartWithElementInBody },
+			},
+		})
+		await wrapper.findComponent(EditSimple).setData({ isLoading: false, isError: true })
+		document.body.append(elementInBody)
+		expect(elementInBody.previousElementSibling.contains(document.querySelector('.event-popover'))).toBe(true)
+
+		await wrapper.setData({ isOpen: false })
+		expect(document.querySelector('.event-popover')).toBeNull()
+
+		await wrapper.setData({ isOpen: true })
+		expect(document.querySelector('.event-popover')).not.toBeNull()
+
+		wrapper.unmount()
 	})
 })
