@@ -184,7 +184,7 @@ class CalendarInitialStateService {
 	}
 
 	/**
-	 * @return list<array{id: string, name: string}>
+	 * @return list<array{id: string, name: string, iconUrl: string}>
 	 */
 	private function getConferenceProviders(): array {
 		$user = $this->userId === null ? null : $this->userManager->get($this->userId);
@@ -195,6 +195,7 @@ class CalendarInitialStateService {
 		return array_values(array_map(static fn (IConferenceProvider $provider): array => [
 			'id' => $provider->getId(),
 			'name' => $provider->getName(),
+			'iconUrl' => $provider->getIconUrl(),
 		], $this->conferenceService->getProviders($user)));
 	}
 

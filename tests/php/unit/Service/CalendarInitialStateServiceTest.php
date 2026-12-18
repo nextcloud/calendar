@@ -241,6 +241,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$provider = $this->createMock(IConferenceProvider::class);
 		$provider->method('getId')->willReturn('cms');
 		$provider->method('getName')->willReturn('Cisco Meeting Server');
+		$provider->method('getIconUrl')->willReturn('https://cloud.example.com/icon.svg');
 		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider]);
 		$closure = null;
 		$this->initialStateService->expects(self::once())
@@ -252,7 +253,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 
 		$this->service->runForEditor();
 
-		self::assertSame([['id' => 'cms', 'name' => 'Cisco Meeting Server']], $closure());
+		self::assertSame([['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg']], $closure());
 	}
 
 	public function testRunAnonymously(): void {

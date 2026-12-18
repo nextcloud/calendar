@@ -10,7 +10,6 @@ import { useHotKey } from '@nextcloud/vue/composables/useHotKey'
 import { mapState, mapStores } from 'pinia'
 import { useDialog } from '@/composables/useDialog'
 import { getRFCProperties } from '@/models/rfcProps.js'
-import { containsRoomUrl } from '@/services/talkService.ts'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useCalendarObjectsStore from '@/store/calendarObjects.js'
 import useCalendarsStore from '@/store/calendars.js'
@@ -21,7 +20,6 @@ import { updateDefaultAlarm } from '@/utils/alarms.js'
 import { isOrganizerOrDelegate, removeMailtoPrefix } from '@/utils/attendee.js'
 import { isBaseOccurrence } from '@/utils/calendarObject.js'
 import { uidToHexColor } from '@/utils/color.js'
-import { hasConferenceLink } from '@/utils/conference.ts'
 import { dateFactory } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 import { getDefaultEndDateForNewEvent, getDefaultStartDateForNewEvent, getPrefixedRoute, getViewMode, ViewMode } from '@/utils/router.js'
@@ -452,27 +450,6 @@ export default {
 			}
 
 			return false
-		},
-
-		/**
-		 * Returns whether the Talk room button should be disabled
-		 * (i.e. location or description already contains a Talk room URL)
-		 *
-		 * @return {boolean}
-		 */
-		isCreateTalkRoomButtonDisabled() {
-			return containsRoomUrl(this.calendarObjectInstance?.location)
-				|| containsRoomUrl(this.calendarObjectInstance?.description)
-				|| hasConferenceLink(this.calendarObjectInstance)
-		},
-
-		/**
-		 * Returns whether the Talk room button should be visible
-		 *
-		 * @return {boolean}
-		 */
-		isCreateTalkRoomButtonVisible() {
-			return this.talkEnabled && this.isAddConferenceButtonVisible
 		},
 
 		/**
