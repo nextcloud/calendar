@@ -101,11 +101,10 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 		const update = applyConferenceLink(calendarObjectInstance, conference.links[0]!)
 		if ('location' in update) {
 			emit('updateLocation', update.location)
-			showSuccess(t('calendar', 'Added online meeting link to location.'))
 		} else {
 			emit('updateDescription', update.description)
-			showSuccess(t('calendar', 'Added online meeting link to description.'))
 		}
+		showSuccess(t('calendar', 'Added online meeting on {provider}', { provider: provider.name }))
 	} catch (error) {
 		logger.error('Could not create conference', { error, providerId: provider.id })
 		const hint = isAxiosError(error) ? error.response?.data?.error : undefined
