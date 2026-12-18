@@ -64,7 +64,7 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 		}
 
 		$start = $this->urlGenerator->getAbsoluteURL('/remote.php/dav/calendars');
-		if (preg_match('/^' . preg_quote($start, '/') . '\/[a-zA-Z0-9-]+\/[a-zA-Z0-9-]+\/$/i', $referenceText) === 1) {
+		if (preg_match('/^' . preg_quote($start, '/') . '\/[^\/?#]+\/[^\/?#]+\/$/i', $referenceText) === 1) {
 			return true;
 		}
 
@@ -123,7 +123,7 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 	private function getUrlFromLink(string $data, string $type): ?string {
 		if ($type === 'public') {
 			return "{$this->urlGenerator->getWebroot()}/remote.php/dav/public-calendars/{$data}/";
-		} elseif ($type === 'private' && preg_match('/\/remote.php\/dav\/calendars\/([a-zA-Z0-9-]+)\/([a-zA-Z0-9-]+)\//', $data, $output_array)) {
+		} elseif ($type === 'private' && preg_match('/\/remote.php\/dav\/calendars\/([^\/?#]+)\/([^\/?#]+)\//', $data, $output_array)) {
 			return $this->urlGenerator->getWebroot() . $output_array[0];
 		}
 		return null;
