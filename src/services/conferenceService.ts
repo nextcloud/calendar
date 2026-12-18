@@ -11,6 +11,7 @@ import { generateOcsUrl } from '@nextcloud/router'
 export interface ConferenceProvider {
 	id: string
 	name: string
+	iconUrl: string
 }
 
 export interface Conference {
