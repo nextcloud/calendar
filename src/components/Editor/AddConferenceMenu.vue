@@ -68,7 +68,7 @@ const disabled = computed<boolean>(() => {
  */
 function singleLabel(entry: Entry): string {
 	return entry.provider
-		? t('calendar', 'Add {provider} meeting', { provider: entry.label })
+		? t('calendar', 'Add online meeting')
 		: t('calendar', 'Add Talk conversation')
 }
 
@@ -102,15 +102,15 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 		const update = applyConferenceLink(calendarObjectInstance, conference.links[0]!)
 		if ('location' in update) {
 			emit('updateLocation', update.location)
-			showSuccess(t('calendar', 'Added {provider} meeting link to location.', { provider: provider.name }))
+			showSuccess(t('calendar', 'Added online meeting link to location.'))
 		} else {
 			emit('updateDescription', update.description)
-			showSuccess(t('calendar', 'Added {provider} meeting link to description.', { provider: provider.name }))
+			showSuccess(t('calendar', 'Added online meeting link to description.'))
 		}
 	} catch (error) {
 		logger.error('Could not create conference', { error, providerId: provider.id })
 		const hint = isAxiosError(error) ? error.response?.data?.error : undefined
-		showError(hint || t('calendar', 'Could not create {provider} meeting.', { provider: provider.name }))
+		showError(hint || t('calendar', 'Could not create online meeting.'))
 	} finally {
 		creating.value = false
 	}
