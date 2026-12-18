@@ -84,7 +84,7 @@
     "vue-material-design-icons": "^5.4.0",
     "vue-router": "^5.5.1",
     "vuedraggable": "^4.1.0",
-    "webdav": "^5.11.0"
+    "webdav": "^5.12.0"
   },
   "browserslist": [
     "extends @nextcloud/browserslist-config"
