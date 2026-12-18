@@ -4,7 +4,7 @@
 -->
 
 <template>
-	<div class="proposal-matrix-wrapper">
+	<div class="proposal-matrix-wrapper" :class="{ 'proposal-matrix-wrapper--stacked': stacked }">
 		<div v-if="proposal?.participants.length && proposal?.dates.length" class="proposal-matrix__details">
 			<table class="proposal-matrix__table" role="table">
 				<thead>
@@ -129,6 +129,7 @@ import type { Proposal, ProposalDate, ProposalResponse } from '@/models/proposal
 
 import { t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { computed } from 'vue'
 import CreateIcon from 'vue-material-design-icons/CalendarOutline'
 // icons
@@ -162,6 +163,10 @@ defineEmits<{
 	dateConvert: [date: ProposalDate]
 	dateVote: [payload: { date: ProposalDate, vote: ProposalDateVote }]
 }>()
+
+const isMobile = useIsMobile()
+// On small screens the voting form is one block per date, without the other participants' columns
+const stacked = computed<boolean>(() => props.mode === 'participant' && isMobile.value)
 
 const datesGrouped = computed<DateGroup[]>(() => {
 	if (!props.proposal) {
@@ -256,6 +261,65 @@ function participantVote(participantId: number | null, dateId: number | null): P
 </script>
 
 <style lang="scss" scoped>
+
+.proposal-matrix-wrapper--stacked {
+	.proposal-matrix__details {
+		max-height: none;
+		overflow-y: visible;
+	}
+
+	.proposal-matrix__table,
+	.proposal-matrix__table thead,
+	.proposal-matrix__table tbody,
+	.proposal-matrix__table tr,
+	.proposal-matrix__table th,
+	.proposal-matrix__table td {
+		display: block;
+		width: 100%;
+	}
+
+	.proposal-matrix__table th {
+		white-space: normal;
+	}
+
+	.proposal-matrix__table tbody {
+		border: none;
+		border-bottom: 1px solid var(--color-border);
+		padding-block: calc(var(--default-grid-baseline) * 2);
+	}
+
+	.proposal-matrix__table th.proposal-matrix__table-participant-header,
+	.proposal-matrix__table td.proposal-matrix__table-votes {
+		display: none;
+	}
+
+	.proposal-matrix__table-actions-participant {
+		min-width: 0;
+		padding-inline: 0;
+	}
+
+	.voting-options-container :deep(.checkbox-radio-switch) {
+		flex: 1;
+	}
+
+	.voting-options-container :deep(.checkbox-content) {
+		justify-content: center;
+		width: 100%;
+		max-width: none;
+	}
+
+	.proposal-matrix__table thead {
+		position: static;
+	}
+
+	.proposal-matrix__table tr:hover {
+		background-color: transparent;
+	}
+
+	.proposal-matrix__table tbody:last-of-type {
+		border-bottom: none;
+	}
+}
 
 .proposal-matrix__details {
 	max-height: 50vh;
