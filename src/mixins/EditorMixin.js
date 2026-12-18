@@ -22,6 +22,7 @@ import { updateDefaultAlarm } from '@/utils/alarms.js'
 import { isOrganizerOrDelegate, removeMailtoPrefix } from '@/utils/attendee.js'
 import { isBaseOccurrence } from '@/utils/calendarObject.js'
 import { uidToHexColor } from '@/utils/color.js'
+import { hasConferenceLink } from '@/utils/conference.ts'
 import { dateFactory } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 import { EditorRouteName, getDefaultEndDateForNewEvent, getDefaultStartDateForNewEvent, getPrefixedRoute, getViewMode, ViewMode } from '@/utils/router.js'
@@ -461,7 +462,9 @@ export default {
 		 * @return {boolean}
 		 */
 		isCreateTalkRoomButtonDisabled() {
-			return containsRoomUrl(this.calendarObjectInstance?.location) || containsRoomUrl(this.calendarObjectInstance?.description)
+			return containsRoomUrl(this.calendarObjectInstance?.location)
+				|| containsRoomUrl(this.calendarObjectInstance?.description)
+				|| hasConferenceLink(this.calendarObjectInstance)
 		},
 
 		/**
@@ -470,7 +473,16 @@ export default {
 		 * @return {boolean}
 		 */
 		isCreateTalkRoomButtonVisible() {
-			return this.talkEnabled && this.isViewedByOrganizer !== false && this.isReadOnly !== true
+			return this.talkEnabled && this.isAddConferenceButtonVisible
+		},
+
+		/**
+		 * Returns whether the buttons to add a conference should be visible
+		 *
+		 * @return {boolean}
+		 */
+		isAddConferenceButtonVisible() {
+			return this.isViewedByOrganizer !== false && this.isReadOnly !== true
 		},
 
 		/**
