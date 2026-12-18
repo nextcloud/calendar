@@ -3,6 +3,10 @@
 name: PHP Tests
 on: pull_request
 
+concurrency:
+  group: php-tests-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   changes:
     runs-on: ubuntu-latest-low
