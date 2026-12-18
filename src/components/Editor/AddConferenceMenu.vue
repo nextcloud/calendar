@@ -23,7 +23,6 @@ import { isAtLeastVersion } from '@/utils/nextcloudVersion'
 interface Entry {
 	id: string
 	label: string
-	iconUrl: string
 	provider: ConferenceProvider | null
 }
 
@@ -49,8 +48,8 @@ const providers: ConferenceProvider[] = isAtLeastVersion(36) ? loadState('calend
 const creating = ref(false)
 
 const entries = computed<Entry[]>(() => [
-	...(props.talkEnabled ? [{ id: 'talk', label: t('calendar', 'Talk conversation'), iconUrl: '', provider: null }] : []),
-	...providers.map((provider) => ({ id: provider.id, label: provider.name, iconUrl: provider.iconUrl, provider })),
+	...(props.talkEnabled ? [{ id: 'talk', label: t('calendar', 'Talk conversation'), provider: null }] : []),
+	...providers.map((provider) => ({ id: provider.id, label: provider.name, provider })),
 ])
 
 const disabled = computed<boolean>(() => {
@@ -142,6 +141,7 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 			:menuName="props.compact ? undefined : t('calendar', 'Add online meeting')"
 			:ariaLabel="t('calendar', 'Add online meeting')"
 			:variant="props.compact ? 'secondary' : undefined"
+			:wide="!props.compact"
 			forceMenu>
 			<template #icon>
 				<NcLoadingIcon v-if="creating" :size="20" />
@@ -152,24 +152,8 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 				:key="entry.id"
 				closeAfterClick
 				@click="select(entry)">
-				<template #icon>
-					<img
-						v-if="entry.iconUrl"
-						:src="entry.iconUrl"
-						alt=""
-						class="add-conference-menu__icon">
-					<IconVideo v-else :size="20" />
-				</template>
 				{{ entry.label }}
 			</NcActionButton>
 		</NcActions>
 	</div>
 </template>
-
-<style lang="scss" scoped>
-.add-conference-menu__icon {
-	width: 20px;
-	height: 20px;
-	filter: var(--background-invert-if-dark);
-}
-</style>
