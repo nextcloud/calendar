@@ -139,8 +139,8 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 		<NcActions
 			v-else
 			:disabled="disabled"
-			:menuName="props.compact ? undefined : t('calendar', 'Add meeting')"
-			:ariaLabel="t('calendar', 'Add meeting')"
+			:menuName="props.compact ? undefined : t('calendar', 'Add online meeting')"
+			:ariaLabel="t('calendar', 'Add online meeting')"
 			:variant="props.compact ? 'secondary' : undefined"
 			forceMenu>
 			<template #icon>
