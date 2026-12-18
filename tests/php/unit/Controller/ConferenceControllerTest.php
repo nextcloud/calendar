@@ -40,15 +40,10 @@ class ConferenceControllerTest extends TestCase {
 		$userSession->method('getUser')->willReturn($this->user);
 		$this->provider = $this->createMock(IConferenceProvider::class);
 		$this->provider->method('getId')->willReturn('cms');
-		$this->provider->method('getName')->willReturn('Cisco Meeting Server');
 		$conferenceService = $this->createMock(ConferenceService::class);
 		$conferenceService->method('getProviders')->with($this->user)->willReturn(['cms' => $this->provider]);
 
 		$this->controller = new ConferenceController($this->createMock(IRequest::class), $userSession, $conferenceService);
-	}
-
-	public function testProviders(): void {
-		$this->assertSame([['id' => 'cms', 'name' => 'Cisco Meeting Server']], $this->controller->providers()->getData());
 	}
 
 	public function testCreateWithUnknownProvider(): void {

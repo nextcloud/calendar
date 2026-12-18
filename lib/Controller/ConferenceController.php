@@ -12,7 +12,6 @@ namespace OCA\Calendar\Controller;
 use NCU\Calendar\Conference\ConferenceDetails;
 use NCU\Calendar\Conference\ConferenceLink;
 use NCU\Calendar\Conference\Exceptions\ConferenceException;
-use NCU\Calendar\Conference\IConferenceProvider;
 use OCA\Calendar\AppInfo\Application;
 use OCA\Calendar\Service\ConferenceService;
 use OCP\AppFramework\ApiController;
@@ -31,20 +30,6 @@ class ConferenceController extends ApiController {
 		private ConferenceService $conferenceService,
 	) {
 		parent::__construct(Application::APP_ID, $request);
-	}
-
-	/**
-	 * List the conference providers available to the current user
-	 */
-	#[ApiRoute(verb: 'GET', url: '/conference/providers', root: '/calendar')]
-	#[NoAdminRequired]
-	public function providers(): JSONResponse {
-		$user = $this->userSession->getUser();
-		$providers = $user === null ? [] : $this->conferenceService->getProviders($user);
-		return new JSONResponse(array_values(array_map(static fn (IConferenceProvider $provider): array => [
-			'id' => $provider->getId(),
-			'name' => $provider->getName(),
-		], $providers)));
 	}
 
 	/**

@@ -7,7 +7,6 @@ import type { ConferenceLink } from '@/utils/conference.ts'
 
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
-import { isAtLeastVersion } from '@/utils/nextcloudVersion'
 
 export interface ConferenceProvider {
 	id: string
@@ -18,18 +17,6 @@ export interface Conference {
 	providerId: string
 	id: string
 	links: ConferenceLink[]
-}
-
-/**
- * List the conference providers available to the current user
- */
-export async function listConferenceProviders(): Promise<ConferenceProvider[]> {
-	if (!isAtLeastVersion(36)) {
-		return []
-	}
-
-	const response = await axios.get<ConferenceProvider[]>(generateOcsUrl('/calendar/conference/providers'))
-	return response.data
 }
 
 /**
