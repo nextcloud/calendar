@@ -174,7 +174,6 @@ h3 {
 	display: flex;
 	flex-direction: column;
 	padding: calc(var(--default-grid-baseline) * 2);
-	flex-wrap: wrap;
 	width: calc(100vw - 120px);
 	max-width: 720px;
 }
@@ -213,6 +212,8 @@ h3 {
 
 .buttons {
 	display: flex;
+	flex-wrap: wrap;
+	row-gap: var(--default-grid-baseline);
 	justify-content: space-between;
 	margin-top: auto;
 	width: 100%;
