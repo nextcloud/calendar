@@ -220,6 +220,10 @@
 								{{ t('calendar', 'Add Talk conversation') }}
 							</NcButton>
 						</div>
+						<AddConferenceButtons
+							v-if="isAddConferenceButtonVisible"
+							@updateLocation="updateLocation"
+							@updateDescription="updateDescription" />
 						<PropertySelect
 							:isReadOnly="isReadOnly"
 							:propModel="rfcProps.status"
@@ -360,6 +364,7 @@ import HelpCircleIcon from 'vue-material-design-icons/HelpCircleOutline.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import Download from 'vue-material-design-icons/TrayArrowDown.vue'
 import IconVideo from 'vue-material-design-icons/VideoOutline.vue'
+import AddConferenceButtons from '@/components/Editor/AddConferenceButtons.vue'
 import AddTalkModal from '@/components/Editor/AddTalkModal.vue'
 import AlarmList from '@/components/Editor/Alarm/AlarmList.vue'
 import AttachmentsList from '@/components/Editor/Attachments/AttachmentsList.vue'
@@ -387,6 +392,7 @@ import { isAfterVersion } from '@/utils/nextcloudVersion.ts'
 export default {
 	name: 'EditFull',
 	components: {
+		AddConferenceButtons,
 		AddTalkModal,
 		ResourceList,
 		PropertyColor,

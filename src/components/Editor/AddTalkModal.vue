@@ -26,6 +26,7 @@ import { computed, onMounted, ref } from 'vue'
 import IconAdd from 'vue-material-design-icons/Plus.vue'
 import { addParticipantAsModerator, createRoom, generateRoomUrl, listRooms } from '@/services/talkService'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import { applyConferenceLink } from '@/utils/conference.ts'
 import logger from '@/utils/logger.js'
 
 const props = withDefaults(defineProps<{
@@ -117,29 +118,19 @@ async function fetchTalkConversations(): Promise<void> {
  * @param url The conversation URL
  */
 function applyConversationLink(url: string): void {
-	const calendarObjectInstance = calendarObjectInstanceStore.calendarObjectInstance
-	const eventComponent = calendarObjectInstance?.eventComponent
-	if (eventComponent?.addConference) {
-		// Replace an earlier conversation rather than stacking a second one
-		for (const conference of [...eventComponent.getConferenceList()]) {
-			eventComponent.deleteProperty(conference)
-		}
+	const update = applyConferenceLink(calendarObjectInstanceStore.calendarObjectInstance, {
+		uri: url,
+		label: t('calendar', 'Nextcloud Talk'),
+		features: ['AUDIO', 'VIDEO', 'CHAT'],
+	})
 
-		eventComponent.addConference(url, t('calendar', 'Nextcloud Talk'), ['AUDIO', 'VIDEO', 'CHAT'])
-	}
-
-	if ((calendarObjectInstance.location ?? '').trim() === '') {
-		emit('updateLocation', url)
+	if ('location' in update) {
+		emit('updateLocation', update.location)
 		showSuccess(t('calendar', 'Successfully added Talk conversation link to location.'))
 		return
 	}
 
-	const NEW_LINE = '\r\n'
-	const description = calendarObjectInstance.description
-		? calendarObjectInstance.description + NEW_LINE + NEW_LINE + url
-		: url
-
-	emit('updateDescription', description)
+	emit('updateDescription', update.description)
 	showSuccess(t('calendar', 'Successfully added Talk conversation link to description.'))
 }
 

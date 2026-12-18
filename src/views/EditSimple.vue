@@ -151,6 +151,11 @@
 									<IconVideo :size="20" />
 								</template>
 							</NcButton>
+							<AddConferenceButtons
+								v-if="isAddConferenceButtonVisible && !isReadOnlyOrViewing"
+								compact
+								@updateLocation="updateLocation"
+								@updateDescription="updateDescription" />
 						</div>
 						<AddTalkModal
 							v-if="isTalkModalOpen"
@@ -295,6 +300,7 @@ import EditIcon from 'vue-material-design-icons/PencilOutline.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import Download from 'vue-material-design-icons/TrayArrowDown.vue'
 import IconVideo from 'vue-material-design-icons/VideoOutline.vue'
+import AddConferenceButtons from '@/components/Editor/AddConferenceButtons.vue'
 import AddTalkModal from '@/components/Editor/AddTalkModal.vue'
 import AlarmList from '@/components/Editor/Alarm/AlarmList.vue'
 import AttachmentsList from '@/components/Editor/Attachments/AttachmentsList.vue'
@@ -348,6 +354,7 @@ export default {
 		NcButton,
 		EditIcon,
 		HelpCircleIcon,
+		AddConferenceButtons,
 		AddTalkModal,
 		IconVideo,
 	},
