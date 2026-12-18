@@ -24,6 +24,7 @@ OC.L10N.register(
     "You will receive a link with the confirmation email" : "Vas recibir un enllaz col mensaxe de confirmación",
     "Where:" : "Ónde:",
     "Comment:" : "Comentariu:",
+    "Title:" : "Títulu:",
     "Location:" : "Llugar:",
     "Previous day" : "Día anterior",
     "Previous week" : "Selmana pasada",
