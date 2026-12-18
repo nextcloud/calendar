@@ -8,15 +8,17 @@ import type { ConferenceProvider } from '@/services/conferenceService.ts'
 
 import { isAxiosError } from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { NcButton, NcLoadingIcon } from '@nextcloud/vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import IconVideo from 'vue-material-design-icons/VideoOutline.vue'
-import { createConference, listConferenceProviders } from '@/services/conferenceService.ts'
+import { createConference } from '@/services/conferenceService.ts'
 import { containsRoomUrl } from '@/services/talkService.ts'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import { applyConferenceLink, hasConferenceLink } from '@/utils/conference.ts'
 import logger from '@/utils/logger.js'
+import { isAtLeastVersion } from '@/utils/nextcloudVersion'
 
 const props = withDefaults(defineProps<{
 	/** Show icon-only buttons */
@@ -32,7 +34,7 @@ const emit = defineEmits<{
 
 const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
 
-const providers = ref<ConferenceProvider[]>([])
+const providers: ConferenceProvider[] = isAtLeastVersion(36) ? loadState('calendar', 'conference_providers', []) : []
 const creating = ref(false)
 
 const disabled = computed<boolean>(() => {
@@ -75,14 +77,6 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 		creating.value = false
 	}
 }
-
-onMounted(async () => {
-	try {
-		providers.value = await listConferenceProviders()
-	} catch (error) {
-		logger.error('Could not list conference providers', { error })
-	}
-})
 </script>
 
 <template>

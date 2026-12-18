@@ -14,6 +14,7 @@ use NCU\Calendar\Conference\IConferenceProvider;
 use NCU\Calendar\Conference\IConferenceProviderRegistry;
 use OCP\IUser;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 
 class ConferenceServiceTest extends TestCase {
 	protected function setUp(): void {
@@ -30,11 +31,13 @@ class ConferenceServiceTest extends TestCase {
 		$available->method('isAvailableForUser')->with($user)->willReturn(true);
 		$unavailable = $this->createMock(IConferenceProvider::class);
 		$unavailable->method('isAvailableForUser')->with($user)->willReturn(false);
+		$broken = $this->createMock(IConferenceProvider::class);
+		$broken->method('isAvailableForUser')->willThrowException(new \RuntimeException('Boom'));
 		$registry = $this->createMock(IConferenceProviderRegistry::class);
-		$registry->method('getProviders')->willReturn(['cms' => $available, 'other' => $unavailable]);
+		$registry->method('getProviders')->willReturn(['cms' => $available, 'other' => $unavailable, 'broken' => $broken]);
 		$container = $this->createMock(ContainerInterface::class);
 		$container->method('get')->with(IConferenceProviderRegistry::class)->willReturn($registry);
 
-		$this->assertSame(['cms' => $available], (new ConferenceService($container))->getProviders($user));
+		$this->assertSame(['cms' => $available], (new ConferenceService($container, $this->createMock(LoggerInterface::class)))->getProviders($user));
 	}
 }
