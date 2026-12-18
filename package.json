@@ -78,7 +78,7 @@
     "linkifyjs": "^4.4.0",
     "md5": "^2.3.0",
     "p-limit": "^7.3.3",
-    "pinia": "^4.1.0",
+    "pinia": "^4.1.1",
     "vue": "^3.5.46",
     "vue-loader": "^17.4.2",
     "vue-material-design-icons": "^5.4.0",
