@@ -113,7 +113,7 @@
     "conventional-changelog-cli": "^5.0.0",
     "css-loader": "^7.1.5",
     "eslint-plugin-path": "^3.0.0",
-    "eslint-plugin-playwright": "^2.12.2",
+    "eslint-plugin-playwright": "^2.12.3",
     "jsdom": "^31.0.1",
     "sass": "^1.108.2",
     "sass-loader": "^17.1.1",
