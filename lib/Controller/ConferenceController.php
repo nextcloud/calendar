@@ -42,7 +42,7 @@ class ConferenceController extends ApiController {
 	 */
 	#[ApiRoute(verb: 'POST', url: '/conference/create', root: '/calendar')]
 	#[NoAdminRequired]
-	#[UserRateLimit(limit: 10, period: 60)]
+	#[UserRateLimit(limit: 20, period: 3600)]
 	public function create(string $providerId, string $title, ?int $start = null, ?int $end = null): JSONResponse {
 		$user = $this->userSession->getUser();
 		$provider = $user === null ? null : ($this->conferenceService->getProviders($user)[$providerId] ?? null);
