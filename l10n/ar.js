@@ -39,6 +39,7 @@ OC.L10N.register(
     "Comment:" : "ملاحظات:",
     "%s has proposed a meeting" : "اقترح %s اجتماعًا",
     "Respond" : "الرد",
+    "Title:" : "العنوان:",
     "Location:" : "المكان :",
     "%1$s minutes" : "%1$s دقيقة",
     "Duration:" : "المدة الزمنية:",

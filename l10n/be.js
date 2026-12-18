@@ -14,6 +14,7 @@ OC.L10N.register(
     "Where:" : "Дзе:",
     "Comment:" : "Каментарый:",
     "Respond" : "Адказаць",
+    "Title:" : "Загаловак:",
     "Location:" : "Месцазнаходжанне:",
     "%1$s minutes" : "%1$s хв",
     "Duration:" : "Працягласць:",
