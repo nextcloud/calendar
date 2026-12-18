@@ -126,6 +126,7 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 			:ariaLabel="singleLabel(entries[0]!)"
 			:title="props.compact ? singleLabel(entries[0]!) : undefined"
 			:wide="!props.compact"
+			:class="{ 'add-conference-menu__trigger--wide': !props.compact }"
 			@click="select(entries[0]!)">
 			<template v-if="props.compact" #icon>
 				<NcLoadingIcon v-if="creating" :size="20" />
@@ -142,6 +143,7 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 			:ariaLabel="t('calendar', 'Add online meeting')"
 			:variant="props.compact ? 'secondary' : undefined"
 			:wide="!props.compact"
+			:class="{ 'add-conference-menu__trigger--wide': !props.compact }"
 			forceMenu>
 			<template #icon>
 				<NcLoadingIcon v-if="creating" :size="20" />
@@ -157,3 +159,10 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 		</NcActions>
 	</div>
 </template>
+
+<style lang="scss" scoped>
+// Same minimum width as NcSelect, so the right edge lines up with the selects below
+.add-conference-menu__trigger--wide {
+	min-width: 260px;
+}
+</style>
