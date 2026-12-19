@@ -26,7 +26,8 @@
 				...popoverStyle,
 				pointerEvents: popoverReady ? 'auto' : 'none',
 				visibility: popoverReady ? 'visible' : 'hidden',
-			}">
+			}"
+			@keydown.esc="onPopoverEscape">
 			<div class="event-popover__inner edit-simple">
 				<template v-if="isLoading && !isSaving">
 					<div class="event-popover__loading">
@@ -315,6 +316,9 @@ import { getUnixTimestampFromDate } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 import { getPrefixedRoute } from '@/utils/router.js'
 
+// Selects and date pickers use Escape to clear their search or close their dropdown
+const ESCAPE_OWNING_WIDGETS = '[role="combobox"], .vue-date-time-picker'
+
 export default {
 	name: 'EditSimple',
 	components: {
@@ -571,6 +575,28 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * The global Escape hotkey skips form fields, which would keep the editor open while the title is focused
+		 *
+		 * @param {KeyboardEvent} event The keydown event
+		 */
+		onPopoverEscape(event) {
+			if (event.isComposing || event.defaultPrevented) {
+				return
+			}
+
+			const target = event.target
+			const isFormField = target instanceof HTMLInputElement
+				|| target instanceof HTMLTextAreaElement
+				|| target instanceof HTMLSelectElement
+				|| target.isContentEditable
+			if (!isFormField || target.closest(ESCAPE_OWNING_WIDGETS)) {
+				return
+			}
+
+			this.keyboardCloseEditor()
+		},
+
 		ensureElInDom() {
 			if (!this.$el) {
 				return
