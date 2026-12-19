@@ -4,7 +4,11 @@
  */
 
 import { DateTimeValue } from '@nextcloud/calendar-js'
+import { translate } from '@nextcloud/l10n'
+import { shallowMount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import EditorMixin from '@/mixins/EditorMixin.js'
 import router from '@/router.js'
 
 vi.mock('@nextcloud/initial-state', () => ({
@@ -139,5 +143,100 @@ describe('views/EditSimple', () => {
 		await showMore({ isNew: false })
 
 		expect(router.currentRoute.value.path).toBe('/dayGridMonth/2026-05-01/edit/full/sourceObjectId/1778576400')
+	})
+
+	describe('Escape in the popover', () => {
+		let keyboardCloseEditor
+		let wrapper
+
+		beforeEach(() => {
+			setActivePinia(createPinia())
+			keyboardCloseEditor = vi.spyOn(EditorMixin.methods, 'keyboardCloseEditor').mockImplementation(() => {})
+			wrapper = shallowMount(EditSimple, {
+				attachTo: document.body,
+				global: {
+					mocks: {
+						t: translate,
+						$t: translate,
+						$route: { name: 'EditPopoverView', params: { object: 'sourceObjectId', recurrenceId: '1778576400' } },
+					},
+				},
+			})
+		})
+
+		afterEach(() => {
+			wrapper.unmount()
+			keyboardCloseEditor.mockRestore()
+		})
+
+		/**
+		 * Press Escape on an element placed inside the popover.
+		 *
+		 * @param {HTMLElement} field Element to append to the popover
+		 * @param {object} init Extra event properties
+		 * @param {HTMLElement} target Element that receives the keypress, defaults to the field
+		 */
+		function pressEscapeIn(field, init = {}, target = field) {
+			wrapper.find('.event-popover').element.appendChild(field)
+			target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init }))
+		}
+
+		/**
+		 * @param {string} type Input type
+		 * @return {HTMLInputElement}
+		 */
+		function input(type = 'text') {
+			const el = document.createElement('input')
+			el.type = type
+			return el
+		}
+
+		it.each([
+			['text input', () => input()],
+			['checkbox', () => input('checkbox')],
+			['textarea', () => document.createElement('textarea')],
+			['select', () => document.createElement('select')],
+		])('closes the editor once on Escape in a %s', (name, createField) => {
+			pressEscapeIn(createField())
+			expect(keyboardCloseEditor).toHaveBeenCalledTimes(1)
+		})
+
+		it('closes the editor once on Escape in a contenteditable element', () => {
+			const el = document.createElement('div')
+			// jsdom does not implement isContentEditable
+			Object.defineProperty(el, 'isContentEditable', { value: true })
+			pressEscapeIn(el)
+			expect(keyboardCloseEditor).toHaveBeenCalledTimes(1)
+		})
+
+		it('closes the editor once on Escape outside form fields', () => {
+			const button = document.createElement('button')
+			pressEscapeIn(button)
+			expect(keyboardCloseEditor).toHaveBeenCalledTimes(1)
+		})
+
+		it.each([
+			['a select search', (widget) => widget.setAttribute('role', 'combobox')],
+			['a date picker', (widget) => widget.classList.add('vue-date-time-picker')],
+		])('leaves Escape to %s', (name, markWidget) => {
+			const widget = document.createElement('div')
+			markWidget(widget)
+			const field = input()
+			widget.appendChild(field)
+			pressEscapeIn(widget, {}, field)
+			expect(keyboardCloseEditor).not.toHaveBeenCalled()
+		})
+
+		it('ignores Escape while composing', () => {
+			pressEscapeIn(input(), { isComposing: true })
+			expect(keyboardCloseEditor).not.toHaveBeenCalled()
+		})
+
+		it('ignores Escape that a field already handled', () => {
+			const field = input()
+			field.addEventListener('keydown', (event) => event.preventDefault())
+			pressEscapeIn(field)
+			expect(keyboardCloseEditor).not.toHaveBeenCalled()
+		})
 	})
 })
