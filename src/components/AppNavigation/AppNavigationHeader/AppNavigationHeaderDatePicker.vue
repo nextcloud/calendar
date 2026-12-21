@@ -11,6 +11,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ChevronLeftIcon from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRightIcon from 'vue-material-design-icons/ChevronRight.vue'
+import { useToday } from '@/composables/useToday.ts'
 import formatDateRange from '@/filters/dateRangeFormat.js'
 import useSettingsStore from '@/store/settings.js'
 import useWidgetStore from '@/store/widget.js'
@@ -30,12 +31,13 @@ const router = useRouter()
 const widgetStore = useWidgetStore()
 const settingsStore = useSettingsStore()
 const isRTL = computed(() => isRTLFn())
+const today = useToday()
 
 const selectedDate = computed<Date>(() => {
-	if (props.isWidget) {
-		return getDateFromFirstdayParam(widgetStore.widgetDate)
-	}
-	return getDateFromFirstdayParam(route.params?.firstDay ?? 'now')
+	const firstDay = props.isWidget
+		? widgetStore.widgetDate
+		: (route.params?.firstDay as string | undefined) ?? 'now'
+	return getDateFromFirstdayParam(firstDay === 'now' ? today.value : firstDay)
 })
 
 const view = computed<string>(() => {

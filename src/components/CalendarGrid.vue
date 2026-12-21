@@ -48,6 +48,7 @@ import { mapState, mapStores } from 'pinia'
 import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 // Import event sources
 import DeckCardPopover from '@/components/DeckCardPopover.vue'
+import { useToday } from '@/composables/useToday.ts'
 import eventSource from '@/fullcalendar/eventSources/eventSource.js'
 // Import interaction handlers
 import eventAllow from '@/fullcalendar/interaction/eventAllow.js'
@@ -111,12 +112,16 @@ export default {
 		},
 	},
 
+	setup() {
+		return {
+			today: useToday(),
+		}
+	},
+
 	data() {
 		return {
 			reference: null,
 			referenceRequest: 0,
-			updateTodayJob: null,
-			updateTodayJobPreviousDate: null,
 		}
 	},
 
@@ -264,6 +269,16 @@ export default {
 			calendarApi.gotoDate(getYYYYMMDDFromFirstdayParam(newDate))
 		},
 
+		today(newToday) {
+			const firstDay = this.isWidget ? this.widgetDate : this.$route?.params.firstDay
+			const calendarApi = this.$refs.fullCalendar.getApi()
+			if ((firstDay ?? 'now') === 'now') {
+				calendarApi.gotoDate(newToday)
+			} else {
+				calendarApi.render()
+			}
+		},
+
 		modificationCount: debounce(function() {
 			const calendarApi = this.$refs.fullCalendar.getApi()
 			calendarApi.refetchEvents()
@@ -302,22 +317,6 @@ export default {
 	},
 
 	async created() {
-		this.updateTodayJob = setInterval(() => {
-			const newDate = getYYYYMMDDFromFirstdayParam('now')
-
-			if (this.updateTodayJobPreviousDate === null) {
-				this.updateTodayJobPreviousDate = newDate
-				return
-			}
-
-			if (this.updateTodayJobPreviousDate !== newDate) {
-				this.updateTodayJobPreviousDate = newDate
-
-				const calendarApi = this.$refs.fullCalendar.getApi()
-				calendarApi.render()
-			}
-		}, 1000)
-
 		/**
 		 * This view is not used as a router view,
 		 * hence we can't use beforeRouteUpdate directly.
