@@ -82,7 +82,7 @@
     "vue": "^3.5.48",
     "vue-loader": "^17.4.2",
     "vue-material-design-icons": "^5.4.0",
-    "vue-router": "^5.7.5",
+    "vue-router": "^5.7.6",
     "vuedraggable": "^4.1.0",
     "webdav": "^5.12.0"
   },
