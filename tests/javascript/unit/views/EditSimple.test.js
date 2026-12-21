@@ -4,9 +4,11 @@
  */
 
 import { DateTimeValue } from '@nextcloud/calendar-js'
+import { NcDateTimePicker, NcModal, NcSelect } from '@nextcloud/vue'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import EditorMixin from '@/mixins/EditorMixin.js'
 import router from '@/router.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useWidgetStore from '@/store/widget.js'
@@ -179,5 +181,155 @@ describe('views/EditSimple', () => {
 		expect(document.querySelector('.event-popover')).not.toBeNull()
 
 		wrapper.unmount()
+	})
+
+	describe('Escape', () => {
+		let wrapper
+		let cancel
+		let popover
+		const fixtures = []
+
+		beforeEach(async () => {
+			const pinia = createPinia()
+			setActivePinia(pinia)
+			useWidgetStore().setWidgetRef({ widgetRef: document.createElement('div') })
+			vi.spyOn(useCalendarObjectInstanceStore(), 'getCalendarObjectInstanceByObjectIdAndRecurrenceId').mockReturnValue(new Promise(() => {}))
+			cancel = vi.spyOn(EditorMixin.methods, 'keyboardCloseEditor').mockImplementation(() => {})
+			wrapper = mount(EditSimple, {
+				props: { isWidget: true },
+				global: {
+					plugins: [pinia],
+					mocks: { t: (app, text) => text, $t: (app, text) => text },
+				},
+			})
+			await wrapper.setData({ isLoading: false, isError: true })
+			popover = document.querySelector('.event-popover')
+		})
+
+		afterEach(() => {
+			fixtures.splice(0).forEach((fixture) => fixture.unmount())
+			wrapper.unmount()
+			vi.restoreAllMocks()
+			document.body.innerHTML = ''
+		})
+
+		/**
+		 * @param {Element} target Element that receives the keypress
+		 * @param {object} init Extra event properties
+		 */
+		function press(target, init = { key: 'Escape' }) {
+			target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+		}
+
+		/**
+		 * @param {string} tag Tag of the element to add
+		 * @param {Element} parent Element to add it to
+		 * @return {HTMLElement}
+		 */
+		function add(tag, parent = popover) {
+			const el = document.createElement(tag)
+			parent.append(el)
+			return el
+		}
+
+		/**
+		 * Mount a real widget inside a parent element
+		 *
+		 * @param {object} component Component to mount
+		 * @param {object} props Component props
+		 * @param {Element} parent Element to mount it in
+		 * @return {object} the wrapper
+		 */
+		function mountIn(component, props, parent = popover) {
+			const host = add('div', parent)
+			const widget = mount(component, { props, attachTo: host })
+			fixtures.push(widget)
+			return widget
+		}
+
+		it.each(['input', 'textarea', 'button'])('closes once on Escape in a %s of the popover', (tag) => {
+			press(add(tag))
+			expect(cancel).toHaveBeenCalledTimes(1)
+		})
+
+		it('closes once on Escape in a checkbox of the popover', () => {
+			const checkbox = add('input')
+			checkbox.type = 'checkbox'
+			press(checkbox)
+			expect(cancel).toHaveBeenCalledTimes(1)
+		})
+
+		it('closes once on Escape when focus fell back to the body', () => {
+			press(document.body)
+			expect(cancel).toHaveBeenCalledTimes(1)
+		})
+
+		it('keeps the editor open for other keys in a field', () => {
+			const input = add('input')
+			for (const key of ['a', 'Enter', 'Tab', 'Backspace', ' ']) {
+				press(input, { key })
+			}
+			expect(cancel).not.toHaveBeenCalled()
+		})
+
+		it('keeps the editor open while composing', () => {
+			press(add('input'), { key: 'Escape', isComposing: true })
+			expect(cancel).not.toHaveBeenCalled()
+		})
+
+		it('leaves Escape to the search of a select, open or closed', async () => {
+			const select = mountIn(NcSelect, { options: ['a', 'b'] })
+			const search = select.find('input[role="combobox"]')
+			expect(search.exists()).toBe(true)
+			press(search.element)
+			await search.trigger('focus')
+			await select.find('.vs__dropdown-toggle').trigger('mousedown')
+			press(search.element)
+			expect(cancel).not.toHaveBeenCalled()
+		})
+
+		it('leaves Escape to a date picker', () => {
+			const picker = mountIn(NcDateTimePicker, { modelValue: new Date(), type: 'datetime' })
+			const input = picker.find('input')
+			expect(input.exists()).toBe(true)
+			press(input.element)
+			expect(cancel).not.toHaveBeenCalled()
+		})
+
+		it('leaves Escape to a trigger whose menu is open', () => {
+			const trigger = add('button')
+			trigger.setAttribute('aria-expanded', 'true')
+			press(trigger)
+			expect(cancel).not.toHaveBeenCalled()
+		})
+
+		it('ignores Escape in a modal opened from the popover', () => {
+			const modal = mountIn(NcModal, { show: true, name: 'Repeat' }, document.body)
+			const input = document.createElement('input')
+			modal.element.parentElement.append(input)
+			press(input)
+			const button = document.createElement('button')
+			document.body.append(button)
+			press(button)
+			expect(cancel).not.toHaveBeenCalled()
+		})
+
+		it('does not close the full editor from a field, but from a button', () => {
+			wrapper.unmount()
+			const host = {
+				mixins: [EditorMixin],
+				data: () => ({ isLoading: false }),
+				template: '<div><input id="field" /><button id="button" /><div class="vue-date-time-picker"><button id="in-picker" /></div></div>',
+			}
+			wrapper = mount(host, {
+				attachTo: document.body,
+				global: { plugins: [createPinia()], mocks: { $route: { name: 'EditFullView', params: {} }, t: (a, t) => t, $t: (a, t) => t } },
+			})
+			press(document.getElementById('field'))
+			expect(cancel).not.toHaveBeenCalled()
+			press(document.getElementById('button'))
+			press(document.getElementById('in-picker'))
+			expect(cancel).toHaveBeenCalledTimes(2)
+		})
 	})
 })
