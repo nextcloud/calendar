@@ -60,6 +60,7 @@ OC.L10N.register(
     "Your email address" : "Di epost-adresse",
     "Back" : "Tilbake",
     "Close" : "Lukk",
+    "Labels" : "Etikettar",
     "Notification" : "Varsling",
     "Email" : "E-post",
     "On date" : "På dato",
