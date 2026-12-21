@@ -42,6 +42,7 @@ OC.L10N.register(
     "Back" : "Nazad",
     "Close" : "Zatvori",
     "Due date" : "Rok",
+    "Labels" : "Oznake",
     "Notification" : "Obaveštenje",
     "Email" : "email",
     "Proceed" : "Nastavi",

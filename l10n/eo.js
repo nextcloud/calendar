@@ -84,6 +84,7 @@ OC.L10N.register(
     "Back" : "Reen",
     "Close" : "Fermi",
     "Due date" : "Limdato",
+    "Labels" : "Etikedoj",
     "Notification" : "Atentigo",
     "Email" : "Retpoŝto",
     "seconds" : "sekundoj",

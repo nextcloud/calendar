@@ -212,6 +212,7 @@ OC.L10N.register(
     "Back" : "Atpakaļ",
     "Close" : "Aizvērt",
     "Due date" : "Izpildes datums",
+    "Labels" : "Etiķetes",
     "Successfully added Talk conversation link to location." : "Talk sarunas saite sekmīgi pievienota atrašanās vietai.",
     "Successfully added Talk conversation link to description." : "Talk sarunas saite sekmīgi pievienota aprakstam.",
     "Failed to apply Talk room." : "Neizdevās pielietot Talk istabu.",
