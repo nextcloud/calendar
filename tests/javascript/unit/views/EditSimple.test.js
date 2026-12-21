@@ -4,8 +4,10 @@
  */
 
 import { DateTimeValue } from '@nextcloud/calendar-js'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import router from '@/router.js'
+import useUiStore from '@/store/ui.ts'
 
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: vi.fn().mockImplementation((app, key, fallback) => {
@@ -22,10 +24,8 @@ vi.mock('@nextcloud/initial-state', () => ({
 }))
 
 vi.mock('@/views/Calendar.vue', () => ({ default: { template: '<div/>' } }))
-vi.mock('@/views/EditFull.vue', () => ({ default: { template: '<div/>' } }))
-vi.mock('@/views/EditSimple.vue', () => ({ default: { template: '<div/>' } }))
 
-const { default: EditSimple } = await vi.importActual('@/views/EditSimple.vue')
+const { default: EditSimple } = await import('@/views/EditSimple.vue')
 
 /**
  * Build an event component stub with the given time range.
@@ -60,9 +60,10 @@ function timedDate(unixTime) {
  * @return {Promise<void>}
  */
 async function showMore(overrides) {
+	const uiStore = useUiStore()
+	uiStore.setHost('router', router)
 	const vm = {
-		$route: router.currentRoute.value,
-		$router: router,
+		uiStore,
 		requiresActionOnRouteLeave: true,
 		showMask: true,
 		isVisible: true,
@@ -77,6 +78,8 @@ async function showMore(overrides) {
 describe('views/EditSimple', () => {
 	beforeEach(() => {
 		window.innerWidth = 1920
+		window.innerHeight = 1080
+		setActivePinia(createPinia())
 	})
 
 	it('opens the full editor for a timed event duplicated in the popover', async () => {
@@ -139,6 +142,51 @@ describe('views/EditSimple', () => {
 		await showMore({ isNew: false })
 
 		expect(router.currentRoute.value.path).toBe('/dayGridMonth/2026-05-01/edit/full/sourceObjectId/1778576400')
+	})
+
+	describe('getDomElementForPopover', () => {
+		let anchorRoot
+
+		beforeEach(() => {
+			anchorRoot = document.createElement('div')
+			anchorRoot.innerHTML = `
+				<div class="fc-event" data-object-id="object-1" data-recurrence-id="1778576400"></div>
+				<div class="fc-highlight"></div>`
+			document.body.append(anchorRoot)
+		})
+
+		afterEach(() => {
+			anchorRoot.remove()
+		})
+
+		/**
+		 * @param {object|null} target The event shown in the editor
+		 * @param {HTMLElement|null} root The element to anchor in
+		 * @return {Element}
+		 */
+		function getAnchor(target, root = anchorRoot) {
+			const vm = { anchorRoot: root, uiStore: { editor: target && { kind: 'popover', target } } }
+			return EditSimple.methods.getDomElementForPopover.call(vm)
+		}
+
+		it('anchors an existing event at its occurrence', () => {
+			expect(getAnchor({ mode: 'edit', objectId: 'object-1', recurrenceId: '1778576400' }))
+				.toBe(anchorRoot.querySelector('.fc-event'))
+		})
+
+		it('anchors a new event at the selected time range', () => {
+			expect(getAnchor({ mode: 'new', allDay: false, start: 1, end: 2 }))
+				.toBe(anchorRoot.querySelector('.fc-highlight'))
+		})
+
+		it('only looks for the occurrence inside its own calendar, e.g. of one of several widgets', () => {
+			const otherRoot = document.createElement('div')
+			document.body.append(otherRoot)
+
+			expect(getAnchor({ mode: 'edit', objectId: 'object-1', recurrenceId: '1778576400' }, otherRoot))
+				.toBe(document.body)
+			otherRoot.remove()
+		})
 	})
 
 	describe('startEditing', () => {

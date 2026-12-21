@@ -9,10 +9,9 @@ import { generateUrl, getBaseUrl } from '@nextcloud/router'
 import { errorCatchAsync } from '@/fullcalendar/utils/errors.js'
 import useCalendarsStore from '@/store/calendars.js'
 import useSettingsStore from '@/store/settings.js'
-import useWidgetStore from '@/store/widget.js'
+import useUiStore from '@/store/ui.ts'
 import { isDeckCalendar } from '@/utils/calendar.ts'
 import {
-	getPrefixedRoute,
 	getViewMode,
 	ViewMode,
 } from '@/utils/router.js'
@@ -22,24 +21,18 @@ import { parseTaskDavUrl } from '@/utils/tasks.ts'
  * Returns a function for click action on event. This will open the editor.
  * Either the popover or the full, based on the user's preference.
  *
- * @param {object} router The Vue router
  * @param {object} route The current Vue route
  * @param {Window} window The window object
  * @param {boolean} isWidget Whether the calendar is embedded in a widget
- * @param {object} ref The ref object of CalendarGrid component
  * @param {function(object): Promise<boolean>} showReference Show a reference in a popover, resolves to false if it can't be shown
  * @return {(info: {event: EventDef}) => Promise<void>}
  */
-export default function(router, route, window, isWidget = false, ref = undefined, showReference = undefined) {
+export default function(route, window, isWidget = false, showReference = undefined) {
 	const calendarsStore = useCalendarsStore()
-	const widgetStore = useWidgetStore()
 	return errorCatchAsync(async function({ el, event, jsEvent }) {
-		if (isWidget) {
-			widgetStore.setWidgetRef({ widgetRef: ref.fullCalendar.$el })
-		}
 		switch (event.extendedProps.objectType) {
 			case 'VEVENT':
-				handleEventClick(event, router, route, window, isWidget)
+				await handleEventClick(event, window)
 				break
 
 			case 'VTODO': {
@@ -66,45 +59,16 @@ export default function(router, route, window, isWidget = false, ref = undefined
  * Handle eventClick for VEVENT
  *
  * @param {EventDef} event FullCalendar event
- * @param {object} router The Vue router
- * @param {object} route The current Vue route
  * @param {Window} window The window object
- * @param {boolean} isWidget Whether the calendar is embedded in a widget
+ * @return {Promise<void>}
  */
-function handleEventClick(event, router, route, window, isWidget = false) {
-	const settingsStore = useSettingsStore()
-	const widgetStore = useWidgetStore()
-	if (isWidget) {
-		widgetStore.setSelectedEvent({ object: event.extendedProps.objectId, recurrenceId: event.extendedProps.recurrenceId })
-		return
-	}
-	let desiredRoute = settingsStore.skipPopover
-		? 'EditFullView'
-		: 'EditPopoverView'
-
-	// Don't show the popover if the window size is too small (less than its max width of 516 px + a bit)
-	// The sidebar is 300px, so we check 850px (300 + 516 + some margin)
-
-	// The popover also becomes uncomfortable to use on short screens
-	if ((window.innerWidth <= 850 || window.innerHeight <= 400) && desiredRoute === 'EditPopoverView') {
-		desiredRoute = 'EditFullView'
-	}
-
-	const name = getPrefixedRoute(route.name, desiredRoute)
-	const params = {
-		...route.params,
-		object: event.extendedProps.objectId,
+async function handleEventClick(event, window) {
+	const uiStore = useUiStore()
+	await uiStore.openEditor({
+		mode: 'edit',
+		objectId: event.extendedProps.objectId,
 		recurrenceId: String(event.extendedProps.recurrenceId),
-	}
-
-	// Don't push new route when day didn't change
-	if ((getPrefixedRoute(route.name, 'EditPopoverView') === route.name || getPrefixedRoute(route.name, 'EditFullView') === route.name)
-		&& params.object === route.params.object
-		&& params.recurrenceId === route.params.recurrenceId) {
-		return
-	}
-
-	router.push({ name, params, query: route.query })
+	}, uiStore.resolveEditorKind(window))
 }
 
 /**

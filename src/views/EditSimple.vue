@@ -6,7 +6,7 @@
 <template>
 	<div>
 		<div
-			v-if="showPopover && !isViewing"
+			v-if="isVisible && !isViewing"
 			class="modal-mask"
 			:class="{
 				'modal-mask--opaque': dark,
@@ -15,7 +15,7 @@
 			tabindex="-1"
 			@click.self="cancel(false)" />
 		<div
-			v-if="showPopover"
+			v-if="isVisible"
 			ref="popover"
 			class="event-popover"
 			tabindex="-1"
@@ -342,10 +342,8 @@ import Repeat from '@/components/Editor/Repeat/Repeat.vue'
 import EditorMixin from '@/mixins/EditorMixin.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useSettingsStore from '@/store/settings.js'
-import useWidgetStore from '@/store/widget.js'
 import { getUnixTimestampFromDate } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
-import { getPrefixedRoute } from '@/utils/router.js'
 
 export default {
 	name: 'EditSimple',
@@ -395,6 +393,12 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+
+		// The element of the calendar the popover is anchored in, the whole document if not set
+		anchorRoot: {
+			type: HTMLElement,
+			default: null,
+		},
 	},
 
 	data() {
@@ -438,16 +442,6 @@ export default {
 		...mapState(useSettingsStore, [
 			'hideEventExport',
 		]),
-
-		...mapState(useWidgetStore, [
-			'widgetEventDetailsOpen',
-			'widgetEventDetails',
-			'widgetRef',
-		]),
-
-		showPopover() {
-			return this.isVisible || this.widgetEventDetailsOpen
-		},
 
 		/**
 		 * Returns true if the current event is read only or the user is viewing the event
@@ -499,7 +493,7 @@ export default {
 			},
 		},
 
-		showPopover(newVal) {
+		isVisible(newVal) {
 			if (!newVal) {
 				this.popoverReady = false
 				this.focusOnReady = true
@@ -564,18 +558,11 @@ export default {
 		},
 	},
 
-	async mounted() {
+	mounted() {
 		this.$nextTick(() => {
 			this.ensureElInDom()
 		})
-		if (this.isWidget) {
-			const objectId = this.widgetEventDetails.object
-			const recurrenceId = this.widgetEventDetails.recurrenceId
-			await this.calendarObjectInstanceStore.getCalendarObjectInstanceByObjectIdAndRecurrenceId({ objectId, recurrenceId })
-			this.calendarId = this.calendarObject.calendarId
-			this.isLoading = false
-		}
-		this.boundaryElement = document.querySelector('.calendar-wrapper')
+		this.boundaryElement = (this.anchorRoot ?? document).querySelector('.calendar-wrapper')
 		window.addEventListener('resize', this.handleResize)
 
 		this.$nextTick(() => {
@@ -650,62 +637,37 @@ export default {
 			this.showMask = false
 			this.isVisible = false
 
-			const params = { ...this.$route.params }
-			const query = this.$route.query
-			if (this.isNew && this.$route.name !== 'NewPopoverView') {
-				// A duplicated event is new but still on the source event's route,
-				// which lacks the time range the new event route requires
-				delete params.object
-				delete params.recurrenceId
-				params.allDay = this.eventComponent.isAllDay() ? '1' : '0'
-				params.dtstart = String(getUnixTimestampFromDate(this.eventComponent.startDate.jsDate))
-				params.dtend = String(getUnixTimestampFromDate(this.eventComponent.endDate.jsDate))
-			}
-			if (this.isNew) {
-				this.$router.push({ name: 'NewFullView', params, query })
+			if (this.isNew && this.uiStore.editor?.target.mode === 'edit') {
+				// A duplicated event is new but still shown as the event it was duplicated from
+				this.uiStore.openEditor({
+					mode: 'new',
+					allDay: this.eventComponent.isAllDay(),
+					start: getUnixTimestampFromDate(this.eventComponent.startDate.jsDate),
+					end: getUnixTimestampFromDate(this.eventComponent.endDate.jsDate),
+				}, 'full')
 			} else {
-				this.$router.push({
-					name: getPrefixedRoute(this.$route.name, 'EditFullView'),
-					params,
-					query,
-				})
+				this.uiStore.expandEditor()
 			}
 		},
 
-		getDomElementForPopover(isNew, route) {
-			let matchingDomObject
-			if (this.isWidget) {
-				const objectId = this.widgetEventDetails.object
-				const recurrenceId = this.widgetEventDetails.recurrenceId
-
-				matchingDomObject = this.widgetRef.querySelector(`.fc-event[data-object-id="${objectId}"][data-recurrence-id="${recurrenceId}"]`)
-			} else if (isNew) {
-				matchingDomObject = document.querySelector('.fc-highlight')
-
-				if (!matchingDomObject) {
-					matchingDomObject = document.querySelector('.fc-event[data-is-new="yes"]')
-				}
-			} else {
-				const objectId = route.params.object
-				const recurrenceId = route.params.recurrenceId
-
-				matchingDomObject = document.querySelector(`.fc-event[data-object-id="${objectId}"][data-recurrence-id="${recurrenceId}"]`)
-			}
-
-			if (!matchingDomObject) {
-				matchingDomObject = document.querySelector('#app-navigation-vue')
-			}
-
-			if (!matchingDomObject) {
-				matchingDomObject = document.querySelector('body')
+		getDomElementForPopover() {
+			const root = this.anchorRoot ?? document
+			const target = this.uiStore.editor?.target
+			let matchingDomObject = null
+			if (target?.mode === 'new') {
+				matchingDomObject = root.querySelector('.fc-highlight')
+					?? root.querySelector('.fc-event[data-is-new="yes"]')
+			} else if (target?.mode === 'edit') {
+				matchingDomObject = root.querySelector(`.fc-event[data-object-id="${target.objectId}"][data-recurrence-id="${target.recurrenceId}"]`)
 			}
 
 			return matchingDomObject
+				?? document.querySelector('#app-navigation-vue')
+				?? document.querySelector('body')
 		},
 
 		repositionPopover(force = false) {
-			const isNew = this.isWidget ? false : this.$route.name === 'NewPopoverView'
-			const targetElement = this.getDomElementForPopover(isNew, this.$route)
+			const targetElement = this.getDomElementForPopover()
 
 			if (!targetElement) {
 				logger.warn('[calendar] EditSimple: No target element found for popover')

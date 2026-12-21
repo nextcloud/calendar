@@ -57,28 +57,104 @@ export function getInitialView() {
 }
 
 /**
- * Gets the preferred editor view
+ * Gets the editor to open, based on the user's preference and the window size
  *
- * @return {string} Either popover or full
+ * @param {boolean} skipPopover Whether the user prefers the full editor
+ * @param {{innerWidth: number, innerHeight: number}} win The window to fit the editor into
+ * @return {'popover'|'full'}
  */
-export function getPreferredEditorRoute() {
-	let skipPopover
-	try {
-		skipPopover = loadState('calendar', 'skip_popover')
-	} catch (error) {
-		logger.error('Failed to load skip-popover state', { error })
-		skipPopover = false
+export function getPreferredEditorKind(skipPopover, win = window) {
+	// The popover (max. 516 px wide) does not fit next to the navigation (300 px) on narrow
+	// screens, and is uncomfortable to use on short ones
+	if (skipPopover || win.innerWidth <= 850 || win.innerHeight <= 400) {
+		return 'full'
 	}
 
-	// Don't show the popover if the window size is too small (less then its max width of 450 px + a bit)
-	// The mobile breakpoint of the reworked modals is 1024 px / 2 so simply use that.
-	if (window.innerWidth <= 1024 / 2) {
-		skipPopover = true
+	return 'popover'
+}
+
+/**
+ * Gets the editor state (kind and target) a route describes
+ *
+ * @param {object} route The route
+ * @return {{kind: 'popover'|'full', target: object}|null} null if the route shows no editor
+ */
+export function getEditorStateFromRoute(route) {
+	const name = route?.name?.replace(/^(Public|Embed)/, '')
+	const match = /^(Edit|New)(Popover|Full)View$/.exec(name ?? '')
+	if (!match) {
+		return null
 	}
 
-	return skipPopover
-		? 'full'
-		: 'popover'
+	const kind = match[2] === 'Popover' ? 'popover' : 'full'
+	if (match[1] === 'Edit') {
+		return {
+			kind,
+			target: {
+				mode: 'edit',
+				objectId: route.params.object,
+				recurrenceId: route.params.recurrenceId,
+			},
+		}
+	}
+
+	return {
+		kind,
+		target: {
+			mode: 'new',
+			allDay: route.params.allDay === '1',
+			start: parseInt(route.params.dtstart, 10),
+			end: parseInt(route.params.dtend, 10),
+		},
+	}
+}
+
+/**
+ * Builds the location that shows the given editor, or no editor, on top of the current calendar view
+ *
+ * @param {object} route The current route
+ * @param {'popover'|'full'} kind The editor to show
+ * @param {object|null} target The event to show, null to show no editor
+ * @return {object}
+ */
+export function getEditorLocation(route, kind, target) {
+	const params = { ...route.params }
+	for (const param of ['object', 'recurrenceId', 'allDay', 'dtstart', 'dtend']) {
+		delete params[param]
+	}
+
+	let name = 'CalendarView'
+	if (target?.mode === 'edit') {
+		name = kind === 'full' ? 'EditFullView' : 'EditPopoverView'
+		params.object = target.objectId
+		params.recurrenceId = String(target.recurrenceId)
+	} else if (target?.mode === 'new') {
+		name = kind === 'full' ? 'NewFullView' : 'NewPopoverView'
+		params.allDay = target.allDay ? '1' : '0'
+		params.dtstart = String(target.start)
+		params.dtend = String(target.end)
+	}
+
+	return {
+		name: getPrefixedRoute(route.name, name),
+		params,
+		query: route.query,
+	}
+}
+
+/**
+ * Gets a key identifying the event an editor shows. All new events share one key,
+ * as changing the time range of a new event keeps editing it.
+ *
+ * @param {object} target The event the editor shows
+ * @return {string}
+ */
+export function getEditorTargetKey(target) {
+	if (target.mode === 'new') {
+		return 'new'
+	}
+
+	return `edit/${target.objectId}/${target.recurrenceId}`
 }
 
 /**

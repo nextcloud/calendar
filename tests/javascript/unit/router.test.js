@@ -5,7 +5,9 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { showError } from '@nextcloud/dialogs'
+import { createPinia, setActivePinia } from 'pinia'
 import router from '@/router.js'
+import useSettingsStore from '@/store/settings.js'
 
 vi.mock('@nextcloud/dialogs', () => ({
 	showError: vi.fn(),
@@ -41,14 +43,14 @@ vi.mock('@nextcloud/initial-state', () => ({
 }))
 
 vi.mock('@/views/Calendar.vue', () => ({ default: { template: '<div/>' } }))
-vi.mock('@/views/EditFull.vue', () => ({ default: { template: '<div/>' } }))
-vi.mock('@/views/EditSimple.vue', () => ({ default: { template: '<div/>' } }))
 
 describe('router redirect test suite', () => {
 	beforeEach(() => {
-		// Simulate a large screen so getPreferredEditorRoute() returns 'popover'
+		// Simulate a large screen so the redirects open the popover
 		// (jsdom defaults window.innerWidth to 0, which would force 'full' unconditionally)
 		window.innerWidth = 1920
+		window.innerHeight = 1080
+		setActivePinia(createPinia())
 
 		openProposalMock.mockReset()
 		showError.mockClear()
@@ -82,6 +84,13 @@ describe('router redirect test suite', () => {
 	it('redirects /edit/:object with the real object id', async () => {
 		await router.push('/edit/someObjectId')
 		expect(router.currentRoute.value.path).toBe('/dayGridMonth/now/edit/popover/someObjectId/next')
+	})
+
+	it('redirects /edit/:object to the full editor once the user switched off the popover', async () => {
+		useSettingsStore().skipPopover = true
+
+		await router.push('/edit/otherObjectId')
+		expect(router.currentRoute.value.path).toBe('/dayGridMonth/now/edit/full/otherObjectId/next')
 	})
 
 	it('redirects /edit/:object/:recurrenceId with the real object id and recurrence id', async () => {

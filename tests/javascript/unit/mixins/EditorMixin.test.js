@@ -134,7 +134,7 @@ describe('mixins/EditorMixin test suite', () => {
 				isViewedByAttendee: false,
 				canDelete: vi.fn().mockReturnValue(canDelete),
 				calendarObjectInstanceStore: { deleteCalendarObjectInstance },
-				isLoading: false,
+				isBusy: false,
 			}
 		}
 
@@ -144,7 +144,7 @@ describe('mixins/EditorMixin test suite', () => {
 			await EditorMixin.methods.delete.call(vm, 'occurrence')
 
 			expect(vm.calendarObjectInstanceStore.deleteCalendarObjectInstance).not.toHaveBeenCalled()
-			expect(vm.isLoading).toBe(false)
+			expect(vm.isBusy).toBe(false)
 		})
 
 		it('executes an allowed deletion scope with the viewer state', async () => {
@@ -157,14 +157,14 @@ describe('mixins/EditorMixin test suite', () => {
 				isReadOnly: false,
 				isViewedByAttendee: false,
 			})
-			expect(vm.isLoading).toBe(false)
+			expect(vm.isBusy).toBe(false)
 		})
 
 		it('stops loading when the deletion fails', async () => {
 			const vm = setUpVm(true, vi.fn().mockRejectedValue(new Error('Failed')))
 
 			await expect(EditorMixin.methods.delete.call(vm, 'series')).rejects.toThrow()
-			expect(vm.isLoading).toBe(false)
+			expect(vm.isBusy).toBe(false)
 		})
 	})
 
@@ -275,7 +275,7 @@ describe('mixins/EditorMixin test suite', () => {
 				calendarId: 'calendar-1',
 				canSave: true,
 				isNew: false,
-				isLoading: false,
+				isBusy: false,
 				isSaving: false,
 				calendarObjectInstance: { eventComponent: { markDirty: vi.fn() } },
 				calendarObjectInstanceStore: {
@@ -301,7 +301,7 @@ describe('mixins/EditorMixin test suite', () => {
 
 			await expect(EditorMixin.methods.save.call(vm)).resolves.toBe(true)
 			expect(vm.calendarObjectInstanceStore.saveCalendarObjectInstance).toHaveBeenCalledWith({ calendarId: 'calendar-1' })
-			expect(vm.isLoading).toBe(false)
+			expect(vm.isBusy).toBe(false)
 			expect(vm.isSaving).toBe(false)
 		})
 
@@ -449,43 +449,68 @@ describe('mixins/EditorMixin test suite', () => {
 		})
 	})
 
-	describe('beforeRouteEnter', () => {
-		it('preserves the yearly list when resolving the next recurrence', async () => {
-			const recurrenceId = Date.UTC(2026, 11, 29, 9) / 1000
-			const route = {
-				name: 'EmbedEditFullView',
-				params: {
-					tokens: 'shared-calendar',
-					view: 'listMonth',
-					firstDay: 'now',
-					object: 'event-1',
-					recurrenceId: 'next',
-				},
-				query: { show: 'year' },
-			}
-			const next = vi.fn()
-			const replace = vi.fn()
+	describe('loading state', () => {
+		it.each([
+			[true, false, true],
+			[false, true, true],
+			[false, false, false],
+		])('is loading while the event loads (%s) or is saved/deleted (%s): %s', (loading, isBusy, expected) => {
+			expect(EditorMixin.computed.isLoading.call({ loading, isBusy })).toBe(expected)
+		})
+
+		it('reports the error of loading the event', () => {
+			expect(EditorMixin.computed.isError.call({ loadError: null })).toBe(false)
+			expect(EditorMixin.computed.isError.call({ loadError: 'Not found' })).toBe(true)
+			expect(EditorMixin.computed.error.call({ loadError: 'Not found' })).toBe('Not found')
+		})
+
+		it.each([
+			[true, 1],
+			[false, 0],
+		])('selects the calendar of the loaded event, new: %s', (isNew, delegatorCalls) => {
 			const vm = {
-				$route: route,
-				$router: { replace },
-				resetState: vi.fn(),
-				loadingCalendars: vi.fn().mockResolvedValue(undefined),
-				calendarObjectInstanceStore: {
-					resolveClosestRecurrenceIdForCalendarObject: vi.fn().mockResolvedValue(recurrenceId),
-					getCalendarObjectInstanceByObjectIdAndRecurrenceId: vi.fn().mockResolvedValue(undefined),
-				},
+				calendarId: null,
 				calendarObject: { calendarId: 'calendar-1' },
-				eventComponent: { isPartOfRecurrenceSet: () => true, isRecurrenceException: () => true },
+				selectedCalendar: { id: 'calendar-1' },
+				isNew,
+				addDelegatorAsAttendeeIfNeeded: vi.fn(),
 			}
 
-			await EditorMixin.beforeRouteEnter(route, {}, next)
-			await next.mock.calls[0][0](vm)
+			EditorMixin.watch.loading.handler.call(vm, false)
 
-			expect(replace).toHaveBeenCalledExactlyOnceWith({
-				name: 'EmbedEditFullView',
-				params: { ...route.params, recurrenceId },
-				query: { show: 'year' },
-			})
+			expect(vm.calendarId).toBe('calendar-1')
+			expect(vm.addDelegatorAsAttendeeIfNeeded).toHaveBeenCalledTimes(delegatorCalls)
+		})
+
+		it('waits for the event to be loaded before selecting its calendar', () => {
+			const vm = { calendarId: null, calendarObject: null, addDelegatorAsAttendeeIfNeeded: vi.fn() }
+
+			EditorMixin.watch.loading.handler.call(vm, true)
+			EditorMixin.watch.loading.handler.call(vm, false)
+
+			expect(vm.calendarId).toBeNull()
+		})
+	})
+
+	describe('closeEditor', () => {
+		it('closes the editor through the UI store', () => {
+			const vm = { uiStore: { closeEditor: vi.fn() } }
+
+			EditorMixin.methods.closeEditor.call(vm)
+
+			expect(vm.uiStore.closeEditor).toHaveBeenCalledOnce()
+		})
+	})
+
+	describe('eventLink', () => {
+		it.each([
+			[{ mode: 'edit', objectId: 'object-1', recurrenceId: '1735722000' }, /\/apps\/calendar\/object\/uid-1\/1735722000$/],
+			[{ mode: 'edit', objectId: 'object-1', recurrenceId: 'next' }, /\/apps\/calendar\/object\/uid-1$/],
+			[{ mode: 'new', allDay: false, start: 1, end: 2 }, /\/apps\/calendar\/object\/uid-1$/],
+		])('links the occurrence shown in the editor: %j', (target, expected) => {
+			const vm = { calendarObject: { uid: 'uid-1' }, uiStore: { editor: { kind: 'popover', target } } }
+
+			expect(EditorMixin.computed.eventLink.call(vm)).toMatch(expected)
 		})
 	})
 

@@ -49,8 +49,9 @@ app.config.errorHandler = async function(error, vm, info) {
 	window.onerror?.(error)
 }
 
-app.use(router)
+// The router redirects read the stores
 app.use(pinia)
+app.use(router)
 
 const rootInstance = app.mount('#content')
 
