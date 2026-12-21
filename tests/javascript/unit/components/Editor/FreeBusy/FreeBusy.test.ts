@@ -273,15 +273,15 @@ describe('components/Editor/FreeBusy/FreeBusy', () => {
 		calendarOptions(wrapper).select({ start, end, allDay: false })
 		await flushPromises()
 
-		expect(fullCalendar.stub.selectedSlot.setDates).toHaveBeenCalledWith(start, end)
+		expect(fullCalendar.stub.selectedSlot.setDates).toHaveBeenCalledWith(start, end, { allDay: false })
 		expect(footer(wrapper)).toContain('Friday, 20 November 2026 09:00 - 10:00')
 	})
 
 	it('follows the selected slot when it is moved', async () => {
 		const wrapper = mountFreeBusy()
 
-		calendarOptions(wrapper).eventChange({ event: { id: 'selected-event-slot', start: new Date(2026, 10, 20, 9, 0), end: new Date(2026, 10, 20, 10, 0) } })
-		calendarOptions(wrapper).eventChange({ event: { id: 'other', start: new Date(2026, 10, 21, 9, 0), end: new Date(2026, 10, 21, 10, 0) } })
+		calendarOptions(wrapper).eventChange({ event: { id: 'selected-event-slot', start: new Date(2026, 10, 20, 9, 0), end: new Date(2026, 10, 20, 10, 0), allDay: false } })
+		calendarOptions(wrapper).eventChange({ event: { id: 'other', start: new Date(2026, 10, 21, 9, 0), end: new Date(2026, 10, 21, 10, 0), allDay: false } })
 		await flushPromises()
 
 		expect(footer(wrapper)).toContain('Friday, 20 November 2026 09:00 - 10:00')
@@ -321,7 +321,7 @@ describe('components/Editor/FreeBusy/FreeBusy', () => {
 		fullCalendar.stub.api.getDate.mockReturnValue(new Date(2026, 10, 26))
 		await wrapper.findAll('.modal__content__actions__title__date button')[0].trigger('click')
 
-		calendarOptions(wrapper).eventChange({ event: { id: 'selected-event-slot', start: new Date(2026, 10, 19, 13, 0), end: new Date(2026, 10, 19, 13, 30) } })
+		calendarOptions(wrapper).eventChange({ event: { id: 'selected-event-slot', start: new Date(2026, 10, 19, 13, 0), end: new Date(2026, 10, 19, 13, 30), allDay: false } })
 		await flushPromises()
 
 		expect(fullCalendar.stub.api.today).toHaveBeenCalled()
@@ -339,7 +339,7 @@ describe('components/Editor/FreeBusy/FreeBusy', () => {
 		await flushPromises()
 
 		expect(fullCalendar.stub.api.gotoDate).toHaveBeenCalledWith(slot.start)
-		expect(fullCalendar.stub.selectedSlot.setStart).toHaveBeenCalledWith(slot.start)
+		expect(fullCalendar.stub.selectedSlot.setDates).toHaveBeenCalledWith(slot.start, slot.end, { allDay: false })
 		expect(footer(wrapper)).toContain('Friday, 20 November 2026 15:00 - 15:30')
 		wrapper.unmount()
 		vi.useRealTimers()
@@ -350,7 +350,86 @@ describe('components/Editor/FreeBusy/FreeBusy', () => {
 
 		await wrapper.findAllComponents(NcButton).find((button) => button.text() === 'Done')!.trigger('click')
 
-		expect(wrapper.emitted('updateDates')).toEqual([[{ start: new Date(2026, 10, 19, 13, 0), end: new Date(2026, 10, 19, 13, 30) }]])
+		expect(wrapper.emitted('updateDates')).toEqual([[{ start: new Date(2026, 10, 19, 13, 0), end: new Date(2026, 10, 19, 13, 30), allDay: false }]])
+	})
+
+	it('emits an all-day slot that was picked for a timed event', async () => {
+		const wrapper = mountFreeBusy()
+		const start = new Date(2026, 10, 20)
+		const end = new Date(2026, 10, 21)
+
+		calendarOptions(wrapper).select({ start, end, allDay: true })
+		await wrapper.findAllComponents(NcButton).find((button) => button.text() === 'Done')!.trigger('click')
+
+		// The selected slot has to become all-day as well, otherwise its change event resets the state
+		expect(fullCalendar.stub.selectedSlot.setDates).toHaveBeenCalledWith(start, end, { allDay: true })
+		expect(wrapper.emitted('updateDates')).toEqual([[{ start, end, allDay: true }]])
+	})
+
+	it('emits a timed slot that was picked for an all-day event', async () => {
+		const wrapper = mountFreeBusy({ allDay: true, startDate: new Date(2026, 10, 19), endDate: new Date(2026, 10, 19) })
+		const start = new Date(2026, 10, 20, 10, 0)
+		const end = new Date(2026, 10, 20, 11, 0)
+
+		calendarOptions(wrapper).select({ start, end, allDay: false })
+		await wrapper.findAllComponents(NcButton).find((button) => button.text() === 'Done')!.trigger('click')
+
+		expect(wrapper.emitted('updateDates')).toEqual([[{ start, end, allDay: false }]])
+	})
+
+	it('follows the selected slot when it is moved into the all-day row', async () => {
+		const wrapper = mountFreeBusy()
+		const start = new Date(2026, 10, 20)
+		const end = new Date(2026, 10, 21)
+
+		calendarOptions(wrapper).eventChange({ event: { id: 'selected-event-slot', start, end, allDay: true } })
+		await wrapper.findAllComponents(NcButton).find((button) => button.text() === 'Done')!.trigger('click')
+
+		expect(wrapper.emitted('updateDates')).toEqual([[{ start, end, allDay: true }]])
+	})
+
+	it('emits a timed slot when a suggestion is picked for an all-day event', async () => {
+		vi.useFakeTimers()
+		const slot = { start: new Date(2026, 10, 20, 15, 0), end: new Date(2026, 10, 20, 15, 30) }
+		vi.mocked(getFirstFreeSlot).mockReturnValue([slot])
+		const wrapper = mountFreeBusy()
+		await flushPromises()
+		calendarOptions(wrapper).select({ start: new Date(2026, 10, 20), end: new Date(2026, 10, 21), allDay: true })
+
+		wrapper.findComponent(NcSelect).vm.$emit('update:modelValue', slot)
+		await wrapper.findAllComponents(NcButton).find((button) => button.text() === 'Done')!.trigger('click')
+
+		expect(wrapper.emitted('updateDates')).toEqual([[{ start: slot.start, end: slot.end, allDay: false }]])
+		wrapper.unmount()
+		vi.useRealTimers()
+	})
+
+	it('keeps a multi-day all-day slot its full length', () => {
+		const endDate = new Date(2026, 10, 21)
+
+		mountFreeBusy({ allDay: true, startDate: new Date(2026, 10, 19), endDate })
+
+		expect(fullCalendar.stub.api.addEvent).toHaveBeenCalledWith(expect.objectContaining({
+			start: new Date(2026, 10, 19),
+			end: new Date(2026, 10, 22),
+			allDay: true,
+		}))
+		// The end date of the event is not changed in place
+		expect(endDate).toEqual(new Date(2026, 10, 21))
+	})
+
+	it('suggests nothing for an all-day slot that ends on the same day of the next month', async () => {
+		mountFreeBusy({ allDay: true, startDate: new Date(2027, 0, 1), endDate: new Date(2027, 0, 31) })
+		await flushPromises()
+
+		expect(getFirstFreeSlot).not.toHaveBeenCalled()
+	})
+
+	it('suggests nothing for a timed slot that ends on the same day of the next month', async () => {
+		mountFreeBusy({ startDate: new Date(2027, 0, 1, 10, 0), endDate: new Date(2027, 1, 1, 11, 0) })
+		await flushPromises()
+
+		expect(getFirstFreeSlot).not.toHaveBeenCalled()
 	})
 
 	it('adds and removes attendees', async () => {
