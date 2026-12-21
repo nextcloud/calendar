@@ -72,6 +72,41 @@ describe('components/Editor/Invitees/InviteesListSearch', () => {
 		expect(options).toMatchObject([{ commonName: 'new@example.com', email: 'new@example.com', calendarUserType: 'INDIVIDUAL' }])
 	})
 
+	it.each([
+		['leading space', ' new@example.com'],
+		['trailing space', 'new@example.com '],
+		['surrounding whitespace and a non-breaking space', '\u00A0 new@example.com\n'],
+		['a mailto prefix', 'mailto:new@example.com'],
+		['angle brackets', '<new@example.com>'],
+	])('offers a pasted email address with %s', async (_name, pasted) => {
+		vi.mocked(HttpClient.post).mockResolvedValue({ data: [] })
+		const wrapper = mountSearch()
+
+		const options = await search(wrapper, pasted)
+
+		expect(options).toMatchObject([{ commonName: 'new@example.com', email: 'new@example.com', calendarUserType: 'INDIVIDUAL' }])
+	})
+
+	it('searches contacts with the trimmed query', async () => {
+		vi.mocked(HttpClient.post).mockResolvedValue({ data: [] })
+		const wrapper = mountSearch()
+
+		await search(wrapper, ' alice ')
+
+		expect(vi.mocked(HttpClient.post).mock.calls[0][1]).toMatchObject({ search: 'alice' })
+	})
+
+	it('explains why an invalid email address is not offered', async () => {
+		vi.mocked(HttpClient.post).mockResolvedValue({ data: [] })
+		const wrapper = mountSearch()
+
+		expect(await search(wrapper, ' new@example ')).toEqual([])
+		expect(wrapper.vm.isInvalidEmail).toBe(true)
+
+		await search(wrapper, 'new@example.com')
+		expect(wrapper.vm.isInvalidEmail).toBe(false)
+	})
+
 	it('clears the results for an empty query', async () => {
 		vi.mocked(HttpClient.post).mockResolvedValue({ data: [] })
 		const wrapper = mountSearch()

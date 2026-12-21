@@ -61,6 +61,7 @@ const EMAIL_REGEX = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"
 const isLoading = ref(false)
 const inputGiven = ref(false)
 const matches = ref<AttendeeSearchResult[]>([])
+const isInvalidEmail = ref(false)
 
 const placeholder = t('calendar', 'Search for emails, users, contacts, contact groups or teams')
 
@@ -71,9 +72,11 @@ function filterAttendees(): boolean {
 	return true
 }
 
-const findAttendees = debounce(async (query: string) => {
+const findAttendees = debounce(async (rawQuery: string) => {
 	isLoading.value = true
+	isInvalidEmail.value = false
 	const results: AttendeeSearchResult[] = []
+	const query = removeMailtoPrefix(rawQuery.trim()).replace(/^<(.*)>$/, '$1')
 
 	if (query.length > 0) {
 		const promises = [
@@ -89,7 +92,8 @@ const findAttendees = debounce(async (query: string) => {
 			results.push(...circleResults)
 		}
 
-		if (EMAIL_REGEX.test(query)) {
+		const isEmail = EMAIL_REGEX.test(query)
+		if (isEmail) {
 			const alreadyInList = results.find((attendee) => attendee.email.toLowerCase() === query.toLowerCase())
 			if (!alreadyInList) {
 				results.unshift({
@@ -105,6 +109,8 @@ const findAttendees = debounce(async (query: string) => {
 				})
 			}
 		}
+
+		isInvalidEmail.value = results.length === 0 && query.includes('@') && !isEmail
 
 		// Generate a unique id for every result to make the avatar components reactive
 		for (const match of results) {
@@ -308,6 +314,9 @@ async function findAttendeesFromCircles(query: string): Promise<AttendeeSearchRe
 		label="dropdownName"
 		@search="findAttendees"
 		@option:selected="addAttendee">
+		<template v-if="isInvalidEmail" #no-options>
+			{{ t('calendar', 'This is not a valid email address') }}
+		</template>
 		<template #option="option">
 			<div class="invitees-search-list-item">
 				<!-- We need to specify a unique key here for the avatar to be reactive. -->
