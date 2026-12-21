@@ -1,11 +1,11 @@
 {
     "config": {
         "platform": {
-            "php": "8.1"
+            "php": "8.2.36"
         },
         "sort-packages": true
     },
     "require-dev": {
-        "nextcloud/rector": "^0.5.2"
+        "nextcloud/rector": "^0.6.0"
     }
 }

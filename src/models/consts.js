@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 const COMPONENT_NAME_EVENT = 'VEVENT'
 const COMPONENT_NAME_JOURNAL = 'VJOURNAL'
 const COMPONENT_NAME_VTODO = 'VTODO'

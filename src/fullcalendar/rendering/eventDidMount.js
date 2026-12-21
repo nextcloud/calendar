@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { getCanonicalLocale, translate as t } from '@nextcloud/l10n'
 import { errorCatch } from '@/fullcalendar/utils/errors.js'
 import { formatDateWithTimezone, isMultiDayAllDayEvent } from '@/utils/date.js'

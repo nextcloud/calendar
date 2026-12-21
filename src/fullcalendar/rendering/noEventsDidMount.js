@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { translate as t } from '@nextcloud/l10n'
 import { NcEmptyContent as EmptyContent } from '@nextcloud/vue'
 import { createApp, h } from 'vue'

@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { useDialog } from '@/composables/useDialog'
 import EditorMixin from '@/mixins/EditorMixin.js'
 import { ViewMode } from '@/utils/router.js'
@@ -237,7 +238,7 @@ describe('mixins/EditorMixin test suite', () => {
 			const vm = {
 				isWidget: false,
 				isLoading: true,
-				isEditingBaseInstance : false,
+				isEditingBaseInstance: false,
 				calendarId: null,
 				$route: { name: 'NewFullView', params: { allDay: '0', dtstart: '1000', dtend: '2000' } },
 				settingsStore: { getResolvedTimezone: 'UTC' },
@@ -255,7 +256,7 @@ describe('mixins/EditorMixin test suite', () => {
 			// Without this, a recurrence-rule change on a brand new event is
 			// wrongly treated as requiring a future-only update, which a new
 			// event can never satisfy, silently blocking the save.
-			expect(vm.isEditingBaseInstance ).toBe(true)
+			expect(vm.isEditingBaseInstance).toBe(true)
 		})
 	})
 

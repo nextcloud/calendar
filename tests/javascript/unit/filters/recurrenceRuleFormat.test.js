@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { getDayNames, getMonthNames, translate, translatePlural } from '@nextcloud/l10n'
 import recurrenceRuleFormat from '@/filters/recurrenceRuleFormat.js'
 

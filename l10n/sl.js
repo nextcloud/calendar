@@ -292,6 +292,7 @@ OC.L10N.register(
     "Back" : "Nazaj",
     "Close" : "Zapri",
     "Due date" : "Datum preteka",
+    "Labels" : "Oznake",
     "Nextcloud Talk" : "Nextcloud Talk",
     "Select conversation" : "pogovora",
     "Amount" : "Količina",

@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { getDurationValueFromFullCalendarDuration } from '@/fullcalendar/duration.js'
 import eventResize from '@/fullcalendar/interaction/eventResize.js'
 import useCalendarObjectsStore from '@/store/calendarObjects.js'

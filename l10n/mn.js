@@ -356,6 +356,7 @@ OC.L10N.register(
     "Book appointment" : "Уулзалт захиалах",
     "Close" : "Хаах",
     "Due date" : "Дуусах огноо",
+    "Labels" : "Шошгууд",
     "Error fetching Talk conversations." : "Talk яриа авахад алдаа гарлаа.",
     "Nextcloud Talk" : "Nextcloud Talk",
     "Successfully added Talk conversation link to location." : "Talk яриа холбоосыг байршилд амжилттай нэмлээ.",

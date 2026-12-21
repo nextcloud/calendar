@@ -1,15 +1,15 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2025 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
 import { recommended } from '@nextcloud/eslint-config'
-import eslintPluginPath from 'eslint-plugin-path'
-import pluginVue from 'eslint-plugin-vue'
-import tseslint from 'typescript-eslint'
 import vitest from '@vitest/eslint-plugin'
 import jsdoc from 'eslint-plugin-jsdoc'
+import eslintPluginPath from 'eslint-plugin-path'
 import playwright from 'eslint-plugin-playwright'
+import pluginVue from 'eslint-plugin-vue'
+import tseslint from 'typescript-eslint'
 
 export default [
 	...recommended,
@@ -18,7 +18,7 @@ export default [
 		plugins: {
 			vue: pluginVue,
 			'@typescript-eslint': tseslint.plugin,
-			'jsdoc': jsdoc,
+			jsdoc,
 		},
 		rules: {
 			// Relax some rules for now. Can be improved later on (baseline).
