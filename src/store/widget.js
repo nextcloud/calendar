@@ -10,9 +10,6 @@ export default defineStore('widget', {
 		return {
 			widgetView: 'dayGridMonth',
 			widgetDate: 'now',
-			widgetEventDetailsOpen: false,
-			widgetEventDetails: {},
-			widgetRef: undefined,
 		}
 	},
 	actions: {
@@ -22,22 +19,6 @@ export default defineStore('widget', {
 
 		setWidgetDate({ widgetDate }) {
 			this.widgetDate = widgetDate
-		},
-
-		setWidgetRef({ widgetRef }) {
-			this.widgetRef = widgetRef
-		},
-
-		setSelectedEvent({ object, recurrenceId }) {
-			this.widgetEventDetailsOpen = true
-			this.widgetEventDetails = {
-				object,
-				recurrenceId,
-			}
-		},
-
-		closeWidgetEventDetails() {
-			this.widgetEventDetailsOpen = false
 		},
 	},
 })

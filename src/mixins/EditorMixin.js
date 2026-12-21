@@ -15,14 +15,13 @@ import useCalendarObjectsStore from '@/store/calendarObjects.js'
 import useCalendarsStore from '@/store/calendars.js'
 import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
-import useWidgetStore from '@/store/widget.js'
+import useUiStore from '@/store/ui.ts'
 import { updateDefaultAlarm } from '@/utils/alarms.js'
 import { isOrganizerOrDelegate, removeMailtoPrefix } from '@/utils/attendee.js'
 import { isBaseOccurrence } from '@/utils/calendarObject.js'
 import { uidToHexColor } from '@/utils/color.js'
-import { dateFactory } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
-import { getDefaultEndDateForNewEvent, getDefaultStartDateForNewEvent, getPrefixedRoute, getViewMode, ViewMode } from '@/utils/router.js'
+import { getViewMode, ViewMode } from '@/utils/router.js'
 
 /**
  * This is a mixin for the editor. It contains common Vue stuff, that is
@@ -38,28 +37,25 @@ export default {
 			default: false,
 		},
 
-		// Whether the editor is spawned as a standalone dialog, meaning there is
-		// no calendar view and no router to navigate back to
-		isDialog: {
+		// Whether the event is still being loaded
+		loading: {
 			type: Boolean,
 			default: false,
 		},
-	},
 
-	emits: [
-		'close',
-	],
+		// Error message in case loading the event failed
+		loadError: {
+			type: String,
+			default: null,
+		},
+	},
 
 	data() {
 		return {
-			// Indicator whether or not the event is currently loading, saving or being deleted
-			isLoading: true,
+			// Indicator whether or not the event is currently saving or being deleted
+			isBusy: false,
 			// Indicator whether or not the event is currently saving
 			isSaving: false,
-			// Indicator whether or not loading the event failed
-			isError: false,
-			// Error message in case there was an error
-			error: null,
 			// The calendar-id of the selected calendar
 			calendarId: null,
 			// Whether or not an action is required on leave
@@ -77,9 +73,32 @@ export default {
 			currentUserTimezone: 'getResolvedTimezone',
 		}),
 		...mapState(useSettingsStore, ['talkEnabled']),
-		...mapState(useCalendarsStore, ['initialCalendarsLoaded']),
 		...mapState(useCalendarObjectInstanceStore, ['calendarObject', 'calendarObjectInstance', 'selectedInstance', 'editMode']),
-		...mapStores(useCalendarsStore, usePrincipalsStore, useCalendarObjectsStore, useCalendarObjectInstanceStore, useSettingsStore, useWidgetStore),
+		...mapStores(useCalendarsStore, usePrincipalsStore, useCalendarObjectsStore, useCalendarObjectInstanceStore, useSettingsStore, useUiStore),
+		/**
+		 * Returns whether the event is loading, saving or being deleted
+		 *
+		 * @return {boolean}
+		 */
+		isLoading() {
+			return this.loading || this.isBusy
+		},
+		/**
+		 * Returns whether loading the event failed
+		 *
+		 * @return {boolean}
+		 */
+		isError() {
+			return this.loadError !== null
+		},
+		/**
+		 * Returns the error message in case loading the event failed
+		 *
+		 * @return {string|null}
+		 */
+		error() {
+			return this.loadError
+		},
 		eventComponent() {
 			return this.calendarObjectInstance?.eventComponent
 		},
@@ -526,7 +545,8 @@ export default {
 				return null
 			}
 
-			const recurrenceId = this.$route?.params?.recurrenceId
+			const target = this.uiStore.editor?.target
+			const recurrenceId = target?.mode === 'edit' ? target.recurrenceId : null
 			if (recurrenceId && recurrenceId !== 'next') {
 				return window.location.origin + generateUrl('/apps/calendar/object/{uid}/{recurrenceId}', { uid, recurrenceId })
 			}
@@ -570,69 +590,20 @@ export default {
 		},
 	},
 
-	async created() {
-		// Skip data loading for widgets - they handle it in mounted()
-		if (this.isWidget) {
-			return
-		}
-
-		// Check if this is a new event or existing event based on route name
-		// NewPopoverView and NewFullView are for new events
-		// A standalone dialog is always for a new event
-		const isNewEvent = this.isDialog || this.$route?.name?.startsWith('New')
-
-		if (isNewEvent) {
-			// For new events, create a new calendar object instance
-			logger.debug('[Editor] Creating new event')
-			try {
-				await this.loadingCalendars()
-
-				// Without a route, e.g. in a dialog, fall back to the next full hour
-				const isAllDay = (this.$route?.params.allDay === '1')
-				const start = parseInt(this.$route?.params.dtstart ?? getDefaultStartDateForNewEvent(), 10)
-				const end = parseInt(this.$route?.params.dtend ?? getDefaultEndDateForNewEvent(), 10)
-				const timezoneId = this.settingsStore.getResolvedTimezone
-
-				await this.calendarObjectInstanceStore.getCalendarObjectInstanceForNewEvent({
-					isAllDay,
-					start,
-					end,
-					timezoneId,
-				})
-
-				// Set the calendarId from the created calendar object
-				if (this.calendarObject) {
-					this.calendarId = this.calendarObject.calendarId
-					this.addDelegatorAsAttendeeIfNeeded(this.selectedCalendar)
+	watch: {
+		loading: {
+			immediate: true,
+			handler(loading) {
+				if (loading || !this.calendarObject) {
+					return
 				}
 
-				logger.debug('[Editor] New event created successfully')
-			} catch (error) {
-				logger.error('[Editor] Error creating new event:', { error })
-			} finally {
-				this.isLoading = false
-			}
-		} else {
-			// For existing events, load the event data
-			const objectId = this.$route.params.object
-			const recurrenceId = this.$route.params.recurrenceId
-
-			logger.debug('[Editor] Loading event data...', { objectId, recurrenceId })
-
-			try {
-				await this.loadingCalendars()
-				await this.calendarObjectInstanceStore.getCalendarObjectInstanceByObjectIdAndRecurrenceId({ objectId, recurrenceId })
 				this.calendarId = this.calendarObject.calendarId
-				logger.debug('[Editor] Event loaded successfully')
-			} catch (error) {
-				logger.error('[Editor] Error loading event:', { error })
-				this.isError = true
-				this.error = this.$t('calendar', 'It might have been deleted, or there was a typo in a link')
-			} finally {
-				this.isLoading = false
-				logger.debug('[Editor] isLoading set to false')
-			}
-		}
+				if (this.isNew) {
+					this.addDelegatorAsAttendeeIfNeeded(this.selectedCalendar)
+				}
+			},
+		},
 	},
 
 	mounted() {
@@ -744,28 +715,7 @@ export default {
 		 * Closes the editor and returns to normal calendar-view
 		 */
 		closeEditor() {
-			if (this.isWidget) {
-				this.widgetStore.closeWidgetEventDetails()
-				return
-			}
-			if (this.isDialog) {
-				this.calendarObjectInstanceStore.resetCalendarObjectInstanceObjectIdAndRecurrenceId()
-				this.$emit('close')
-				return
-			}
-			const params = { ...this.$route.params }
-			delete params.object
-			delete params.recurrenceId
-
-			const targetRouteName = getPrefixedRoute(this.$route?.name ?? 'CalendarView', 'CalendarView')
-
-			this.$router.push({
-				name: targetRouteName,
-				params,
-				query: this.$route.query,
-			})
-
-			this.calendarObjectInstanceStore.resetCalendarObjectInstanceObjectIdAndRecurrenceId()
+			this.uiStore.closeEditor()
 		},
 		/**
 		 * Closes the editor and returns to normal calendar-view without running any action.
@@ -851,7 +801,7 @@ export default {
 				return false
 			}
 
-			this.isLoading = true
+			this.isBusy = true
 			this.isSaving = true
 			try {
 				await this.calendarObjectInstanceStore.saveCalendarObjectInstance({
@@ -865,7 +815,7 @@ export default {
 				this.calendarObjectInstance.eventComponent.markDirty()
 				throw error
 			} finally {
-				this.isLoading = false
+				this.isBusy = false
 				this.isSaving = false
 			}
 
@@ -958,7 +908,7 @@ export default {
 				return
 			}
 
-			this.isLoading = true
+			this.isBusy = true
 			try {
 				await this.calendarObjectInstanceStore.deleteCalendarObjectInstance({
 					scope,
@@ -966,7 +916,7 @@ export default {
 					isViewedByAttendee: this.isViewedByAttendee,
 				})
 			} finally {
-				this.isLoading = false
+				this.isBusy = false
 			}
 		},
 
@@ -1113,213 +1063,5 @@ export default {
 
 			updateDefaultAlarm(this.calendarObject.calendarId, this.calendarObjectInstance)
 		},
-		/**
-		 * Resets the internal state after changing the viewed calendar-object
-		 */
-		resetState() {
-			this.isLoading = true
-			this.isSaving = false
-			this.isError = false
-			this.error = null
-			this.calendarId = null
-			this.requiresActionOnRouteLeave = true
-			this.orphanedExceptionsConfirmation = null
-		},
-		/**
-		 * This function returns a promise that resolves
-		 * once the calendars were fetched from the server
-		 *
-		 * @return {Promise<void>}
-		 */
-		loadingCalendars() {
-			if (this.initialCalendarsLoaded) {
-				return Promise.resolve()
-			}
-
-			return new Promise((resolve) => {
-				const watcher = this.$watch('initialCalendarsLoaded', () => {
-					resolve()
-					watcher()
-				})
-			})
-		},
-	},
-	/**
-	 * This is executed before entering the Editor routes
-	 *
-	 * @param {object} to The route to navigate to
-	 * @param {object} from The route coming from
-	 * @param {(vm?: object) => void} next Function to be called when ready to load the next view
-	 */
-	async beforeRouteEnter(to, from, next) {
-		if (to.name === 'NewFullView' || to.name === 'NewPopoverView') {
-			next(async (vm) => {
-				vm.resetState()
-
-				const isAllDay = (to.params.allDay === '1')
-				const start = parseInt(to.params.dtstart, 10)
-				const end = parseInt(to.params.dtend, 10)
-				const timezoneId = vm.settingsStore.getResolvedTimezone
-
-				try {
-					await vm.loadingCalendars()
-					await vm.calendarObjectInstanceStore.getCalendarObjectInstanceForNewEvent({ isAllDay, start, end, timezoneId })
-					vm.calendarId = vm.calendarObject.calendarId
-				} catch (error) {
-					logger.debug(error)
-					vm.isError = true
-					vm.error = t('calendar', 'It might have been deleted, or there was a typo in a link')
-				} finally {
-					vm.isLoading = false
-				}
-			})
-		} else {
-			next(async (vm) => {
-				vm.resetState()
-				const objectId = to.params.object
-				const recurrenceId = to.params.recurrenceId
-
-				if (recurrenceId === 'next') {
-					const closeToDate = dateFactory()
-					// TODO: can we replace this by simply returning the new route since we are inside next()
-					// Probably not though, because it's async
-					try {
-						await vm.loadingCalendars()
-						const recurrenceId = await vm.calendarObjectInstanceStore.resolveClosestRecurrenceIdForCalendarObject({
-							objectId,
-							closeToDate,
-						})
-						const params = { ...vm.$route.params, recurrenceId }
-						vm.$router.replace({ name: vm.$route.name, params, query: vm.$route.query })
-					} catch (error) {
-						logger.debug(error)
-						vm.isError = true
-						vm.error = t('calendar', 'It might have been deleted, or there was a typo in a link')
-						return // if we cannot resolve next to an actual recurrenceId, return here to avoid further processing.
-					} finally {
-						vm.isLoading = false
-					}
-				}
-
-				try {
-					await vm.loadingCalendars()
-					await vm.calendarObjectInstanceStore.getCalendarObjectInstanceByObjectIdAndRecurrenceId({ objectId, recurrenceId })
-					vm.calendarId = vm.calendarObject.calendarId
-				} catch (error) {
-					logger.debug(error)
-					vm.isError = true
-					vm.error = t('calendar', 'It might have been deleted, or there was a typo in a link')
-				} finally {
-					vm.isLoading = false
-				}
-			})
-		}
-	},
-	/**
-	 * This function is called when the route changes. This can be caused by various actions:
-	 * - Change of selected time-range when creating new event
-	 * - Navigating through the calendar-view
-	 *
-	 * @param {object} to The route to navigate to
-	 * @param {object} from The route coming from
-	 * @param {(vm?: object) => void} next Function to be called when ready to load the next view
-	 */
-	async beforeRouteUpdate(to, from, next) {
-		// If we are in the New Event dialog, we want to update the selected time
-		if (to.name === 'NewFullView' || to.name === 'NewPopoverView') {
-			// If allDay, dtstart and dtend are the same there is no need to update.
-			// This is usally the case when navigating through the calendar while the editor is open
-			if (to.params.allDay === from.params.allDay
-				&& to.params.dtstart === from.params.dtstart
-				&& to.params.dtend === from.params.dtend) {
-				next()
-				return
-			}
-
-			const isAllDay = (to.params.allDay === '1')
-			const start = to.params.dtstart
-			const end = to.params.dtend
-			const timezoneId = this.settingsStore.getResolvedTimezone
-
-			await this.loadingCalendars()
-			this.calendarObjectInstanceStore.updateCalendarObjectInstanceForNewEvent({ isAllDay, start, end, timezoneId })
-			next()
-		} else {
-			// If both the objectId and recurrenceId remained the same
-			// there is no need to update. This is usally the case when navigating
-			// through the calendar while the editor is open
-			if (to.params.object === from.params.object
-				&& to.params.recurrenceId === from.params.recurrenceId) {
-				next()
-				return
-			}
-
-			try {
-				if (!(await this.save())) {
-					next(false)
-					return
-				}
-			} catch (error) {
-				logger.debug(error)
-				next(false)
-				return
-			}
-
-			this.resetState()
-			const objectId = to.params.object
-			const recurrenceId = to.params.recurrenceId
-			if (recurrenceId === 'next') {
-				const closeToDate = dateFactory()
-				await this.loadingCalendars()
-				const recurrenceId = await this.calendarObjectInstanceStore.resolveClosestRecurrenceIdForCalendarObject({
-					objectId,
-					closeToDate,
-				})
-				const params = { ...this.$route.params, recurrenceId }
-				next({ name: this.$route.name, params })
-				return
-			}
-
-			try {
-				await this.loadingCalendars()
-				await this.calendarObjectInstanceStore.getCalendarObjectInstanceByObjectIdAndRecurrenceId({ objectId, recurrenceId })
-				this.calendarId = this.calendarObject.calendarId
-			} catch (error) {
-				logger.debug(error)
-				this.isError = true
-				this.error = t('calendar', 'It might have been deleted, or there was a typo in the link')
-			} finally {
-				this.isLoading = false
-				next()
-			}
-		}
-	},
-	/**
-	 * This route is called when the user leaves the editor
-	 *
-	 * @param {object} to The route to navigate to
-	 * @param {object} from The route coming from
-	 * @param {(vm?: object) => void} next Function to be called when ready to load the next view
-	 */
-	async beforeRouteLeave(to, from, next) {
-		// requiresActionOnRouteLeave is false when an action like deleting / saving / cancelling was already taken.
-		// The responsibility of this method is to automatically save the event when the user clicks outside the editor
-		if (!this.requiresActionOnRouteLeave) {
-			next()
-			return
-		}
-
-		try {
-			if ((from.name !== 'NewPopoverView' || to.name !== 'EditPopoverView')
-				&& (from.name !== 'NewPopoverView' || to.name !== 'EditFullView')
-				&& !(await this.save())) {
-				next(false)
-				return
-			}
-			next()
-		} catch (error) {
-			logger.debug(error)
-			next(false)
-		}
 	},
 }

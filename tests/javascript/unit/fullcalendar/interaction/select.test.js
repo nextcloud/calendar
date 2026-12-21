@@ -5,264 +5,38 @@
 import { createPinia, setActivePinia } from 'pinia'
 import select from '@/fullcalendar/interaction/select.js'
 import useSettingsStore from '@/store/settings.js'
+import useUiStore from '@/store/ui.ts'
+
+const start = new Date(Date.UTC(2019, 0, 1, 0, 0, 0, 0))
+const end = new Date(Date.UTC(2019, 0, 2, 0, 0, 0, 0))
+const target = { mode: 'new', allDay: true, start: 1546300800, end: 1546387200 }
 
 describe('fullcalendar/select test suite', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia())
 	})
 
-	it('should open the Popover on big screens', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = false
+	it.each([
+		[false, { innerWidth: 1920, innerHeight: 1080 }, 'popover'],
+		[true, { innerWidth: 1920, innerHeight: 1080 }, 'full'],
+		// The same size opens the full editor when clicking an existing event
+		[false, { innerWidth: 600, innerHeight: 1080 }, 'full'],
+		[false, { innerWidth: 1920, innerHeight: 400 }, 'full'],
+	])('should open the new event editor (skip popover: %s, %j): %s', (skipPopover, window, kind) => {
+		useSettingsStore().skipPopover = skipPopover
 
-		const router = { push: vi.fn() }
-		const route = { name: 'CalendarView', params: { otherParam: '456' } }
-		const window = { innerWidth: 1920 }
+		select(window)({ start, end, allDay: true })
 
-		const start = new Date(Date.UTC(2019, 0, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 0, 2, 0, 0, 0, 0))
-		const allDay = true
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(1)
-		expect(router.push).toHaveBeenNthCalledWith(1, {
-			name: 'NewPopoverView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		})
+		expect(useUiStore().editor).toEqual({ kind, target })
 	})
 
-	it('should open the full editor on big screens if the user wishes so', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = true
+	it('should keep the open new event editor when selecting another time range', () => {
+		useSettingsStore().skipPopover = false
+		const uiStore = useUiStore()
+		uiStore.editor = { kind: 'full', target: { mode: 'new', allDay: false, start: 1546297200, end: 1546300800 } }
 
-		const router = { push: vi.fn() }
-		const route = { name: 'CalendarView', params: { otherParam: '456' } }
-		const window = { innerWidth: 1920 }
+		select({ innerWidth: 1920, innerHeight: 1080 })({ start, end, allDay: true })
 
-		const start = new Date(Date.UTC(2019, 0, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 0, 2, 0, 0, 0, 0))
-		const allDay = true
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(1)
-		expect(router.push).toHaveBeenNthCalledWith(1, {
-			name: 'NewFullView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		})
-	})
-
-	it('should open the full editor on smaller screens', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = false
-
-		const router = { push: vi.fn() }
-		const route = { name: 'CalendarView', params: { otherParam: '456' } }
-		const window = { innerWidth: 500 }
-
-		const start = new Date(Date.UTC(2019, 0, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 0, 2, 0, 0, 0, 0))
-		const allDay = true
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(1)
-		expect(router.push).toHaveBeenNthCalledWith(1, {
-			name: 'NewFullView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		})
-	})
-
-	it('should not update the route if the exact time-range is already open - Popover to Popover', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = false
-
-		const router = { push: vi.fn() }
-		const route = {
-			name: 'NewPopoverView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		}
-		const window = { innerWidth: 1920 }
-
-		const start = new Date(Date.UTC(2019, 0, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 0, 2, 0, 0, 0, 0))
-		const allDay = true
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(0)
-	})
-
-	it('should not update the route if the exact time-range is already open - Full to Popover', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = false
-
-		const router = { push: vi.fn() }
-		const route = {
-			name: 'NewFullView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		}
-		const window = { innerWidth: 1920 }
-
-		const start = new Date(Date.UTC(2019, 0, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 0, 2, 0, 0, 0, 0))
-		const allDay = true
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(0)
-	})
-
-	it('should not update the route if the exact time-range is already open - Full to Full', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = true
-
-		const router = { push: vi.fn() }
-		const route = {
-			name: 'NewFullView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		}
-		const window = { innerWidth: 1920 }
-
-		const start = new Date(Date.UTC(2019, 0, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 0, 2, 0, 0, 0, 0))
-		const allDay = true
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(0)
-	})
-
-	it('should not update the route if the exact time-range is already open - Popover to Full', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = true
-
-		const router = { push: vi.fn() }
-		const route = {
-			name: 'NewPopoverView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		}
-		const window = { innerWidth: 1920 }
-
-		const start = new Date(Date.UTC(2019, 0, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 0, 2, 0, 0, 0, 0))
-		const allDay = true
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(0)
-	})
-
-	it('should not the popover when a new event full editor is already open - Popover', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = false
-
-		const router = { push: vi.fn() }
-		const route = {
-			name: 'NewPopoverView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		}
-		const window = { innerWidth: 1920 }
-
-		const start = new Date(Date.UTC(2019, 3, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 3, 2, 0, 0, 0, 0))
-		const allDay = false
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(1)
-		expect(router.push).toHaveBeenNthCalledWith(1, {
-			name: 'NewPopoverView',
-			params: {
-				otherParam: '456',
-				allDay: '0',
-				dtstart: '1554076800',
-				dtend: '1554163200',
-			},
-		})
-	})
-
-	it('should not the popover when a new event full editor is already open - Full', () => {
-		const settingsStore = useSettingsStore()
-		settingsStore.skipPopover = false
-
-		const router = { push: vi.fn() }
-		const route = {
-			name: 'NewFullView',
-			params: {
-				otherParam: '456',
-				allDay: '1',
-				dtstart: '1546300800',
-				dtend: '1546387200',
-			},
-		}
-		const window = { innerWidth: 1920 }
-
-		const start = new Date(Date.UTC(2019, 3, 1, 0, 0, 0, 0))
-		const end = new Date(Date.UTC(2019, 3, 2, 0, 0, 0, 0))
-		const allDay = false
-
-		const selectFunction = select(router, route, window)
-		selectFunction({ start, end, allDay })
-
-		expect(router.push).toHaveBeenCalledTimes(1)
-		expect(router.push).toHaveBeenNthCalledWith(1, {
-			name: 'NewFullView',
-			params: {
-				otherParam: '456',
-				allDay: '0',
-				dtstart: '1554076800',
-				dtend: '1554163200',
-			},
-		})
+		expect(uiStore.editor).toEqual({ kind: 'full', target })
 	})
 })

@@ -8,15 +8,13 @@ import { t } from '@nextcloud/l10n'
 import { generateUrl, getRootUrl } from '@nextcloud/router'
 import { createRouter, createWebHistory } from 'vue-router'
 import Calendar from '@/views/Calendar.vue'
-import EditFull from '@/views/EditFull.vue'
-import EditSimple from '@/views/EditSimple.vue'
 import useProposalStore from '@/store/proposalStore'
+import useUiStore from '@/store/ui.ts'
 import logger from '@/utils/logger.js'
 import {
 	getDefaultEndDateForNewEvent,
 	getDefaultStartDateForNewEvent,
 	getInitialView,
-	getPreferredEditorRoute,
 } from '@/utils/router.js'
 
 const webRootWithIndexPHP = getRootUrl() + '/index.php'
@@ -24,6 +22,9 @@ const doesURLContainIndexPHP = window.location.pathname.startsWith(webRootWithIn
 const base = generateUrl('apps/calendar', {}, {
 	noRewrite: doesURLContainIndexPHP,
 })
+
+// The editor routes only hold the editor state in the URL, the EditorController renders the editor
+const EditorRoute = { render: () => null }
 
 const router = createRouter({
 	history: createWebHistory(base),
@@ -36,12 +37,12 @@ const router = createRouter({
 				{
 					path: '/p/:tokens/:view/:firstDay/view/popover/:object/:recurrenceId',
 					name: 'PublicEditPopoverView',
-					component: EditSimple,
+					component: EditorRoute,
 				},
 				{
 					path: '/p/:tokens/:view/:firstDay/view/full/:object/:recurrenceId',
 					name: 'PublicEditFullView',
-					component: EditFull,
+					component: EditorRoute,
 				},
 			],
 		},
@@ -53,12 +54,12 @@ const router = createRouter({
 				{
 					path: '/embed/:tokens/:view/:firstDay/view/popover/:object/:recurrenceId',
 					name: 'EmbedEditPopoverView',
-					component: EditSimple,
+					component: EditorRoute,
 				},
 				{
 					path: '/embed/:tokens/:view/:firstDay/view/full/:object/:recurrenceId',
 					name: 'EmbedEditFullView',
-					component: EditFull,
+					component: EditorRoute,
 				},
 			],
 		},
@@ -93,19 +94,19 @@ const router = createRouter({
 		},
 		{
 			path: '/new/:view?',
-			redirect: (to) => `/${to.params.view || getInitialView()}/now/new/${getPreferredEditorRoute()}/0/${getDefaultStartDateForNewEvent()}/${getDefaultEndDateForNewEvent()}`,
+			redirect: (to) => `/${to.params.view || getInitialView()}/now/new/${useUiStore().resolveEditorKind()}/0/${getDefaultStartDateForNewEvent()}/${getDefaultEndDateForNewEvent()}`,
 		},
 		{
 			path: '/new/:allDay/:dtstart/:dtend',
-			redirect: (to) => `/${getInitialView()}/${to.params.dtstart}/new/${getPreferredEditorRoute()}/${to.params.allDay}/${to.params.dtstart}/${to.params.dtend}`,
+			redirect: (to) => `/${getInitialView()}/${to.params.dtstart}/new/${useUiStore().resolveEditorKind()}/${to.params.allDay}/${to.params.dtstart}/${to.params.dtend}`,
 		},
 		{
 			path: '/edit/:object',
-			redirect: (to) => `/${getInitialView()}/now/edit/${getPreferredEditorRoute()}/${to.params.object}/next`,
+			redirect: (to) => `/${getInitialView()}/now/edit/${useUiStore().resolveEditorKind()}/${to.params.object}/next`,
 		},
 		{
 			path: '/edit/:object/:recurrenceId',
-			redirect: (to) => `/${getInitialView()}/now/edit/${getPreferredEditorRoute()}/${to.params.object}/${to.params.recurrenceId}`,
+			redirect: (to) => `/${getInitialView()}/now/edit/${useUiStore().resolveEditorKind()}/${to.params.object}/${to.params.recurrenceId}`,
 		},
 		{
 			path: '/proposal/view/:proposalId',
@@ -123,12 +124,12 @@ const router = createRouter({
 				{
 					path: '/:view/:firstDay/edit/popover/:object/:recurrenceId',
 					name: 'EditPopoverView',
-					component: EditSimple,
+					component: EditorRoute,
 				},
 				{
 					path: '/:view/:firstDay/edit/full/:object/:recurrenceId',
 					name: 'EditFullView',
-					component: EditFull,
+					component: EditorRoute,
 				},
 				// Redirect the old sidebar route until Calendar drops support for Nextcloud < 32
 				// Ref https://github.com/nextcloud/server/pull/52410
@@ -141,12 +142,12 @@ const router = createRouter({
 				{
 					path: '/:view/:firstDay/new/popover/:allDay/:dtstart/:dtend',
 					name: 'NewPopoverView',
-					component: EditSimple,
+					component: EditorRoute,
 				},
 				{
 					path: '/:view/:firstDay/new/full/:allDay/:dtstart/:dtend',
 					name: 'NewFullView',
-					component: EditFull,
+					component: EditorRoute,
 				},
 				{
 					path: '/:view/:firstDay/proposal/:proposalId',

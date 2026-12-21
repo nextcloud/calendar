@@ -5,8 +5,11 @@
 import { loadState } from '@nextcloud/initial-state'
 import {
 	getCalendarView,
+	getEditorLocation,
+	getEditorStateFromRoute,
+	getEditorTargetKey,
 	getInitialView,
-	getPreferredEditorRoute,
+	getPreferredEditorKind,
 	getPrefixedRoute,
 	getViewMode,
 	getViewSelectionLocation,
@@ -70,40 +73,85 @@ describe('utils/router test suite', () => {
 		expect(loadState).toHaveBeenNthCalledWith(2, 'calendar', 'initial_view')
 	})
 
-	it('should get the preferred editor view (big screens)', () => {
-		window.innerWidth = 1920
-
-		loadState
-			.mockReturnValueOnce(true)
-			.mockReturnValueOnce(false)
-			.mockImplementationOnce(() => { throw new Error() })
-
-		expect(getPreferredEditorRoute()).toEqual('full')
-		expect(getPreferredEditorRoute()).toEqual('popover')
-		expect(getPreferredEditorRoute()).toEqual('popover')
-
-		expect(loadState).toHaveBeenCalledTimes(3)
-		expect(loadState).toHaveBeenNthCalledWith(1, 'calendar', 'skip_popover')
-		expect(loadState).toHaveBeenNthCalledWith(2, 'calendar', 'skip_popover')
-		expect(loadState).toHaveBeenNthCalledWith(3, 'calendar', 'skip_popover')
+	it.each([
+		[false, 1920, 1080, 'popover'],
+		[true, 1920, 1080, 'full'],
+		[false, 851, 401, 'popover'],
+		[false, 850, 1080, 'full'],
+		[false, 1920, 400, 'full'],
+	])('should get the preferred editor (skip popover: %s, %ix%i): %s', (skipPopover, innerWidth, innerHeight, expected) => {
+		expect(getPreferredEditorKind(skipPopover, { innerWidth, innerHeight })).toEqual(expected)
 	})
 
-	it('should get the preferred editor view (small screens)', () => {
-		window.innerWidth = 500
+	it.each([
+		['EditPopoverView', 'popover'],
+		['PublicEditFullView', 'full'],
+		['EmbedEditPopoverView', 'popover'],
+	])('should get the editor state of an existing event from the route %s', (name, kind) => {
+		const route = { name, params: { view: 'dayGridMonth', firstDay: 'now', object: 'object-1', recurrenceId: '1735722000' } }
 
-		loadState
-			.mockReturnValueOnce(true)
-			.mockReturnValueOnce(false)
-			.mockImplementationOnce(() => { throw new Error() })
+		expect(getEditorStateFromRoute(route)).toEqual({
+			kind,
+			target: { mode: 'edit', objectId: 'object-1', recurrenceId: '1735722000' },
+		})
+	})
 
-		expect(getPreferredEditorRoute()).toEqual('full')
-		expect(getPreferredEditorRoute()).toEqual('full')
-		expect(getPreferredEditorRoute()).toEqual('full')
+	it('should get the editor state of a new event from the route', () => {
+		const route = { name: 'NewFullView', params: { view: 'dayGridMonth', firstDay: 'now', allDay: '1', dtstart: '1735689600', dtend: '1735776000' } }
 
-		expect(loadState).toHaveBeenCalledTimes(3)
-		expect(loadState).toHaveBeenNthCalledWith(1, 'calendar', 'skip_popover')
-		expect(loadState).toHaveBeenNthCalledWith(2, 'calendar', 'skip_popover')
-		expect(loadState).toHaveBeenNthCalledWith(3, 'calendar', 'skip_popover')
+		expect(getEditorStateFromRoute(route)).toEqual({
+			kind: 'full',
+			target: { mode: 'new', allDay: true, start: 1735689600, end: 1735776000 },
+		})
+	})
+
+	it.each([
+		[{ name: 'CalendarView', params: {} }],
+		[{ name: 'PublicCalendarView', params: {} }],
+		[{ name: undefined, params: {} }],
+		[undefined],
+	])('should get no editor state from a route without editor: %j', (route) => {
+		expect(getEditorStateFromRoute(route)).toBeNull()
+	})
+
+	it('should build the location of an editor on top of the current view', () => {
+		const route = {
+			name: 'PublicCalendarView',
+			params: { tokens: 'shared', view: 'listMonth', firstDay: 'now' },
+			query: { show: 'year' },
+		}
+
+		expect(getEditorLocation(route, 'full', { mode: 'edit', objectId: 'object-1', recurrenceId: 1735722000 })).toEqual({
+			name: 'PublicEditFullView',
+			params: { tokens: 'shared', view: 'listMonth', firstDay: 'now', object: 'object-1', recurrenceId: '1735722000' },
+			query: { show: 'year' },
+		})
+	})
+
+	it('should replace the event of the current editor when building a location', () => {
+		const route = {
+			name: 'EditPopoverView',
+			params: { view: 'timeGridWeek', firstDay: '2026-01-01', object: 'object-1', recurrenceId: '1735722000' },
+			query: {},
+		}
+
+		expect(getEditorLocation(route, 'popover', { mode: 'new', allDay: false, start: 1735689600, end: 1735693200 })).toEqual({
+			name: 'NewPopoverView',
+			params: { view: 'timeGridWeek', firstDay: '2026-01-01', allDay: '0', dtstart: '1735689600', dtend: '1735693200' },
+			query: {},
+		})
+		expect(getEditorLocation(route, 'popover', null)).toEqual({
+			name: 'CalendarView',
+			params: { view: 'timeGridWeek', firstDay: '2026-01-01' },
+			query: {},
+		})
+	})
+
+	it('should identify the event of an editor, sharing one key for all new events', () => {
+		expect(getEditorTargetKey({ mode: 'edit', objectId: 'object-1', recurrenceId: '1' }))
+			.not.toEqual(getEditorTargetKey({ mode: 'edit', objectId: 'object-1', recurrenceId: '2' }))
+		expect(getEditorTargetKey({ mode: 'new', allDay: false, start: 1, end: 2 }))
+			.toEqual(getEditorTargetKey({ mode: 'new', allDay: true, start: 3, end: 4 }))
 	})
 
 	it('should provide the prefixed route name to navigate to', () => {

@@ -8,13 +8,12 @@
 
 		<CalendarGrid
 			v-if="!showEmptyCalendarScreen"
-			ref="calendarGridWidget"
 			:isWidget="isWidget"
 			:url="url"
 			:isAuthenticatedUser="isAuthenticatedUser" />
 		<EmptyCalendar v-else />
 
-		<EditSimple v-if="showWidgetEventDetails" :isWidget="true" />
+		<EditorController :anchorRoot="anchorRoot" />
 	</div>
 
 	<NcContent v-else appName="calendar" :class="classNames">
@@ -88,7 +87,7 @@
 			</NcAppSidebarTab>
 		</NcAppSidebar>
 		<!-- Edit modal -->
-		<router-view :key="$route.fullPath" />
+		<EditorController />
 	</NcContent>
 </template>
 
@@ -119,7 +118,7 @@ import Settings from '@/components/AppNavigation/Settings.vue'
 import UnscheduledTasksList from '@/components/AppNavigation/UnscheduledTasksList.vue'
 import CalendarGrid from '@/components/CalendarGrid.vue'
 import EmptyCalendar from '@/components/EmptyCalendar.vue'
-import EditSimple from '@/views/EditSimple.vue'
+import EditorController from '@/views/EditorController.vue'
 import ProposalEditor from '@/views/Proposal/ProposalEditor.vue'
 import eventClick from '@/fullcalendar/interaction/eventClick.js'
 import { mapDavCollectionToCalendar } from '@/models/calendar.js'
@@ -137,7 +136,7 @@ import useDelegationStore from '@/store/delegation.ts'
 import useFetchedTimeRangesStore from '@/store/fetchedTimeRanges.js'
 import usePrincipalsStore from '@/store/principals.js'
 import useSettingsStore from '@/store/settings.js'
-import useWidgetStore from '@/store/widget.js'
+import useUiStore from '@/store/ui.ts'
 // Import others
 import { uidToHexColor } from '@/utils/color.js'
 import {
@@ -167,7 +166,7 @@ export default {
 		AppNavigation,
 		Trashbin,
 		EditCalendarModal,
-		EditSimple,
+		EditorController,
 		NcActions,
 		NcActionButton,
 		PlaylistCheckIcon,
@@ -210,6 +209,8 @@ export default {
 			timeFrameCacheExpiryJob: null,
 			showEmptyCalendarScreen: false,
 			tasksSidebarEnabled: false,
+			// The element of a widget the editor popover is anchored in
+			anchorRoot: null,
 		}
 	},
 
@@ -220,7 +221,7 @@ export default {
 			useCalendarObjectsStore,
 			usePrincipalsStore,
 			useSettingsStore,
-			useWidgetStore,
+			useUiStore,
 			useDelegationStore,
 		),
 
@@ -247,13 +248,6 @@ export default {
 			return getViewMode(this.$route?.name)
 		},
 
-		isEditable() {
-			// We do not allow drag and drop when the editor is open.
-			return this.isAuthenticatedUser
-				&& this.$route?.name !== 'EditPopoverView'
-				&& this.$route?.name !== 'EditFullView'
-		},
-
 		isSelectable() {
 			return this.isAuthenticatedUser
 		},
@@ -268,11 +262,6 @@ export default {
 
 		isEmbedded() {
 			return this.viewMode === ViewMode.EMBEDDED
-		},
-
-		showWidgetEventDetails() {
-			// CalendarGrid has multiple root nodes, so its `$el` is not the element of FullCalendar set as `widgetRef`
-			return this.widgetStore.widgetEventDetailsOpen && this.$refs.calendarGridWidget.$refs.fullCalendar.$el === this.widgetStore.widgetRef
 		},
 
 		classNames() {
@@ -321,6 +310,12 @@ export default {
 	},
 
 	async beforeMount() {
+		if (this.isWidget) {
+			this.uiStore.setHost('widget')
+		} else {
+			this.uiStore.setHost('router', this.$router)
+		}
+
 		this.settingsStore.loadSettingsFromServer(getSettingsFromInitialState())
 		this.settingsStore.initializeCalendarJsConfig()
 
@@ -374,6 +369,10 @@ export default {
 	},
 
 	async mounted() {
+		if (this.isWidget) {
+			this.anchorRoot = this.$el
+		}
+
 		// Show the public page footer content at the bottom of the navigation
 		const footer = document.querySelector('body > footer')
 		if (footer && this.$refs.publicFooter) {
@@ -424,7 +423,7 @@ export default {
 
 		handleTaskClick(task) {
 			const grid = this.$refs.CalendarGrid
-			eventClick(task, grid.$route, window)({ event: task })
+			eventClick(grid.$route, window)({ event: task })
 		},
 
 	},

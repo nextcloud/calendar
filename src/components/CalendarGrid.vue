@@ -78,6 +78,7 @@ import useCalendarObjectsStore from '@/store/calendarObjects.js'
 import useCalendarsStore from '@/store/calendars.js'
 import useFetchedTimeRangesStore from '@/store/fetchedTimeRanges.js'
 import useSettingsStore from '@/store/settings.js'
+import useUiStore from '@/store/ui.ts'
 import useWidgetStore from '@/store/widget.js'
 import { getAllObjectsInTimeRange } from '@/utils/calendarObject.js'
 import { getYYYYMMDDFromFirstdayParam } from '@/utils/date.js'
@@ -141,6 +142,7 @@ export default {
 		]),
 
 		...mapState(useCalendarObjectsStore, ['modificationCount']),
+		...mapState(useUiStore, ['editor', 'isEditingExistingEvent', 'isCreatingEvent']),
 		...mapState(useWidgetStore, [
 			'widgetView',
 			'widgetDate',
@@ -165,11 +167,9 @@ export default {
 				selectable: this.isAuthenticatedUser,
 				eventAllow,
 				eventClick: eventClick(
-					this.$router,
 					this.$route,
 					window,
 					this.isWidget,
-					this.$refs,
 					this.isAuthenticatedUser && !this.isWidget ? this.showReference : undefined,
 				),
 
@@ -178,7 +178,7 @@ export default {
 				eventResizableFromStart: true,
 				navLinkDayClick: this.isWidget ? false : navLinkDayClick(this.$router, this.$route),
 				navLinkWeekClick: this.isWidget ? false : navLinkWeekClick(this.$router, this.$route),
-				select: this.isWidget ? false : select(this.$router, this.$route, window),
+				select: this.isWidget ? false : select(window),
 				navLinks: true,
 				selectLongPressDelay: 500,
 				// Localization
@@ -247,9 +247,7 @@ export default {
 
 		isEditable() {
 			// We do not allow drag and drop when the editor is open.
-			return this.isAuthenticatedUser
-				&& this.$route?.name !== 'EditPopoverView'
-				&& this.$route?.name !== 'EditFullView'
+			return this.isAuthenticatedUser && !this.isEditingExistingEvent
 		},
 	},
 
@@ -268,6 +266,12 @@ export default {
 			const calendarApi = this.$refs.fullCalendar.getApi()
 			calendarApi.refetchEvents()
 		}, 50),
+
+		isCreatingEvent(isCreating) {
+			if (!isCreating) {
+				this.$refs.fullCalendar.getApi().unselect()
+			}
+		},
 
 		searchQuery: debounce(function() {
 			const calendarApi = this.$refs.fullCalendar.getApi()
@@ -337,13 +341,6 @@ export default {
 					this.saveNewView(to.params.view)
 				}
 
-				if ((from.name === 'NewPopoverView' || from.name === 'NewFullView')
-					&& to.name !== 'NewPopoverView'
-					&& to.name !== 'NewFullView') {
-					const calendarApi = this.$refs.fullCalendar.getApi()
-					calendarApi.unselect()
-				}
-
 				next()
 			})
 
@@ -357,15 +354,16 @@ export default {
 			// Trigger the select event programmatically on initial page load to show the new event
 			// in the grid. Wait for the next tick because the ref isn't available right away.
 			await this.$nextTick()
-			if (['NewPopoverView', 'NewFullView'].includes(this.$route.name)) {
-				const start = new Date(parseInt(this.$route.params.dtstart) * 1000)
-				const end = new Date(parseInt(this.$route.params.dtend) * 1000)
+			const target = this.editor?.target
+			if (target?.mode === 'new') {
+				const start = new Date(target.start * 1000)
+				const end = new Date(target.end * 1000)
 				if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
 					const calendarApi = this.$refs.fullCalendar.getApi()
 					calendarApi.select({
 						start,
 						end,
-						allDay: this.$route.params.allDay === '1',
+						allDay: target.allDay,
 					})
 				}
 			}

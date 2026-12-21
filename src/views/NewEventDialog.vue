@@ -7,11 +7,13 @@
 import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { NcLoadingIcon, NcModal } from '@nextcloud/vue'
-import { computed, onMounted, ref } from 'vue'
-import EditFull from '@/views/EditFull.vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import EditorController from '@/views/EditorController.vue'
 import { bootstrapEditor } from '@/services/editorBootstrapService.ts'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import useUiStore from '@/store/ui.ts'
 import logger from '@/utils/logger.js'
+import { getDefaultEndDateForNewEvent, getDefaultStartDateForNewEvent } from '@/utils/router.js'
 
 import '@/styles/editor.scss'
 
@@ -21,12 +23,19 @@ const emit = defineEmits<{
 }>()
 
 const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
+const uiStore = useUiStore()
 
 /** Whether all stores the editor needs are set up */
 const isBootstrapped = ref(false)
 
 /** The editor is only rendered once it created the event to edit */
 const isEditorVisible = computed(() => Boolean(calendarObjectInstanceStore.calendarObjectInstance))
+
+watch(() => uiStore.isEditorOpen, (isOpen) => {
+	if (!isOpen) {
+		emit('close')
+	}
+})
 
 onMounted(async () => {
 	try {
@@ -36,15 +45,21 @@ onMounted(async () => {
 		logger.error('Failed to set up the event editor', { error })
 		showError(t('calendar', 'Could not open the event editor'))
 		emit('close')
+		return
 	}
+
+	uiStore.setHost('dialog')
+	uiStore.openEditor({
+		mode: 'new',
+		allDay: false,
+		start: parseInt(getDefaultStartDateForNewEvent(), 10),
+		end: parseInt(getDefaultEndDateForNewEvent(), 10),
+	})
 })
 </script>
 
 <template>
-	<EditFull
-		v-if="isBootstrapped"
-		isDialog
-		@close="emit('close')" />
+	<EditorController v-if="isBootstrapped" />
 	<NcModal
 		v-if="!isEditorVisible"
 		size="full"
