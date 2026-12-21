@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2020 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { markRaw } from 'vue'
 import { getDateFromDateTimeValue } from '@/utils/date.js'
 import { getWeekDayFromDate } from '@/utils/recurrence.js'

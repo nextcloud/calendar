@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { createPlugin } from '@fullcalendar/core'
 import { NamedTimeZoneImpl } from '@fullcalendar/core/internal'
 import getTimezoneManager from '@/services/timezoneDataProviderService.js'
