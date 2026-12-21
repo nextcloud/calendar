@@ -350,42 +350,6 @@ describe('store/calendarObjectInstance edit modes', () => {
 		})
 	})
 
-	describe('finishEdit', () => {
-		it('views the saved recurrence-exception after saving the occurrence mode', async () => {
-			const { store } = openOccurrence(SECOND_OCCURRENCE)
-			store.beginEdit({ mode: 'occurrence', ...notAttendee })
-			store.calendarObjectInstance.eventComponent.title = 'Edited occurrence'
-			await store.saveCalendarObjectInstance({ calendarId: 'personal' })
-
-			expect(store.finishEdit()).toBe(true)
-
-			expect(store.editMode).toBeNull()
-			expect(store.selectedInstance.isRecurrenceException()).toBe(true)
-			expect(store.calendarObjectInstance.eventComponent).toBe(store.selectedInstance)
-		})
-
-		it('views the selected occurrence again after saving the series mode', async () => {
-			const { store } = openOccurrence(SECOND_OCCURRENCE)
-			store.beginEdit({ mode: 'series', ...notAttendee })
-			store.calendarObjectInstance.eventComponent.title = 'Edited series'
-			await store.saveCalendarObjectInstance({ calendarId: 'personal' })
-
-			expect(store.finishEdit()).toBe(true)
-
-			expect(store.calendarObjectInstance.eventComponent.startDate.unixTime).toBe(SECOND_OCCURRENCE)
-			expect(store.calendarObjectInstance.eventComponent.title).toBe('Edited series')
-		})
-
-		it('reports when the selected occurrence no longer exists after splitting the series', async () => {
-			const { store } = openOccurrence(SECOND_OCCURRENCE)
-			store.beginEdit({ mode: 'future', ...notAttendee })
-			store.calendarObjectInstance.eventComponent.title = 'New series'
-			await store.saveCalendarObjectInstance({ calendarId: 'personal' })
-
-			expect(store.finishEdit()).toBe(false)
-		})
-	})
-
 	describe('getCalendarObjectInstanceByObjectIdAndRecurrenceId', () => {
 		it('keeps the edit mode and changes when the same occurrence opens in the full editor', async () => {
 			const { store, calendarObject } = renameSeriesWithoutSaving()

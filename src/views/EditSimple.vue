@@ -253,7 +253,7 @@
 								v-if="!isReadOnlyOrViewing"
 								variant="primary"
 								:disabled="isSaving"
-								@click="saveAndView">
+								@click="saveAndLeave">
 								<template #icon>
 									<CheckIcon :size="20" />
 								</template>
@@ -821,37 +821,6 @@ export default {
 			setTimeout(() => {
 				this.popoverReady = true
 			}, 25)
-		},
-
-		/**
-		 * Save changes and leave when creating a new event or return to viewing mode when editing
-		 * an existing event. Stay in editing mode if an error occurrs or saving was cancelled.
-		 *
-		 * @return {Promise<void>}
-		 */
-		async saveAndView() {
-			// Transitioning from new to edit routes is not implemented for now
-			if (this.isNew) {
-				await this.saveAndLeave()
-				return
-			}
-
-			try {
-				if (!(await this.save())) {
-					return
-				}
-			} catch (error) {
-				logger.error('Failed to save event, staying in edit mode', { error })
-				return
-			}
-
-			this.requiresActionOnRouteLeave = false
-			// The occurrence is gone e.g. after splitting the series or moving its dates
-			if (!this.calendarObjectInstanceStore.finishEdit()) {
-				this.closeEditor()
-				return
-			}
-			this.isViewing = true
 		},
 
 		/**

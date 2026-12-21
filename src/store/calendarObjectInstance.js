@@ -1527,27 +1527,6 @@ export default defineStore('calendarObjectInstance', {
 		},
 
 		/**
-		 * Returns to viewing the selected occurrence after its changes were saved
-		 *
-		 * @return {boolean} false if the selected occurrence no longer exists
-		 */
-		finishEdit() {
-			const recurrenceIdDate = new Date(this.existingEvent.recurrenceId * 1000)
-			const eventComponent = getObjectAtRecurrenceId(this.calendarObject, recurrenceIdDate)
-			if (eventComponent === null) {
-				return false
-			}
-
-			this.setCalendarObjectInstanceForExistingEvent({
-				calendarObject: this.calendarObject,
-				calendarObjectInstance: mapEventComponentToEventObject(eventComponent),
-				objectId: this.existingEvent.objectId,
-				recurrenceId: this.existingEvent.recurrenceId,
-			})
-			return true
-		},
-
-		/**
 		 * Returns the recurrence-exceptions that saving the series would remove,
 		 * because the edited recurrence rules no longer generate their recurrence-id
 		 *
