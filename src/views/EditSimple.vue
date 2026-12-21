@@ -28,7 +28,7 @@
 				pointerEvents: popoverReady ? 'auto' : 'none',
 				visibility: popoverReady ? 'visible' : 'hidden',
 			}">
-			<div class="event-popover__inner edit-simple">
+			<div ref="editor" class="event-popover__inner edit-simple">
 				<template v-if="isLoading && !isSaving">
 					<div class="event-popover__loading">
 						<div class="icon icon-loading event-popover__loading-icon" />
