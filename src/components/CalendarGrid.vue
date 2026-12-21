@@ -124,6 +124,8 @@ export default {
 				initialView: this.$route?.params.view ?? 'dayGridMonth',
 				// Data
 				eventSources: this.eventSources,
+				// Events without a calendar, such as the selection of a new event, use the color of the calendar new events are created in
+				eventColor: this.calendarsStore.sortedCalendars[0]?.color,
 				// Plugins
 				plugins: this.plugins,
 				// Interaction
