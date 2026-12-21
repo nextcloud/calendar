@@ -384,6 +384,7 @@ OC.L10N.register(
     "Start date" : "Data d'inici",
     "Start time" : "Hora d'inici",
     "To" : "A",
+    "End date" : "Data de finalització",
     "Repeat" : "Repeteix",
     "never" : "mai",
     "on date" : "el dia",
