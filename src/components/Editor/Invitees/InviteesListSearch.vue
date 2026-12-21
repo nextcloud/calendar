@@ -18,6 +18,9 @@
 		label="dropdownName"
 		@search="findAttendees"
 		@option:selected="addAttendee">
+		<template v-if="isInvalidEmail" #no-options>
+			{{ $t('calendar', 'This is not a valid email address') }}
+		</template>
 		<template #option="option">
 			<div class="invitees-search-list-item">
 				<!-- We need to specify a unique key here for the avatar to be reactive. -->
@@ -99,6 +102,7 @@ export default {
 			isLoading: false,
 			inputGiven: false,
 			matches: [],
+			isInvalidEmail: false,
 			isCirclesEnabled,
 		}
 	},
@@ -119,9 +123,11 @@ export default {
 			return true
 		},
 
-		findAttendees: debounce(async function(query) {
+		findAttendees: debounce(async function(rawQuery) {
 			this.isLoading = true
+			this.isInvalidEmail = false
 			const matches = []
+			const query = removeMailtoPrefix(rawQuery.trim()).replace(/^<(.*)>$/, '$1')
 
 			if (query.length > 0) {
 				const promises = [
@@ -141,7 +147,8 @@ export default {
 				// Source of the Regex: https://stackoverflow.com/a/46181
 				// eslint-disable-next-line
 				const emailRegex = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
-				if (emailRegex.test(query)) {
+				const isEmail = emailRegex.test(query)
+				if (isEmail) {
 					const alreadyInList = matches.find((attendee) => attendee.email.toLowerCase() === query.toLowerCase())
 					if (!alreadyInList) {
 						matches.unshift({
@@ -157,6 +164,8 @@ export default {
 						})
 					}
 				}
+
+				this.isInvalidEmail = matches.length === 0 && query.includes('@') && !isEmail
 
 				// Generate a unique id for every result to make the avatar components reactive
 				for (const match of matches) {
