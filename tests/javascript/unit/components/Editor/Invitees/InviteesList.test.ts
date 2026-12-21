@@ -6,6 +6,7 @@
 import type { Attendee } from '@/types/editor/invitees.ts'
 
 import { showError } from '@nextcloud/dialogs'
+import { NcActionButton, NcActionLink } from '@nextcloud/vue'
 import { shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import InviteesList from '@/components/Editor/Invitees/InviteesList.vue'
@@ -40,6 +41,11 @@ describe('components/Editor/Invitees/InviteesList', () => {
 				calendar: { owner: owner.url },
 				showHeader: true,
 				...props,
+			},
+			global: {
+				stubs: {
+					NcActions: { template: '<div><slot /></div>' },
+				},
 			},
 		})
 	}
@@ -179,7 +185,7 @@ describe('components/Editor/Invitees/InviteesList', () => {
 		Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 		const wrapper = mountList([getAttendee('alice@example.com', { commonName: 'Alice', participationStatus: 'ACCEPTED' })])
 
-		await wrapper.findAll('.invitees-list__header__title > *').at(-1)!.trigger('click')
+		await wrapper.getComponent(NcActionButton).vm.$emit('click')
 
 		expect(writeText).toHaveBeenCalledWith('Name\tEmail\tStatus\tRole\nAlice\talice@example.com\tAccepted\tRequired participant')
 	})
@@ -188,9 +194,28 @@ describe('components/Editor/Invitees/InviteesList', () => {
 		Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) }, configurable: true })
 		const wrapper = mountList([getAttendee('alice@example.com')])
 
-		await wrapper.findAll('.invitees-list__header__title > *').at(-1)!.trigger('click')
+		await wrapper.getComponent(NcActionButton).vm.$emit('click')
 		await new Promise((resolve) => setTimeout(resolve))
 
 		expect(showError).toHaveBeenCalledWith('Failed to copy attendees to clipboard')
+	})
+
+	it('offers to email all attendees with an email address', () => {
+		const wrapper = mountList([getAttendee('alice@example.com'), getAttendee('bob@example.com')])
+
+		expect(wrapper.getComponent(NcActionLink).attributes('href')).toBe('mailto:alice@example.com,bob@example.com')
+	})
+
+	it('offers to copy but not to email attendees without an email address', () => {
+		const wrapper = mountList([getAttendee('alice@example.com', { commonName: 'Alice', uri: '' })])
+
+		expect(wrapper.findComponent(NcActionLink).exists()).toBe(false)
+		expect(wrapper.findComponent(NcActionButton).exists()).toBe(true)
+	})
+
+	it('hides the attendee actions without attendees', () => {
+		const wrapper = mountList([])
+
+		expect(wrapper.findComponent(NcActionButton).exists()).toBe(false)
 	})
 })

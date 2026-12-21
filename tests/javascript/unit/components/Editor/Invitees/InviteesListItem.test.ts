@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { NcActionButton, NcActionRadio } from '@nextcloud/vue'
+import { NcActionButton, NcActionLink, NcActionRadio } from '@nextcloud/vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
@@ -11,10 +11,23 @@ import InviteesListItem from '@/components/Editor/Invitees/InviteesListItem.vue'
 import { getAttendee } from './fixtures.ts'
 import { getAttendeeDetails } from '@/services/attendeeDetails.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import { copyAttendeeToClipboard } from '@/utils/clipboard.ts'
 
 vi.mock('@/services/attendeeDetails.js', () => ({
 	getAttendeeDetails: vi.fn(),
 }))
+
+vi.mock('@/utils/clipboard.ts', () => ({
+	copyAttendeeToClipboard: vi.fn(),
+}))
+
+/**
+ * @param wrapper The mounted item
+ * @param text Label of the action
+ */
+function actionButton(wrapper: ReturnType<typeof mount>, text: string) {
+	return wrapper.findAllComponents(NcActionButton).find((button) => button.text() === text)!
+}
 
 describe('components/Editor/Invitees/InviteesListItem', () => {
 	let store: ReturnType<typeof useCalendarObjectInstanceStore>
@@ -86,16 +99,26 @@ describe('components/Editor/Invitees/InviteesListItem', () => {
 		const wrapper = mountItem({ members: [member] })
 		const memberItem = wrapper.findAllComponents(InviteesListItem).find((item) => item.props('attendee') === member)!
 
-		wrapper.findAllComponents(NcActionButton)[0].vm.$emit('click')
-		memberItem.findComponent(NcActionButton).vm.$emit('click')
+		actionButton(wrapper, 'Remove attendee').vm.$emit('click')
+		actionButton(memberItem, 'Remove attendee').vm.$emit('click')
 
 		expect(wrapper.emitted<[{ uri: string }]>('removeAttendee')!.map(([attendee]) => attendee.uri)).toEqual(['mailto:alice@example.com', 'mailto:bob@example.com'])
 	})
 
-	it('offers no actions to attendees who are not the organizer', () => {
+	it('offers to email and copy the attendee', () => {
+		const wrapper = mountItem()
+
+		actionButton(wrapper, 'Copy name and email address').vm.$emit('click')
+
+		expect(wrapper.getComponent(NcActionLink).props('href')).toBe('mailto:alice@example.com')
+		expect(copyAttendeeToClipboard).toHaveBeenCalledWith('Alice', 'alice@example.com')
+	})
+
+	it('offers only contact actions to attendees who are not the organizer', () => {
 		const wrapper = mountItem({ isViewedByOrganizer: false })
 
-		expect(wrapper.findAllComponents(NcActionButton)).toHaveLength(0)
+		expect(wrapper.findAllComponents(NcActionButton).map((button) => button.text())).toEqual(['Copy name and email address'])
+		expect(wrapper.findAllComponents(NcActionRadio)).toHaveLength(0)
 	})
 
 	it('names groups with their member count', () => {

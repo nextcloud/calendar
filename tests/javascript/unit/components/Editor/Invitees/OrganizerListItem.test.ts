@@ -3,10 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { NcActionButton } from '@nextcloud/vue'
+import { NcActionButton, NcActionLink } from '@nextcloud/vue'
 import { mount } from '@vue/test-utils'
 import OrganizerListItem from '@/components/Editor/Invitees/OrganizerListItem.vue'
 import { getAttendee } from './fixtures.ts'
+import { copyAttendeeToClipboard } from '@/utils/clipboard.ts'
+
+vi.mock('@/utils/clipboard.ts', () => ({
+	copyAttendeeToClipboard: vi.fn(),
+}))
 
 const me = { id: 'me', label: 'Me', address: 'me@example.com' }
 const owner = { id: 'owner', label: 'Owner', address: 'owner@example.com' }
@@ -39,14 +44,15 @@ describe('components/Editor/Invitees/OrganizerListItem', () => {
 		const wrapper = mountItem()
 
 		expect(wrapper.findAllComponents(NcActionButton).map((button) => button.text())).toEqual([
+			'Copy name and email address',
 			'Make Owner the organizer',
 			'Make Owner the organizer and attend',
 		])
 	})
 
 	it.each([
-		[0, false],
-		[1, true],
+		[1, false],
+		[2, true],
 	])('emits changeOrganizer for action %i (attend: %s)', (index, attend) => {
 		const wrapper = mountItem()
 
@@ -58,10 +64,19 @@ describe('components/Editor/Invitees/OrganizerListItem', () => {
 	it.each([
 		[{ isReadOnly: true }],
 		[{ isSharedWithMe: false }],
-	])('offers no actions for %o', (props) => {
+	])('offers only contact actions for %o', (props) => {
 		const wrapper = mountItem(props)
 
-		expect(wrapper.findAllComponents(NcActionButton)).toHaveLength(0)
+		expect(wrapper.findAllComponents(NcActionButton).map((button) => button.text())).toEqual(['Copy name and email address'])
+	})
+
+	it('offers to email and copy the organizer', () => {
+		const wrapper = mountItem()
+
+		wrapper.findAllComponents(NcActionButton)[0].vm.$emit('click')
+
+		expect(wrapper.getComponent(NcActionLink).props('href')).toBe('mailto:me@example.com')
+		expect(copyAttendeeToClipboard).toHaveBeenCalledWith('Me', 'me@example.com')
 	})
 
 	it('falls back to the address without mailto prefix as name', () => {
