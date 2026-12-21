@@ -543,7 +543,7 @@ export default {
 
 	mounted() {
 		this.hotKeysRegister = [
-			useHotKey('Escape', () => this.keyboardCloseEditor(), { allowInModal: true }),
+			useHotKey('Escape', (event) => this.keyboardCloseEditor(event), { allowInModal: true }),
 		]
 
 		// The other shortcuts belong to the page a widget is embedded in
@@ -693,9 +693,17 @@ export default {
 				this.closeEditor()
 			}
 		},
-		keyboardCloseEditor() {
+		/**
+		 * @param {KeyboardEvent} event The Escape key event
+		 */
+		keyboardCloseEditor(event) {
 			// Escape belongs to an open dialog
 			if (useDialog().dialogCurrent.value) {
+				return
+			}
+			// Escape belongs to a modal opened on top of the editor, e.g. "Find a time"
+			const modal = event.target.closest('[aria-modal="true"]')
+			if (modal && !modal.contains(this.$refs.editor)) {
 				return
 			}
 			this.cancel(false)

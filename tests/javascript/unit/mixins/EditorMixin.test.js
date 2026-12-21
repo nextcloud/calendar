@@ -451,11 +451,47 @@ describe('mixins/EditorMixin test suite', () => {
 	})
 
 	describe('keyboardCloseEditor', () => {
+		/**
+		 * Renders the editor and a modal opened from it as two aria-modal dialogs
+		 */
+		function dialogs() {
+			document.body.innerHTML = `
+				<div role="dialog" aria-modal="true"><div id="editor"><button id="in-editor"></button></div></div>
+				<div role="dialog" aria-modal="true"><button id="in-modal"></button></div>`
+			return {
+				editor: document.getElementById('editor'),
+				inEditor: document.getElementById('in-editor'),
+				inModal: document.getElementById('in-modal'),
+			}
+		}
+
+		afterEach(() => {
+			document.body.innerHTML = ''
+		})
+
 		it('cancels the editor', () => {
 			const cancel = vi.fn()
-			EditorMixin.methods.keyboardCloseEditor.call({ cancel })
+			EditorMixin.methods.keyboardCloseEditor.call({ cancel, $refs: {} }, { target: document.body })
 
 			expect(cancel).toHaveBeenCalledWith(false)
+		})
+
+		it('cancels the editor when Escape is pressed inside it', () => {
+			const { editor, inEditor } = dialogs()
+			const cancel = vi.fn()
+
+			EditorMixin.methods.keyboardCloseEditor.call({ cancel, $refs: { editor } }, { target: inEditor })
+
+			expect(cancel).toHaveBeenCalledWith(false)
+		})
+
+		it('leaves Escape to a modal opened on top of the editor', () => {
+			const { editor, inModal } = dialogs()
+			const cancel = vi.fn()
+
+			EditorMixin.methods.keyboardCloseEditor.call({ cancel, $refs: { editor } }, { target: inModal })
+
+			expect(cancel).not.toHaveBeenCalled()
 		})
 
 		it('leaves Escape to an open dialog', async () => {
@@ -463,7 +499,7 @@ describe('mixins/EditorMixin test suite', () => {
 			const answer = dialog({ name: 'Discard changes?', message: '', actions: [] })
 			const cancel = vi.fn()
 
-			EditorMixin.methods.keyboardCloseEditor.call({ cancel })
+			EditorMixin.methods.keyboardCloseEditor.call({ cancel, $refs: {} }, { target: document.body })
 
 			expect(cancel).not.toHaveBeenCalled()
 			answerDialog()

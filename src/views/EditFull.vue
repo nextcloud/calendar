@@ -18,7 +18,7 @@
 				<Close :size="20" />
 			</template>
 		</NcButton>
-		<div class="app-full" :class="[{ 'app-full-readonly': isViewedByOrganizer === false }]">
+		<div ref="editor" class="app-full" :class="[{ 'app-full-readonly': isViewedByOrganizer === false }]">
 			<template v-if="isLoading">
 				<div class="app-full__loading-indicator">
 					<div class="icon icon-loading app-full-tab-loading-indicator__icon" />
