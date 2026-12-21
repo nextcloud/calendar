@@ -387,18 +387,20 @@ describe('store/calendarObjectInstance edit modes', () => {
 	})
 
 	describe('getCalendarObjectInstanceByObjectIdAndRecurrenceId', () => {
-		it('opens the same occurrence again after its editor was left in an edit mode', async () => {
-			const { store, calendarObject } = openOccurrence(SECOND_OCCURRENCE)
-			store.beginEdit({ mode: 'occurrence', ...notAttendee })
-			vi.spyOn(useCalendarsStore(), 'getEventByObjectId').mockResolvedValue(calendarObject)
+		it('keeps the edit mode and changes when the same occurrence opens in the full editor', async () => {
+			const { store, calendarObject } = renameSeriesWithoutSaving()
+			const eventComponent = store.calendarObjectInstance.eventComponent
+			const getEventByObjectId = vi.spyOn(useCalendarsStore(), 'getEventByObjectId')
 
 			await store.getCalendarObjectInstanceByObjectIdAndRecurrenceId({
 				objectId: calendarObject.id,
 				recurrenceId: SECOND_OCCURRENCE,
 			})
 
-			expect(store.editMode).toBeNull()
-			expect(() => store.beginEdit({ mode: 'occurrence', ...notAttendee })).not.toThrow()
+			expect(getEventByObjectId).not.toHaveBeenCalled()
+			expect(store.editMode).toBe('series')
+			expect(store.calendarObjectInstance.eventComponent).toBe(eventComponent)
+			expect(eventComponent.title).toBe('Unsaved title')
 		})
 
 		it('keeps the open occurrence while no edit mode was chosen', async () => {

@@ -1304,10 +1304,13 @@ export default {
 
 		try {
 			if ((from.name !== 'NewPopoverView' || to.name !== 'EditPopoverView')
-				&& (from.name !== 'NewPopoverView' || to.name !== 'EditFullView')
-				&& !(await this.save())) {
-				next(false)
-				return
+				&& (from.name !== 'NewPopoverView' || to.name !== 'EditFullView')) {
+				if (!(await this.save())) {
+					next(false)
+					return
+				}
+				// The edit ends with leaving the editor, so the next one starts without an edit mode
+				this.calendarObjectInstanceStore.resetCalendarObjectInstanceObjectIdAndRecurrenceId()
 			}
 			next()
 		} catch (error) {

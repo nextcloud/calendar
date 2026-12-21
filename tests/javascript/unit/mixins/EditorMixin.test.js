@@ -657,4 +657,54 @@ describe('mixins/EditorMixin test suite', () => {
 			expect(vm.keyboardCloseEditor).toHaveBeenCalledTimes(1)
 		})
 	})
+
+	describe('beforeRouteLeave', () => {
+		/**
+		 * @param {object} overrides Properties to override
+		 * @return {object} The component instance
+		 */
+		function setUpVm(overrides = {}) {
+			return {
+				requiresActionOnRouteLeave: true,
+				save: vi.fn().mockResolvedValue(true),
+				calendarObjectInstanceStore: { resetCalendarObjectInstanceObjectIdAndRecurrenceId: vi.fn() },
+				...overrides,
+			}
+		}
+
+		const from = { name: 'EditPopoverView' }
+		const to = { name: 'CalendarView' }
+
+		it('saves and ends the edit when leaving the editor', async () => {
+			const vm = setUpVm()
+			const next = vi.fn()
+
+			await EditorMixin.beforeRouteLeave.call(vm, to, from, next)
+
+			expect(vm.save).toHaveBeenCalled()
+			expect(vm.calendarObjectInstanceStore.resetCalendarObjectInstanceObjectIdAndRecurrenceId).toHaveBeenCalled()
+			expect(next).toHaveBeenCalledWith()
+		})
+
+		it('stays in the editor with its edit when saving was cancelled', async () => {
+			const vm = setUpVm({ save: vi.fn().mockResolvedValue(false) })
+			const next = vi.fn()
+
+			await EditorMixin.beforeRouteLeave.call(vm, to, from, next)
+
+			expect(vm.calendarObjectInstanceStore.resetCalendarObjectInstanceObjectIdAndRecurrenceId).not.toHaveBeenCalled()
+			expect(next).toHaveBeenCalledWith(false)
+		})
+
+		it('hands the edit over without saving when opening more details', async () => {
+			const vm = setUpVm({ requiresActionOnRouteLeave: false })
+			const next = vi.fn()
+
+			await EditorMixin.beforeRouteLeave.call(vm, { name: 'EditFullView' }, from, next)
+
+			expect(vm.save).not.toHaveBeenCalled()
+			expect(vm.calendarObjectInstanceStore.resetCalendarObjectInstanceObjectIdAndRecurrenceId).not.toHaveBeenCalled()
+			expect(next).toHaveBeenCalledWith()
+		})
+	})
 })
