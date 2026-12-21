@@ -179,4 +179,32 @@ describe('views/EditSimple', () => {
 
 		wrapper.unmount()
 	})
+
+	describe('startEditing', () => {
+		it('chooses the mode before switching to editing mode', () => {
+			const vm = {
+				isViewing: true,
+				requiresActionOnRouteLeave: false,
+				beginEdit: vi.fn(),
+			}
+
+			EditSimple.methods.startEditing.call(vm, 'future')
+
+			expect(vm.beginEdit).toHaveBeenCalledWith('future')
+			expect(vm.isViewing).toBe(false)
+			expect(vm.requiresActionOnRouteLeave).toBe(true)
+		})
+
+		it('stays in viewing mode when the mode is refused', () => {
+			const vm = {
+				isViewing: true,
+				beginEdit: vi.fn(() => {
+					throw new Error('Not allowed')
+				}),
+			}
+
+			expect(() => EditSimple.methods.startEditing.call(vm, 'future')).toThrow()
+			expect(vm.isViewing).toBe(true)
+		})
+	})
 })
