@@ -18,6 +18,7 @@
 <script>
 import moment from '@nextcloud/moment'
 import { NcButton } from '@nextcloud/vue'
+import { useToday } from '@/composables/useToday.ts'
 
 export default {
 	name: 'EmbedHeaderTodayButton',
@@ -25,9 +26,15 @@ export default {
 		NcButton,
 	},
 
+	setup() {
+		return {
+			todayDate: useToday(),
+		}
+	},
+
 	computed: {
 		title() {
-			return moment().format('ll')
+			return moment(this.todayDate).format('ll')
 		},
 	},
 

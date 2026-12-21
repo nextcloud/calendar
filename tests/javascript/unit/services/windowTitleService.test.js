@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { createPinia, setActivePinia } from 'pinia'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import dateRangeFormat from '@/filters/dateRangeFormat.js'
 import windowTitleService from '@/services/windowTitleService.js'
 import useSettingsStore from '@/store/settings.js'
@@ -11,6 +11,9 @@ import { getDateFromFirstdayParam } from '@/utils/date.js'
 
 vi.mock('@/filters/dateRangeFormat.js')
 vi.mock('@/utils/date.js')
+
+let today
+vi.mock('@/composables/useToday.ts', () => ({ useToday: () => today }))
 
 describe('services/windowTitleService', () => {
 	beforeEach(() => {
@@ -21,6 +24,7 @@ describe('services/windowTitleService', () => {
 		document.title = 'Standard Nextcloud title'
 
 		setActivePinia(createPinia())
+		today = ref('2026-12-21')
 	})
 
 	it('should update the title on route changes', () => {
@@ -143,5 +147,54 @@ describe('services/windowTitleService', () => {
 
 		expect(getDateFromFirstdayParam).toHaveBeenCalledTimes(1)
 		expect(getDateFromFirstdayParam).toHaveBeenNthCalledWith(1, 'first-day-param-of-current-route')
+	})
+
+	it('should update the title when the date rolls over while today is shown', async () => {
+		const settingsStore = useSettingsStore()
+		settingsStore.momentLocale = 'momentLocaleLoadedFromState'
+
+		const router = {
+			beforeEach: vi.fn(),
+			currentRoute: ref({
+				params: {
+					firstDay: 'now',
+					view: 'view-param-of-current-route',
+				},
+			}),
+		}
+
+		dateRangeFormat
+			.mockReturnValueOnce('formatted date range')
+		getDateFromFirstdayParam
+			.mockReturnValueOnce('processed first-day-param')
+
+		windowTitleService(router)
+
+		today.value = '2026-12-22'
+		await nextTick()
+
+		expect(document.title).toEqual('formatted date range - Standard Nextcloud title')
+		expect(getDateFromFirstdayParam).toHaveBeenNthCalledWith(1, 'now')
+		expect(dateRangeFormat).toHaveBeenNthCalledWith(1, 'processed first-day-param', 'view-param-of-current-route', 'momentLocaleLoadedFromState')
+	})
+
+	it('should not update the title when the date rolls over while another day is shown', async () => {
+		const router = {
+			beforeEach: vi.fn(),
+			currentRoute: ref({
+				params: {
+					firstDay: '2026-11-03',
+					view: 'view-param-of-current-route',
+				},
+			}),
+		}
+
+		windowTitleService(router)
+
+		today.value = '2026-12-22'
+		await nextTick()
+
+		expect(document.title).toEqual('Standard Nextcloud title')
+		expect(dateRangeFormat).toHaveBeenCalledTimes(0)
 	})
 })

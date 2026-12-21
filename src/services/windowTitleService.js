@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import { watch } from 'vue'
+import { useToday } from '@/composables/useToday.ts'
 import dateRangeFormat from '@/filters/dateRangeFormat.js'
 import useSettingsStore from '@/store/settings.js'
 import { getDateFromFirstdayParam } from '@/utils/date.js'
@@ -70,6 +72,23 @@ export default function(router) {
 		const date = getDateFromFirstdayParam(currentRoute.params.firstDay)
 		const view = currentRoute.params.view
 		const { locale } = args[0] // JavaScript, I love it ...
+
+		updateTitle(date, view, locale)
+	})
+
+	/**
+	 * This listens to the date rolling over and
+	 * updates the title when today is shown.
+	 */
+	watch(useToday(), () => {
+		const currentRoute = router.currentRoute.value
+		if (currentRoute?.params?.firstDay !== 'now') {
+			return
+		}
+
+		const date = getDateFromFirstdayParam('now')
+		const view = currentRoute.params.view
+		const locale = settingsStore.momentLocale
 
 		updateTitle(date, view, locale)
 	})
