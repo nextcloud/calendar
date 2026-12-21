@@ -4,7 +4,8 @@
 -->
 
 <template>
-	<div>
+	<!-- With a background image, NcContent has a backdrop-filter: fixed elements inside are placed relative to it and cut off by its overflow -->
+	<Teleport to="body">
 		<div
 			v-if="showPopover && !isViewing"
 			class="modal-mask"
@@ -270,7 +271,7 @@
 				</template>
 			</div>
 		</div>
-	</div>
+	</Teleport>
 </template>
 
 <script>
@@ -455,10 +456,6 @@ export default {
 			if (!newVal) {
 				this.popoverReady = false
 				this.focusOnReady = true
-			} else {
-				this.$nextTick(() => {
-					this.ensureElInDom()
-				})
 			}
 		},
 
@@ -517,9 +514,6 @@ export default {
 	},
 
 	async mounted() {
-		this.$nextTick(() => {
-			this.ensureElInDom()
-		})
 		if (this.isWidget) {
 			const objectId = this.widgetEventDetails.object
 			const recurrenceId = this.widgetEventDetails.recurrenceId
@@ -534,7 +528,7 @@ export default {
 			this.repositionPopover()
 
 			// Set up ResizeObserver to check if popover went out of bounds when content changes
-			const popoverEl = this.$el.querySelector('.event-popover')
+			const popoverEl = this.$refs.popover
 			if (popoverEl && 'ResizeObserver' in window) {
 				this.popoverResizeObserver = new ResizeObserver(() => {
 					// Debounce the resize events
@@ -547,10 +541,6 @@ export default {
 				this.popoverResizeObserver.observe(popoverEl)
 			}
 		})
-	},
-
-	updated() {
-		this.ensureElInDom()
 	},
 
 	beforeUnmount() {
@@ -571,21 +561,6 @@ export default {
 	},
 
 	methods: {
-		ensureElInDom() {
-			if (!this.$el) {
-				return
-			}
-			// Append directly to document.body so that position:fixed works relative
-			// to the viewport. NcContent can have backdrop-filter applied (when a
-			// background image is set), which turns it into a containing block for
-			// fixed descendants and clips them via overflow:hidden — cutting off the
-			// footer / save-button row.
-			if (this.$el.parentElement === document.body) {
-				return
-			}
-			document.body.appendChild(this.$el)
-		},
-
 		handleResize() {
 			// Debounce resize events
 			if (this.resizeTimeout) {
@@ -683,17 +658,8 @@ export default {
 		 */
 		calculateAndApplyPosition(targetElement) {
 			const SPACING = 16
-			// In Vue 3, this.$el might be a comment node, so we need to check if querySelector exists
-			let existingPopover
-			if (this.$el && typeof this.$el.querySelector === 'function') {
-				existingPopover = this.$el.querySelector('.event-popover')
-			} else {
-				// Fallback: search in the document
-				existingPopover = document.querySelector('.event-popover')
-			}
-
-			const innerEl = this.$el?.querySelector?.('.event-popover__inner.edit-simple')
-				?? document.querySelector('.event-popover__inner.edit-simple')
+			const existingPopover = this.$refs.popover
+			const innerEl = existingPopover?.querySelector('.event-popover__inner.edit-simple')
 
 			// When repositioning while hidden, clear any stale maxHeight constraints so
 			// offsetHeight reflects the natural content height, not a previous estimate.
