@@ -1,4 +1,4 @@
-/*
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -32,7 +32,7 @@ const transpilePackages = [
 	'yocto-queue',
 ]
 
-const shouldExcludeFromJsTranspile = (resourcePath) => {
+function shouldExcludeFromJsTranspile(resourcePath) {
 	if (!resourcePath.includes(`${path.sep}node_modules${path.sep}`)) {
 		return false
 	}

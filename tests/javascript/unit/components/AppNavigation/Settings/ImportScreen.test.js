@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { translatePlural } from '@nextcloud/l10n'
 import ImportScreen from '@/components/AppNavigation/Settings/ImportScreen.vue'
 

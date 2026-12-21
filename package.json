@@ -1,48 +1,51 @@
 {
   "name": "calendar",
-  "description": "A calendar app for Nextcloud. Easily sync events from various devices, share and edit them online.",
   "version": "6.8.0-dev.1",
+  "private": true,
+  "description": "A calendar app for Nextcloud. Easily sync events from various devices, share and edit them online.",
   "keywords": [
     "nextcloud",
     "calendars",
     "vevent",
     "caldav"
   ],
+  "homepage": "https://github.com/nextcloud/calendar",
   "bugs": {
     "url": "https://github.com/nextcloud/calendar/issues"
   },
   "repository": {
-    "url": "https://github.com/nextcloud/calendar",
-    "type": "git"
+    "type": "git",
+    "url": "https://github.com/nextcloud/calendar"
   },
-  "homepage": "https://github.com/nextcloud/calendar",
   "license": "agpl",
-  "private": true,
   "scripts": {
-    "build": "rspack build --env production",
-    "dev": "rspack build --env development",
-    "watch": "rspack build --env development --watch",
     "analyze": "RSDOCTOR=true rspack build --env production",
-    "stats": "rspack build --env production --json js/stats.json",
+    "build": "rspack build --env production",
+    "changelog": "conventional-changelog -p angular -n changelog.config.mjs -i CHANGELOG.md -s",
+    "changelog:full": "conventional-changelog -p angular -n changelog.config.mjs -i CHANGELOG.md -s -r 0",
+    "dev": "rspack build --env development",
     "lint": "eslint src tests/javascript/component tests/javascript/e2e",
     "lint:fix": "eslint src tests/javascript/component tests/javascript/e2e --fix",
+    "stats": "rspack build --env production --json js/stats.json",
     "stylelint": "stylelint \"css/*.css\" \"css/*.scss\" \"src/**/*.scss\" \"src/**/*.vue\"",
     "stylelint:fix": "stylelint \"css/*.css\" \"css/*.scss\" \"src/**/*.scss\" \"src/**/*.vue\" --fix",
     "test:component": "playwright test --config playwright-ct.config.mts",
     "test:component:ui": "playwright test --config playwright-ct.config.mts --ui",
     "test:component:ui:remote": "playwright test --config playwright-ct.config.mts --ui-host=0.0.0.0 --ui-port=13000",
     "test:component:update-snapshots": "playwright test --config playwright-ct.config.mts --update-snapshots",
-    "test:unit": "LANG=C vitest --run",
-    "test:unit:watch": "LANG=C vitest --watch",
-    "test:unit:coverage": "LANG=C vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:ui:remote": "playwright test --ui-host=0.0.0.0 --ui-port=13000",
     "test:e2e:update-snapshots": "playwright test --update-snapshots",
+    "test:unit": "LANG=C vitest --run",
+    "test:unit:coverage": "LANG=C vitest run --coverage",
+    "test:unit:watch": "LANG=C vitest --watch",
     "ts:check": "tsc --noEmit",
-    "changelog": "conventional-changelog -p angular -n changelog.config.mjs -i CHANGELOG.md -s",
-    "changelog:full": "conventional-changelog -p angular -n changelog.config.mjs -i CHANGELOG.md -s -r 0"
+    "watch": "rspack build --env development --watch"
   },
+  "browserslist": [
+    "extends @nextcloud/browserslist-config"
+  ],
   "dependencies": {
     "@fullcalendar/core": "6.1.22",
     "@fullcalendar/daygrid": "6.1.22",
@@ -86,16 +89,9 @@
     "vuedraggable": "^4.1.0",
     "webdav": "^5.12.0"
   },
-  "browserslist": [
-    "extends @nextcloud/browserslist-config"
-  ],
-  "engines": {
-    "node": "^24.0.0",
-    "npm": "^11.3.0"
-  },
   "devDependencies": {
     "@nextcloud/browserslist-config": "^3.1.2",
-    "@nextcloud/eslint-config": "^9.0.1",
+    "@nextcloud/eslint-config": "^9.1.0",
     "@nextcloud/stylelint-config": "^3.2.2",
     "@nextcloud/typings": "^1.10.0",
     "@playwright/test": "^1.66.1",
@@ -122,5 +118,9 @@
   },
   "optionalDependencies": {
     "fsevents": "^2.3.3"
+  },
+  "engines": {
+    "node": "^24.0.0",
+    "npm": "^11.3.0"
   }
 }

@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import eventSource from '@/fullcalendar/eventSources/eventSource.js'
 import { eventSourceFunction } from '@/fullcalendar/eventSources/eventSourceFunction.js'
 import getTimezoneManager from '@/services/timezoneDataProviderService.js'

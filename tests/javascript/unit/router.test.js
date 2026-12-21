@@ -1,10 +1,10 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { showError } from '@nextcloud/dialogs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import router from '@/router.js'
 
 vi.mock('@nextcloud/dialogs', () => ({
