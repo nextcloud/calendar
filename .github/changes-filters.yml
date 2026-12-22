@@ -1,31 +1,75 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: MIT
+
+# Sets of distinct files: each file belongs to at most one set.
+# The checks below combine them with YAML aliases.
+_file-sets:
+  - &workflows
+    - '.github/workflows/**'
+  - &php-runtime
+    - 'appinfo/**'
+    - 'lib/**'
+    - 'templates/**'
+  - &php-dependencies
+    - 'composer/**'
+    - 'composer.json'
+    - 'composer.lock'
+    - 'vendor/**'
+  - &php-tooling
+    - 'vendor-bin/**'
+    - '.php-cs-fixer.dist.php'
+    - 'psalm.xml'
+    - 'tests/psalm-baseline.xml'
+  - &php-tests
+    - 'tests/php/**'
+    - 'phpunit.integration.xml'
+    - 'phpunit.unit.xml'
+  - &js-runtime
+    - 'src/**'
+  - &js-dependencies
+    - 'package.json'
+    - 'package-lock.json'
+  - &js-build
+    - 'tsconfig.json'
+    - 'rspack.config.js'
+    - 'babel.config.js'
+  - &js-tests-unit
+    - 'tests/javascript/unit/**'
+    - '__mocks__/**'
+    - 'vitest.config.js'
+  - &js-tests-component
+    - 'tests/javascript/component/**'
+    - 'playwright-ct.config.mts'
+    - 'rspack-ct.config.mts'
+  - &js-tests-e2e
+    - 'tests/javascript/e2e/**'
+    - 'tests/apps/**'
+    - 'playwright.config.js'
+  - &assets
+    - 'css/**'
+    - 'img/**'
+
 backend:
-  - '.github/workflows/**'
-  - 'appinfo/**'
-  - 'lib/**'
-  - 'templates/**'
-  - 'tests/php/**'
-  - 'vendor/**'
-  - 'vendor-bin/**'
-  - 'composer/**'
-  - 'composer.json'
-  - 'composer.lock'
-  - 'phpunit.integration.xml'
-  - 'phpunit.unit.xml'
-  - '.php-cs-fixer.dist.php'
-  - 'psalm.xml'
-  - 'tests/psalm-baseline.xml'
+  - *workflows
+  - *php-runtime
+  - *php-dependencies
+  - *php-tooling
+  - *php-tests
+
 frontend:
-  - '.github/workflows/**'
-  - 'src/**'
-  - 'appinfo/info.xml'
-  - 'package.json'
-  - 'package-lock.json'
-  - 'tsconfig.json'
-  - 'tests/javascript/**'
-  - '**.js'
-  - '**.mjs'
-  - '**.ts'
-  - '**.mts'
-  - '**.vue'
+  - *workflows
+  - *js-runtime
+  - *js-dependencies
+  - *js-build
+  - *js-tests-unit
+  - *js-tests-component
+
+e2e:
+  - *php-runtime
+  - *php-dependencies
+  - *js-runtime
+  - *js-dependencies
+  - *js-build
+  - *assets
+  - *js-tests-e2e
+  - '.github/workflows/e2e-test.yml'
