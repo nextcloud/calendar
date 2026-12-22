@@ -2,8 +2,11 @@
  * SPDX-FileCopyrightText: 2019 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import { showError } from '@nextcloud/dialogs'
 import EditorMixin from '@/mixins/EditorMixin.js'
 import { ViewMode } from '@/utils/router.js'
+
+vi.mock('@nextcloud/dialogs', () => ({ showError: vi.fn(), showSuccess: vi.fn() }))
 
 describe('mixins/EditorMixin test suite', () => {
 	describe('viewMode', () => {
@@ -134,6 +137,23 @@ describe('mixins/EditorMixin test suite', () => {
 	})
 
 	describe('delete', () => {
+		it('does not delete without a calendar object', async () => {
+			const deleteCalendarObjectInstance = vi.fn()
+			const vm = {
+				calendarObject: null,
+				canDelete: vi.fn(),
+				calendarObjectInstanceStore: { deleteCalendarObjectInstance },
+				isLoading: false,
+			}
+
+			const result = await EditorMixin.methods.delete.call(vm, 'occurrence')
+
+			expect(result).toBe(false)
+			expect(vm.canDelete).not.toHaveBeenCalled()
+			expect(deleteCalendarObjectInstance).not.toHaveBeenCalled()
+			expect(vm.isLoading).toBe(false)
+		})
+
 		it('does not execute a disallowed deletion mode', async () => {
 			const deleteCalendarObjectInstance = vi.fn()
 			const vm = {
@@ -143,8 +163,9 @@ describe('mixins/EditorMixin test suite', () => {
 				isLoading: false,
 			}
 
-			await EditorMixin.methods.delete.call(vm, 'occurrence')
+			const result = await EditorMixin.methods.delete.call(vm, 'occurrence')
 
+			expect(result).toBe(false)
 			expect(deleteCalendarObjectInstance).not.toHaveBeenCalled()
 			expect(vm.isLoading).toBe(false)
 		})
@@ -158,8 +179,9 @@ describe('mixins/EditorMixin test suite', () => {
 				isLoading: false,
 			}
 
-			await EditorMixin.methods.delete.call(vm, 'series')
+			const result = await EditorMixin.methods.delete.call(vm, 'series')
 
+			expect(result).toBe(true)
 			expect(deleteCalendarObjectInstance).toHaveBeenCalledWith({ scope: 'series' })
 			expect(vm.isLoading).toBe(false)
 		})
@@ -462,6 +484,107 @@ describe('mixins/EditorMixin test suite', () => {
 			expect(vm.keyboardDeleteEvent).toHaveBeenCalledTimes(calls)
 			expect(vm.keyboardDuplicateEvent).toHaveBeenCalledTimes(calls)
 			expect(vm.keyboardCloseEditor).toHaveBeenCalledTimes(1)
+		})
+	})
+	describe('save conflict recovery', () => {
+		const createEditor = () => ({
+			calendarObject: { id: 'event-1', calendarId: 'calendar-1', existsOnServer: true },
+			calendarId: 'calendar-2',
+			calendarObjectInstance: { eventComponent: { markDirty: vi.fn() } },
+			calendarObjectInstanceStore: { saveCalendarObjectInstance: vi.fn().mockResolvedValue() },
+			canUpdate: vi.fn().mockReturnValue(true),
+			closeEditor: vi.fn(),
+			requiresActionOnRouteLeave: true,
+		})
+
+		beforeEach(() => {
+			vi.clearAllMocks()
+		})
+
+		it('shows the conflict and closes the editor on 412', async () => {
+			const vm = createEditor()
+			const error = { status: 412 }
+			const eventComponent = vm.calendarObjectInstance.eventComponent
+			vm.calendarObjectInstanceStore.saveCalendarObjectInstance.mockRejectedValue(error)
+			vm.closeEditor.mockImplementation(() => {
+				expect(vm.requiresActionOnRouteLeave).toBe(false)
+				expect(showError).toHaveBeenCalledExactlyOnceWith('Your changes could not be saved because the event changed or was deleted. Reopen it if available and try again.')
+				vm.calendarObjectInstance = null
+			})
+
+			await expect(EditorMixin.methods.save.call(vm)).rejects.toBe(error)
+
+			expect(vm.closeEditor).toHaveBeenCalledOnce()
+			expect(eventComponent.markDirty).not.toHaveBeenCalled()
+			expect(vm.isSaving).toBe(false)
+			expect(vm.isLoading).toBe(false)
+		})
+
+		it.each([403, 500, -1])('preserves save failures for status %s', async (status) => {
+			const vm = createEditor()
+			const error = { status }
+			vm.calendarObjectInstanceStore.saveCalendarObjectInstance.mockRejectedValue(error)
+
+			await expect(EditorMixin.methods.save.call(vm)).rejects.toBe(error)
+
+			expect(showError).toHaveBeenCalledExactlyOnceWith('Failed to save event')
+			expect(vm.calendarObjectInstance.eventComponent.markDirty).toHaveBeenCalledOnce()
+			expect(vm.closeEditor).not.toHaveBeenCalled()
+			expect(vm.isSaving).toBe(false)
+			expect(vm.isLoading).toBe(false)
+		})
+
+		it('does not run the saveAndLeave success path after a failed save', async () => {
+			const error = { status: 412 }
+			const vm = { save: vi.fn().mockRejectedValue(error), closeEditor: vi.fn(), requiresActionOnRouteLeave: true }
+
+			await expect(EditorMixin.methods.saveAndLeave.call(vm)).rejects.toBe(error)
+
+			expect(vm.closeEditor).not.toHaveBeenCalled()
+			expect(vm.requiresActionOnRouteLeave).toBe(true)
+		})
+
+		it.each(['beforeRouteUpdate', 'beforeRouteLeave'])('cancels %s when its automatic save rejects', async (guard) => {
+			const vm = { save: vi.fn().mockRejectedValue({ status: 412 }), resetState: vi.fn(), requiresActionOnRouteLeave: true }
+			const next = vi.fn()
+			const from = { name: 'EditPopoverView', params: { object: 'event-1' } }
+			const to = { name: 'EditPopoverView', params: { object: 'event-2' } }
+
+			await EditorMixin[guard].call(vm, to, from, next)
+
+			expect(next).toHaveBeenCalledExactlyOnceWith(false)
+			expect(vm.resetState).not.toHaveBeenCalled()
+		})
+	})
+
+	describe('deletion failure recovery', () => {
+		beforeEach(() => {
+			vi.clearAllMocks()
+		})
+
+		it('restores the editor after a failed deletion', async () => {
+			const vm = {
+				calendarObject: {},
+				canDelete: vi.fn().mockReturnValue(true),
+				calendarObjectInstanceStore: { deleteCalendarObjectInstance: vi.fn().mockRejectedValue({ status: 403 }) },
+				isLoading: false,
+			}
+
+			const result = await EditorMixin.methods.delete.call(vm, 'series')
+
+			expect(result).toBe(false)
+			expect(vm.isLoading).toBe(false)
+			expect(showError).toHaveBeenCalledExactlyOnceWith('Failed to delete event')
+		})
+
+		it.each([true, false])('closes the editor only after a successful deletion (%s)', async (result) => {
+			const vm = { delete: vi.fn().mockResolvedValue(result), closeEditor: vi.fn(), requiresActionOnRouteLeave: true }
+
+			await EditorMixin.methods.deleteAndLeave.call(vm, 'series')
+
+			expect(vm.delete).toHaveBeenCalledWith('series')
+			expect(vm.closeEditor).toHaveBeenCalledTimes(result ? 1 : 0)
+			expect(vm.requiresActionOnRouteLeave).toBe(!result)
 		})
 	})
 })
