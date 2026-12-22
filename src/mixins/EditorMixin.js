@@ -548,7 +548,8 @@ export default {
 			useHotKey(
 				(event) => this.isEditorEscape(event),
 				() => this.keyboardCloseEditor(),
-				{ allowInModal: true, allowInInput: this.closeOnEscapeInInput },
+				// A modal around the widget would close on the same Escape (until nextcloud-libraries/nextcloud-vue@64cff0ca3 is released)
+				{ allowInModal: true, allowInInput: this.closeOnEscapeInInput, stop: this.isWidget },
 			),
 		]
 
