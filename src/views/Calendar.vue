@@ -12,7 +12,7 @@
 			:isWidget="isWidget"
 			:url="url"
 			:isAuthenticatedUser="isAuthenticatedUser" />
-		<EmptyCalendar v-else />
+		<EmptyCalendar v-else isWidget isPublic />
 
 		<EditSimple v-if="showWidgetEventDetails" :isWidget="true" />
 		<CalendarDialog />
@@ -71,7 +71,7 @@
 					v-if="!showEmptyCalendarScreen"
 					ref="CalendarGrid"
 					:isAuthenticatedUser="isAuthenticatedUser" />
-				<EmptyCalendar v-else />
+				<EmptyCalendar v-else isPublic />
 			</div>
 		</AppContent>
 

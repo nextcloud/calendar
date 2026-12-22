@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Calendar\Reference;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
+use OCA\Calendar\Service\CalendarResolverService;
 use OCP\Calendar\ICalendar;
 use OCP\Calendar\ICalendarIsShared;
 use OCP\Calendar\ICreateFromString;
@@ -18,20 +19,32 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 
-interface SharingAwareCalendar extends ICalendar, ICalendarIsShared {
+interface SharingAwareCalendar extends ICreateFromString, ICalendarIsShared {
 }
 
 class ReferenceProviderTest extends TestCase {
+	private const CALENDAR_LINK = 'https://nextcloud.example.com/apps/calendar/calendar/1';
+	private const PRIVATE_LINK = 'https://nextcloud.example.com/remote.php/dav/calendars/alice/team/';
+
+	private IL10N&MockObject $l10n;
 	private IURLGenerator&MockObject $urlGenerator;
 	private IManager&MockObject $calendarManager;
 	private IUserManager&MockObject $userManager;
 	/** @var array<string, ICalendar[]> */
 	private array $calendarsByPrincipal = [];
+	private string $language = 'de';
 
 	protected function setUp(): void {
 		parent::setUp();
+
+		$this->l10n = $this->createMock(IL10N::class);
+		$this->l10n->method('t')
+			->willReturnArgument(0);
+		$this->l10n->method('getLanguageCode')
+			->willReturnCallback(fn (): string => $this->language);
 
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->urlGenerator->method('getAbsoluteURL')
@@ -41,15 +54,8 @@ class ReferenceProviderTest extends TestCase {
 
 		$this->calendarManager = $this->createMock(IManager::class);
 		$this->calendarManager->method('getCalendarsForPrincipal')
-			->willReturnCallback(function (string $principalUri, array $calendarUris = []): array {
-				if (!isset($this->calendarsByPrincipal[$principalUri])) {
-					throw new \RuntimeException('Principal not found');
-				}
-				return array_values(array_filter(
-					$this->calendarsByPrincipal[$principalUri],
-					static fn (ICalendar $calendar): bool => $calendarUris === [] || in_array($calendar->getUri(), $calendarUris, true),
-				));
-			});
+			->willReturnCallback(fn (string $principalUri): array => $this->calendarsByPrincipal[$principalUri]
+				?? throw new \RuntimeException('Principal not found'));
 
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->userManager->method('userExists')
@@ -67,11 +73,13 @@ class ReferenceProviderTest extends TestCase {
 		];
 	}
 
-	private function createCalendar(string $key, string $uri, bool $isShared): SharingAwareCalendar&MockObject {
+	private function createCalendar(string $key, string $uri, bool $isShared, ?string $displayName = null, bool $isDeleted = false): SharingAwareCalendar&MockObject {
 		$calendar = $this->createMock(SharingAwareCalendar::class);
 		$calendar->method('getKey')->willReturn($key);
 		$calendar->method('getUri')->willReturn($uri);
 		$calendar->method('isShared')->willReturn($isShared);
+		$calendar->method('getDisplayName')->willReturn($displayName);
+		$calendar->method('isDeleted')->willReturn($isDeleted);
 		return $calendar;
 	}
 
@@ -84,12 +92,84 @@ class ReferenceProviderTest extends TestCase {
 
 	private function createProvider(?string $userId): ReferenceProvider {
 		return new ReferenceProvider(
-			$this->createMock(IL10N::class),
+			$this->l10n,
 			$this->urlGenerator,
-			$this->calendarManager,
 			$this->userManager,
+			new CalendarResolverService($this->calendarManager, $this->urlGenerator),
 			$userId,
 		);
+	}
+
+	public static function calendarLinkData(): array {
+		return [
+			'calendar link' => [self::CALENDAR_LINK, 'Team Marketing', 'Team Marketing'],
+			'calendar link with index.php' => ['https://nextcloud.example.com/index.php/apps/calendar/calendar/1', 'Team Marketing', 'Team Marketing'],
+			'calendar without name' => [self::CALENDAR_LINK, null, 'team_shared_by_alice'],
+			'CalDAV link' => [self::PRIVATE_LINK, 'Team Marketing', 'Team Marketing'],
+		];
+	}
+
+	#[DataProvider('calendarLinkData')]
+	public function testResolveCalendarLink(string $link, ?string $displayName, string $title): void {
+		$this->calendarsByPrincipal['principals/users/bob'] = [$this->createCalendar('1', 'team_shared_by_alice', true, $displayName)];
+
+		$reference = $this->createProvider('bob')->resolveReference($link);
+
+		$this->assertNotNull($reference);
+		$this->assertTrue($reference->getAccessible());
+		$this->assertSame($title, $reference->getTitle());
+		$this->assertSame('calendar_widget', $reference->getRichObjectType());
+		$this->assertSame([
+			'title' => $title,
+			'isPublic' => false,
+			'url' => '/remote.php/dav/calendars/bob/team_shared_by_alice/',
+		], $reference->getRichObject());
+	}
+
+	#[TestWith(['jane@example.com'])]
+	#[TestWith([null])]
+	public function testResolveCalendarLinkWithoutAccess(?string $userId): void {
+		$provider = $this->createProvider($userId);
+
+		$reference = $provider->resolveReference(self::CALENDAR_LINK);
+
+		$this->assertNotNull($reference);
+		$this->assertFalse($reference->getAccessible());
+		$this->assertSame('Calendar', $reference->getTitle());
+		$this->assertSame('Calendar not available', $reference->getDescription());
+		$this->assertSame(['isPublic' => false], $reference->getRichObject());
+	}
+
+	public function testCalendarLinkIsResolvedAnewWhenItsCalendarChanges(): void {
+		$team = $this->createCalendar('1', 'team_shared_by_alice', true, 'Team');
+
+		$unshared = $this->getCalendarLinkCacheKey('bob');
+		$shared = $this->getCalendarLinkCacheKey('bob', $team);
+		$unchanged = $this->getCalendarLinkCacheKey('bob', $team);
+		$renamed = $this->getCalendarLinkCacheKey('bob', $this->createCalendar('1', 'team_shared_by_alice', true, 'Marketing'));
+		$ofOwner = $this->getCalendarLinkCacheKey('alice', $this->createCalendar('1', 'team', false, 'Team'));
+
+		$this->assertSame($shared, $unchanged);
+		$this->assertCount(4, array_unique([$unshared, $shared, $renamed, $ofOwner]));
+	}
+
+	public function testCalendarLinkIsCachedPerUserAndLanguage(): void {
+		$linkWithoutAccess = 'https://nextcloud.example.com/apps/calendar/calendar/99';
+
+		$keys = [
+			$this->createProvider('bob')->getCacheKey($linkWithoutAccess),
+			$this->createProvider('alice')->getCacheKey($linkWithoutAccess),
+			$this->createProvider(null)->getCacheKey($linkWithoutAccess),
+		];
+		$this->language = 'fr';
+		$keys[] = $this->createProvider('bob')->getCacheKey($linkWithoutAccess);
+
+		$this->assertCount(4, array_unique($keys));
+	}
+
+	private function getCalendarLinkCacheKey(string $userId, ICalendar ...$calendars): ?string {
+		$this->calendarsByPrincipal['principals/users/' . $userId] = $calendars;
+		return $this->createProvider($userId)->getCacheKey(self::CALENDAR_LINK);
 	}
 
 	public static function privateLinkProvider(): array {
@@ -116,7 +196,8 @@ class ReferenceProviderTest extends TestCase {
 
 		$this->assertNotNull($reference);
 		$this->assertSame('calendar_widget', $reference->getRichObjectType());
-		$this->assertSame($expectedUrl, $reference->getRichObject()['url']);
+		$this->assertSame($expectedUrl !== null, $reference->getAccessible());
+		$this->assertSame($expectedUrl, $reference->getRichObject()['url'] ?? null);
 		$this->assertFalse($reference->getRichObject()['isPublic']);
 	}
 
@@ -126,7 +207,7 @@ class ReferenceProviderTest extends TestCase {
 
 		$reference = $provider->resolveReference('https://nextcloud.example.com/remote.php/dav/calendars/carol/remote/');
 
-		$this->assertNull($reference->getRichObject()['url']);
+		$this->assertFalse($reference->getAccessible());
 	}
 
 	public function testResolvePrivateLinkTreatsCalendarsWithoutSharingInformationAsShared(): void {
@@ -136,18 +217,26 @@ class ReferenceProviderTest extends TestCase {
 
 		$reference = $provider->resolveReference('https://nextcloud.example.com/remote.php/dav/calendars/carol/other/');
 
-		$this->assertNull($reference->getRichObject()['url']);
+		$this->assertFalse($reference->getAccessible());
+	}
+
+	public function testResolvePrivateLinkToDeletedCalendar(): void {
+		$this->calendarsByPrincipal['principals/users/alice'] = [$this->createCalendar('1', 'team', false, isDeleted: true)];
+
+		$reference = $this->createProvider('alice')->resolveReference(self::PRIVATE_LINK);
+
+		$this->assertNotNull($reference);
+		$this->assertFalse($reference->getAccessible());
 	}
 
 	public function testCacheIsPerUserWithinTheLink(): void {
-		$referenceId = 'https://nextcloud.example.com/remote.php/dav/calendars/alice/team/';
+		$linkWithoutAccess = 'https://nextcloud.example.com/remote.php/dav/calendars/alice/unknown/';
 		$alice = $this->createProvider('alice');
 		$bob = $this->createProvider('bob');
 
-		$this->assertSame($referenceId, $alice->getCachePrefix($referenceId));
-		$this->assertSame($referenceId, $bob->getCachePrefix($referenceId));
-		$this->assertSame('alice', $alice->getCacheKey($referenceId));
-		$this->assertSame('bob', $bob->getCacheKey($referenceId));
+		$this->assertSame($linkWithoutAccess, $alice->getCachePrefix($linkWithoutAccess));
+		$this->assertSame($linkWithoutAccess, $bob->getCachePrefix($linkWithoutAccess));
+		$this->assertNotSame($alice->getCacheKey($linkWithoutAccess), $bob->getCacheKey($linkWithoutAccess));
 	}
 
 	public static function matchingLinkProvider(): array {
@@ -180,6 +269,9 @@ class ReferenceProviderTest extends TestCase {
 			'encoded double dot segment' => ['https://nextcloud.example.com/remote.php/dav/calendars/%2E%2e/admin/'],
 			'partly encoded double dot segment' => ['https://nextcloud.example.com/remote.php/dav/calendars/admin/.%2E/'],
 			'backslash' => ['https://nextcloud.example.com/remote.php/dav/calendars/admin\\..\\..\\/personal/'],
+			'calendar link without id' => ['https://nextcloud.example.com/apps/calendar/calendar/'],
+			'calendar link with name' => ['https://nextcloud.example.com/apps/calendar/calendar/personal'],
+			'calendar link with more path' => ['https://nextcloud.example.com/apps/calendar/calendar/1/edit'],
 		];
 	}
 
