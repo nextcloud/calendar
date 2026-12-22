@@ -5,12 +5,31 @@ import { linkTo } from '@nextcloud/router'
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { NcCustomPickerRenderResult, registerWidget } from '@nextcloud/vue/functions/registerReference'
+import { registerWidget } from '@nextcloud/vue/functions/registerReference'
 
 import '@/styles/calendar.scss'
 
 __webpack_nonce__ = btoa(getRequestToken())
 __webpack_public_path__ = linkTo('calendar', 'js/') // eslint-disable-line
+
+/**
+ * The app of each widget element.
+ *
+ * @type {WeakMap<HTMLElement, import('vue').App>}
+ */
+const widgetApps = new WeakMap()
+
+/**
+ * Unmount the app of a widget element.
+ *
+ * @nextcloud/vue passes only the element, once the promise of the render callback has settled.
+ *
+ * @param {HTMLElement} el The element of the widget
+ */
+function unmountWidget(el) {
+	widgetApps.get(el)?.unmount()
+	widgetApps.delete(el)
+}
 
 registerWidget('calendar_widget', async (el, { richObject }) => {
 	const { createApp } = await import('vue')
@@ -37,11 +56,9 @@ registerWidget('calendar_widget', async (el, { richObject }) => {
 		},
 	})
 
-	const vueElement = app.mount(el)
-	return new NcCustomPickerRenderResult(vueElement.$el, vueElement)
-}, (el, renderResult) => {
-	renderResult.object.$destroy()
-}, true)
+	app.mount(el)
+	widgetApps.set(el, app)
+}, unmountWidget, true)
 
 registerWidget('calendar_event', async (el, { richObject }) => {
 	const { createApp } = await import('vue')
@@ -51,7 +68,5 @@ registerWidget('calendar_event', async (el, { richObject }) => {
 		richObject,
 	})
 	app.mount(el)
-	return new NcCustomPickerRenderResult(el, app)
-}, (el, renderResult) => {
-	renderResult.object.unmount()
-})
+	widgetApps.set(el, app)
+}, unmountWidget)
