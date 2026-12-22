@@ -284,7 +284,9 @@ import {
 	NcCheckboxRadioSwitch,
 	NcPopover,
 } from '@nextcloud/vue'
+import { createFocusTrap } from 'focus-trap'
 import { mapState, mapStores } from 'pinia'
+import { markRaw } from 'vue'
 import Bell from 'vue-material-design-icons/BellOutline.vue'
 import CalendarBlank from 'vue-material-design-icons/CalendarBlankOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
@@ -387,6 +389,7 @@ export default {
 			popoverResizeObserver: null,
 			lastTargetElement: null,
 			focusOnReady: true,
+			widgetFocusTrap: null,
 		}
 	},
 
@@ -449,6 +452,7 @@ export default {
 					return
 				}
 				this.focusOnReady = false
+				this.activateWidgetFocusTrap()
 				// Move focus into the dialog, unless a field inside already took it (e.g. autofocused title)
 				if (!this.$refs.popover?.contains(document.activeElement)) {
 					this.$refs.popover?.focus()
@@ -549,8 +553,12 @@ export default {
 
 	beforeUnmount() {
 		window.removeEventListener('resize', this.handleResize)
+		// Without the callback, which would close the popover again
+		this.widgetFocusTrap?.deactivate({ onPostDeactivate: null })
 		if (this.returnFocusElement?.isConnected) {
-			this.returnFocusElement.focus()
+			// The grid of a widget can be scrolled while the popover is open.
+			// Scrolling it back would move it away under the click that closes the popover.
+			this.returnFocusElement.focus({ preventScroll: this.isWidget })
 		}
 
 		// Clean up resize timeout
@@ -565,6 +573,31 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * Keep the focus in the popover of a widget. The focus trap of a modal around the widget would take it back,
+		 * but is paused while the trap of the popover is on the stack that the modals share.
+		 * A click next to the popover ends its trap and closes it. That doesn't apply to popovers that belong to it, like
+		 * the hint about the organizer, and while it is loading, as cancel() doesn't close it then.
+		 */
+		activateWidgetFocusTrap() {
+			if (!this.isWidget) {
+				return
+			}
+
+			const popover = this.$refs.popover
+			this.widgetFocusTrap = markRaw(createFocusTrap(popover, {
+				fallbackFocus: popover,
+				clickOutsideDeactivates: (event) => !this.isLoading && !event.target.closest('.v-popper__popper'),
+				allowOutsideClick: true,
+				onPostDeactivate: () => this.cancel(false),
+				escapeDeactivates: false,
+				returnFocusOnDeactivate: false,
+				// TODO: use getTrapStack() once nextcloud-libraries/nextcloud-vue#9381 is released
+				trapStack: (window._nc_focus_trap ??= []),
+			}))
+			this.widgetFocusTrap.activate()
+		},
+
 		isEditorEscape(event) {
 			if (event.key !== 'Escape' || event.isComposing) {
 				return false
@@ -800,7 +833,8 @@ export default {
 				position: 'fixed',
 				top: `${top}px`,
 				left: `${left}px`,
-				zIndex: 9997,
+				// A widget can be part of a modal, so its popover is above modals (9998), but below toasts (10100)
+				zIndex: this.isWidget ? 10050 : 9997,
 				maxWidth: '100vw',
 				maxHeight: `${maxH}px`,
 			}

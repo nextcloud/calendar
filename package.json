@@ -78,6 +78,7 @@
     "core-js": "^3.52.0",
     "css-color-names": "^1.0.1",
     "debounce": "^4.0.0",
+    "focus-trap": "^8.2.3",
     "linkifyjs": "^4.4.0",
     "md5": "^2.3.0",
     "p-limit": "^7.3.3",
