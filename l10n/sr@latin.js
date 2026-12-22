@@ -53,7 +53,6 @@ OC.L10N.register(
     "Out of office" : "Van kancelarije",
     "Done" : "Gotovo",
     "Unknown" : "Nepoznato",
-    "Copied to clipboard" : "Kopirano u klipbord",
     "Title" : "Naslov",
     "never" : "never",
     "Yes" : "Da",
@@ -68,6 +67,7 @@ OC.L10N.register(
     "Discard" : "Odbaci",
     "Other" : "Ostali",
     "Import failed" : "Uvoz nije uspeo",
+    "Copied to clipboard" : "Kopirano u klipbord",
     "Filename" : "Ime fajla"
 },
 "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);");

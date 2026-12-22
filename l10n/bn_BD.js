@@ -52,7 +52,6 @@ OC.L10N.register(
     "Minutes" : "মিনিট",
     "Done" : "শেষ হলো",
     "Unknown" : "অজানা",
-    "Copied to clipboard" : "ক্লিপবোর্ডে কপি করা হলো",
     "From" : "From",
     "To" : "To",
     "Repeat" : "পূনঃসংঘটন",
@@ -66,6 +65,7 @@ OC.L10N.register(
     "Daily" : "দৈনিক",
     "Weekly" : "সাপ্তাহিক",
     "second" : "সেকেন্ড",
-    "Other" : "অন্যান্য"
+    "Other" : "অন্যান্য",
+    "Copied to clipboard" : "ক্লিপবোর্ডে কপি করা হলো"
 },
 "nplurals=2; plural=(n != 1);");

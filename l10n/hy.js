@@ -44,6 +44,7 @@ OC.L10N.register(
     "Hours" : "Ժամ",
     "Minutes" : "Րոպե",
     "Unknown" : "Անհայտ",
+    "Send email" : "Ուղարկել փոստ",
     "Repeat" : "Կրկնել",
     "never" : "երբեք",
     "after" : "հետո",
