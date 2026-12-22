@@ -842,6 +842,14 @@ export default {
 				: (this.calendarObject?.calendarId ?? null)
 			await this.calendarObjectInstanceStore.duplicateCalendarObjectInstance({ calendarId })
 
+			// The duplicate is a new unsaved event and, like in loadNewEvent, its
+			// own base item. Flags describing the source occurrence must not
+			// follow it: a repeat-option change would flag a 'future' save that
+			// a new event can never satisfy, silently blocking it.
+			this.requiresFutureUpdate = false
+			this.isEditingBaseInstance = true
+			this.isEditingExceptionInstance = false
+
 			// The editor's calendar picker is driven by this.calendarId, which is
 			// separate from the store's calendarObject.calendarId.
 			this.calendarId = this.calendarObject?.calendarId ?? null

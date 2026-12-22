@@ -370,6 +370,29 @@ describe('mixins/EditorMixin test suite', () => {
 
 			expect(duplicateCalendarObjectInstance).toHaveBeenCalledWith({ calendarId: 'calendar-2' })
 		})
+
+		it('resets recurrence-edit flags left over from the source occurrence', async () => {
+			const duplicateCalendarObjectInstance = vi.fn()
+			const vm = {
+				canDuplicate: true,
+				isReadOnly: false,
+				calendarObject: { calendarId: 'calendar-1' },
+				calendarObjectInstanceStore: { duplicateCalendarObjectInstance },
+				calendarsStore: { sortedCalendars: [] },
+				requiresFutureUpdate: true,
+				isEditingBaseInstance: false,
+				isEditingExceptionInstance: true,
+			}
+
+			await EditorMixin.methods.duplicateEvent.call(vm)
+
+			// The duplicate is a new, unsaved event and its own base item. Stale
+			// flags from the source occurrence would let a repeat-option change
+			// flag a 'future' save that a new event can never satisfy.
+			expect(vm.requiresFutureUpdate).toBe(false)
+			expect(vm.isEditingBaseInstance).toBe(true)
+			expect(vm.isEditingExceptionInstance).toBe(false)
+		})
 	})
 
 	describe('cancel', () => {
