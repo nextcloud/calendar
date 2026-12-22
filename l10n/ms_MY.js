@@ -69,6 +69,7 @@ OC.L10N.register(
     "Notification" : "Pemberitahuan",
     "Email" : "Email",
     "Done" : "Selesai",
+    "Send email" : "Menghantar E-mel",
     "Repeat" : "Ulang",
     "never" : "jangan",
     "Yes" : "Ya",

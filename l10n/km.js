@@ -41,6 +41,7 @@ OC.L10N.register(
     "Your email address" : "អ៊ីម៉ែល​របស់​អ្នក",
     "Close" : "បិទ",
     "Email" : "អ៊ីមែល",
+    "Send email" : "ផ្ញើ​អ៊ីមែល",
     "Repeat" : "ធ្វើម្ដងទៀត",
     "never" : "មិនដែរ",
     "first" : "ទីមួយ",
