@@ -681,8 +681,7 @@ describe('store/calendarObjectInstance test suite', () => {
 			// Pin a fixed, known non-UTC zone here so this stays deterministic
 			// regardless of the host machine's own timezone (this test previously
 			// passed or failed purely based on whatever TZ happened to be ambient).
-			const originalTz = process.env.TZ
-			process.env.TZ = 'America/New_York'
+			vi.stubEnv('TZ', 'America/New_York')
 			try {
 				getTimezoneManager()
 
@@ -727,7 +726,7 @@ describe('store/calendarObjectInstance test suite', () => {
 				expect(jsDateRoundTripped.isDate).toBe(false)
 				expect(baseComponent.recurrenceManager.getOccurrenceAtExactly(jsDateRoundTripped)).toBeNull()
 			} finally {
-				process.env.TZ = originalTz
+				vi.unstubAllEnvs()
 			}
 		})
 
