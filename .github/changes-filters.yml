@@ -1,31 +1,116 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: MIT
-backend:
-  - '.github/workflows/**'
-  - 'appinfo/**'
-  - 'lib/**'
-  - 'templates/**'
-  - 'tests/php/**'
-  - 'vendor/**'
-  - 'vendor-bin/**'
-  - 'composer/**'
-  - 'composer.json'
-  - 'composer.lock'
-  - 'phpunit.integration.xml'
+
+# Sets of distinct files: each file belongs to at most one set.
+# The checks below combine them with YAML aliases.
+_file-sets:
+  - &php-runtime
+    - 'appinfo/**'
+    - 'lib/**'
+    - 'templates/**'
+  - &php-dependencies
+    - 'composer/**'
+    - 'composer.json'
+    - 'composer.lock'
+    - 'vendor/**'
+  - &php-tests-unit
+    - 'tests/php/unit/**'
+  - &php-tests-integration
+    - 'tests/php/integration/**'
+  - &phpunit
+    - 'vendor-bin/phpunit/**'
+  - &php-cs-fixer
+    - '.php-cs-fixer.dist.php'
+    - 'vendor-bin/cs-fixer/**'
+  - &psalm
+    - 'psalm.xml'
+    - 'tests/psalm-baseline.xml'
+    - 'vendor-bin/psalm/**'
+  - &js-runtime
+    - 'src/**'
+  - &js-dependencies
+    - 'package.json'
+    - 'package-lock.json'
+  - &js-build
+    - 'tsconfig.json'
+    - 'rspack.config.js'
+    - 'babel.config.js'
+  - &js-tests-unit
+    - 'tests/javascript/unit/**'
+    - '__mocks__/**'
+    - 'tests/assets/ics/**'
+    - 'vitest.config.js'
+  - &js-tests-component
+    - 'tests/javascript/component/**'
+    - 'playwright-ct.config.mts'
+    - 'rspack-ct.config.mts'
+  - &js-tests-e2e
+    - 'tests/javascript/e2e/**'
+    - 'playwright.config.js'
+  - &e2e-apps
+    - 'tests/apps/**'
+  - &assets
+    - 'css/**'
+    - 'img/**'
+
+php-lint:
+  - '.github/workflows/lint-php.yml'
+  - *php-runtime
+  - *php-dependencies
+
+php-cs:
+  - '.github/workflows/lint-php-cs.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *php-tests-unit
+  - *php-tests-integration
+  - *e2e-apps
+  - *php-cs-fixer
+
+psalm:
+  - '.github/workflows/psalm-matrix.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *psalm
+
+php-test-unit:
+  - '.github/workflows/php-test.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *php-tests-unit
+  - *phpunit
   - 'phpunit.unit.xml'
-  - '.php-cs-fixer.dist.php'
-  - 'psalm.xml'
-  - 'tests/psalm-baseline.xml'
-frontend:
-  - '.github/workflows/**'
-  - 'src/**'
-  - 'appinfo/info.xml'
-  - 'package.json'
-  - 'package-lock.json'
-  - 'tsconfig.json'
-  - 'tests/javascript/**'
-  - '**.js'
-  - '**.mjs'
-  - '**.ts'
-  - '**.mts'
-  - '**.vue'
+
+php-test-integration:
+  - '.github/workflows/php-test.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *php-tests-integration
+  - *phpunit
+  - 'phpunit.integration.xml'
+  - 'tests/php/unit/bootstrap.php'
+
+node-test:
+  - '.github/workflows/node-test.yml'
+  - *js-runtime
+  - *js-dependencies
+  - *js-build
+  - *js-tests-unit
+
+component-test:
+  - '.github/workflows/component-test.yml'
+  - *js-runtime
+  - *js-dependencies
+  - *js-build
+  - *js-tests-component
+
+e2e:
+  - '.github/workflows/e2e-test.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *js-runtime
+  - *js-dependencies
+  - *js-build
+  - *assets
+  - *js-tests-e2e
+  - *e2e-apps

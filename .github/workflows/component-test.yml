@@ -31,7 +31,7 @@ jobs:
       pull-requests: read
 
     outputs:
-      frontend: ${{ steps.changes.outputs.frontend }}
+      component-test: ${{ steps.changes.outputs.component-test }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,7 +75,7 @@ jobs:
       options: --ipc=host
 
     needs: [changes, playwright-version]
-    if: needs.changes.outputs.frontend != 'false'
+    if: needs.changes.outputs.component-test != 'false'
 
     steps:
       - name: Checkout
@@ -128,4 +128,4 @@ jobs:
 
     steps:
       - name: Summary status
-        run: if ${{ needs.changes.outputs.frontend != 'false' && needs.test.result != 'success' }}; then exit 1; fi
+        run: if ${{ needs.changes.outputs.component-test != 'false' && needs.test.result != 'success' }}; then exit 1; fi
