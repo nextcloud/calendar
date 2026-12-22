@@ -56,7 +56,6 @@ OC.L10N.register(
     "Done" : "Edildi",
     "Accept" : "Qəbul et",
     "Decline" : "İmtina",
-    "Copied to clipboard" : "Mübadilə buferinə nüsxələndi",
     "Status" : "Status",
     "Remove group" : "Qrupu sil",
     "Repeat" : "Təkrar",
@@ -72,6 +71,7 @@ OC.L10N.register(
     "Other" : "Digər",
     "Public" : "İctimai",
     "Private" : "Gizli",
-    "Categories" : "Kateqoriyalar"
+    "Categories" : "Kateqoriyalar",
+    "Copied to clipboard" : "Mübadilə buferinə nüsxələndi"
 },
 "nplurals=2; plural=(n != 1);");

@@ -61,6 +61,7 @@ OC.L10N.register(
     "Unknown" : "Incognite",
     "Accept" : "Acceptar",
     "Decline" : "Refusar",
+    "Send email" : "Inviar message de e-posta",
     "Repeat" : "Repeter",
     "never" : "nunquam",
     "after" : "post",
