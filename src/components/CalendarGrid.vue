@@ -438,15 +438,42 @@ export default {
 					const date = calendarApi.formatIso(calendarApi.getDate(), true)
 					const days = fullCalendar.$el.querySelectorAll('.fc-list-day[data-date]')
 					const target = Array.from(days).find((day) => day.dataset.date >= date)
-					target?.scrollIntoView({ block: 'start' })
+					this.scrollToElement(target, { block: 'start' })
 					return
 				}
 
 				if (view === 'dayGridMonth' || view === 'listMonth') {
 					const today = fullCalendar.$el.querySelector('.fc-day-today')
-					today?.scrollIntoView({ block: view === 'dayGridMonth' ? 'nearest' : 'start', behavior: 'smooth' })
+					this.scrollToElement(today, { block: view === 'dayGridMonth' ? 'nearest' : 'start', behavior: 'smooth' })
 				}
 			})
+		},
+
+		/**
+		 * Scroll to an element of the grid. In a widget only the scroller of the grid moves,
+		 * as scrollIntoView() also scrolls the page the widget is embedded in.
+		 *
+		 * @param {Element|null|undefined} element The element to scroll to
+		 * @param {ScrollIntoViewOptions} options The options of scrollIntoView(), a widget supports the blocks start and nearest
+		 */
+		scrollToElement(element, options) {
+			if (!this.isWidget) {
+				element?.scrollIntoView(options)
+				return
+			}
+
+			const scroller = element?.closest('.fc-scroller')
+			if (!scroller) {
+				return
+			}
+
+			const elementRect = element.getBoundingClientRect()
+			const scrollerRect = scroller.getBoundingClientRect()
+			let top = elementRect.top - scrollerRect.top
+			if (options.block === 'nearest') {
+				top = Math.min(top, Math.max(elementRect.bottom - scrollerRect.bottom, 0))
+			}
+			scroller.scrollBy({ top, behavior: options.behavior })
 		},
 
 		/**
