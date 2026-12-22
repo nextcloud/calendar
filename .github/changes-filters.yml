@@ -4,8 +4,6 @@
 # Sets of distinct files: each file belongs to at most one set.
 # The checks below combine them with YAML aliases.
 _file-sets:
-  - &workflows
-    - '.github/workflows/**'
   - &php-runtime
     - 'appinfo/**'
     - 'lib/**'
@@ -15,15 +13,19 @@ _file-sets:
     - 'composer.json'
     - 'composer.lock'
     - 'vendor/**'
-  - &php-tooling
-    - 'vendor-bin/**'
+  - &php-tests-unit
+    - 'tests/php/unit/**'
+  - &php-tests-integration
+    - 'tests/php/integration/**'
+  - &phpunit
+    - 'vendor-bin/phpunit/**'
+  - &php-cs-fixer
     - '.php-cs-fixer.dist.php'
+    - 'vendor-bin/cs-fixer/**'
+  - &psalm
     - 'psalm.xml'
     - 'tests/psalm-baseline.xml'
-  - &php-tests
-    - 'tests/php/**'
-    - 'phpunit.integration.xml'
-    - 'phpunit.unit.xml'
+    - 'vendor-bin/psalm/**'
   - &js-runtime
     - 'src/**'
   - &js-dependencies
@@ -36,6 +38,7 @@ _file-sets:
   - &js-tests-unit
     - 'tests/javascript/unit/**'
     - '__mocks__/**'
+    - 'tests/assets/ics/**'
     - 'vitest.config.js'
   - &js-tests-component
     - 'tests/javascript/component/**'
@@ -43,28 +46,66 @@ _file-sets:
     - 'rspack-ct.config.mts'
   - &js-tests-e2e
     - 'tests/javascript/e2e/**'
-    - 'tests/apps/**'
     - 'playwright.config.js'
+  - &e2e-apps
+    - 'tests/apps/**'
   - &assets
     - 'css/**'
     - 'img/**'
 
-backend:
-  - *workflows
+php-lint:
+  - '.github/workflows/lint-php.yml'
   - *php-runtime
   - *php-dependencies
-  - *php-tooling
-  - *php-tests
 
-frontend:
-  - *workflows
+php-cs:
+  - '.github/workflows/lint-php-cs.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *php-tests-unit
+  - *php-tests-integration
+  - *e2e-apps
+  - *php-cs-fixer
+
+psalm:
+  - '.github/workflows/psalm-matrix.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *psalm
+
+php-test-unit:
+  - '.github/workflows/php-test.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *php-tests-unit
+  - *phpunit
+  - 'phpunit.unit.xml'
+
+php-test-integration:
+  - '.github/workflows/php-test.yml'
+  - *php-runtime
+  - *php-dependencies
+  - *php-tests-integration
+  - *phpunit
+  - 'phpunit.integration.xml'
+  - 'tests/php/unit/bootstrap.php'
+
+node-test:
+  - '.github/workflows/node-test.yml'
   - *js-runtime
   - *js-dependencies
   - *js-build
   - *js-tests-unit
+
+component-test:
+  - '.github/workflows/component-test.yml'
+  - *js-runtime
+  - *js-dependencies
+  - *js-build
   - *js-tests-component
 
 e2e:
+  - '.github/workflows/e2e-test.yml'
   - *php-runtime
   - *php-dependencies
   - *js-runtime
@@ -72,4 +113,4 @@ e2e:
   - *js-build
   - *assets
   - *js-tests-e2e
-  - '.github/workflows/e2e-test.yml'
+  - *e2e-apps
