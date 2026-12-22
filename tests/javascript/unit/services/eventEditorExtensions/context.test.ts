@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { createEventEditorExtensionContext } from '@/services/eventEditorExtensions/context'
 
-let eventComponent: { updatePropertyWithValue: ReturnType<typeof vi.fn> }
+let eventComponent: { getPropertyIterator: ReturnType<typeof vi.fn>, updatePropertyWithValue: ReturnType<typeof vi.fn> }
 
 /**
  * Create an instance of an extension and the context passed to its setup.
@@ -34,7 +34,7 @@ function createContext(access: EventEditor['access'] = 'full') {
 
 describe('services/eventEditorExtensions/context', () => {
 	beforeEach(() => {
-		eventComponent = { updatePropertyWithValue: vi.fn() }
+		eventComponent = { getPropertyIterator: vi.fn(() => []), updatePropertyWithValue: vi.fn() }
 	})
 
 	describe('setProperty', () => {

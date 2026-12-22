@@ -30,6 +30,13 @@ export interface EventEditorCalendarObject {
  */
 export interface EventEditorEventComponent {
 	/**
+	 * Iterate over the properties with the given name.
+	 *
+	 * @param propertyName - Name of the properties
+	 */
+	getPropertyIterator(propertyName: string): Iterable<{ value: unknown, getParametersIterator(): Iterable<unknown> }>
+
+	/**
 	 * Set a property, replacing the first property with the same name, and mark the event as changed.
 	 *
 	 * @param propertyName - Name of the property

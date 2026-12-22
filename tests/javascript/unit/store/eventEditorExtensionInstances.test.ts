@@ -7,6 +7,7 @@ import type { EventEditorExtension, EventEditorExtensionContext } from '@nextclo
 import type { EventEditorExtensionState } from '@/store/eventEditorExtensionInstances'
 
 import { registerEventEditorExtension } from '@nextcloud/calendar-integration'
+import { getParserManager } from '@nextcloud/calendar-js'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -44,7 +45,7 @@ function register(name: string, setup: (ctx: EventEditorExtensionContext) => voi
 function createState(overrides: Partial<EventEditorExtensionState> = {}): EventEditorExtensionState {
 	return {
 		calendarObject: { id: 'object-1', uid: 'uid-1', calendarId: 'calendar-1' },
-		eventComponent: { updatePropertyWithValue: vi.fn() },
+		eventComponent: { getPropertyIterator: vi.fn(() => []), updatePropertyWithValue: vi.fn() },
 		access: 'full',
 		view: 'simple',
 		...overrides,
@@ -307,6 +308,47 @@ describe('store/eventEditorExtensionInstances', () => {
 			expect(firstOnSave).toHaveBeenCalledExactlyOnceWith()
 			expect(secondOnSave).toHaveBeenCalledExactlyOnceWith()
 			expect(firstOnSave).toHaveBeenCalledBefore(secondOnSave)
+		})
+
+		// A dirty event is saved, e.g. automatically when the editor is closed,
+		// so an extension setting its property on each save must not make the event dirty by itself.
+		describe('dirty state of the event when a save callback sets a property', () => {
+			/**
+			 * Open the editor with a loaded event and an extension that sets `X-MYAPP-EXAMPLE` on save, and save.
+			 *
+			 * @param properties - Lines of the properties of the loaded event
+			 * @param value - Value the extension sets
+			 * @return The event component of the event
+			 */
+			function saveWithProperty(properties: string[], value: string) {
+				const parser = getParserManager().getParserForFileType('text/calendar')
+				parser.parse(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:uid-1', 'DTSTART:20260101T100000Z', ...properties, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
+				const eventComponent = parser.getAllItems()[0].getVObjectIterator().next().value
+				register('extension', ({ event }) => {
+					event.onSave({ callback: () => event.setProperty({ name: 'X-MYAPP-EXAMPLE', value }) })
+				})
+				const store = useEventEditorExtensionInstancesStore()
+				store.setEventEditorState(createState({ eventComponent }))
+				store.notifyBeforeSave()
+				return eventComponent
+			}
+
+			it('does not mark the event as dirty if the value did not change', () => {
+				const eventComponent = saveWithProperty(['X-MYAPP-EXAMPLE:value'], 'value')
+
+				expect(eventComponent.isDirty()).toBe(false)
+			})
+
+			it.each([
+				{ description: 'the value changed', properties: ['X-MYAPP-EXAMPLE:value'], value: 'changed' },
+				{ description: 'the property was not set', properties: [], value: 'value' },
+				{ description: 'the property has parameters', properties: ['X-MYAPP-EXAMPLE;X-MYAPP-PARAMETER=parameter:value'], value: 'value' },
+				{ description: 'the property is set more than once', properties: ['X-MYAPP-EXAMPLE:value', 'X-MYAPP-EXAMPLE:other'], value: 'value' },
+			])('marks the event as dirty if $description', ({ properties, value }) => {
+				const eventComponent = saveWithProperty(properties, value)
+
+				expect(eventComponent.isDirty()).toBe(true)
+			})
 		})
 	})
 

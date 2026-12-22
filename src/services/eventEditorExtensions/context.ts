@@ -81,6 +81,28 @@ function assertSettablePropertyName(name: string): void {
 }
 
 /**
+ * Check if setting a property would change the event.
+ *
+ * @param eventComponent - Event component of the edited occurrence
+ * @param name - Name of the property
+ * @param value - New value of the property
+ */
+function newValueChangesProperty(eventComponent: EventEditorEventComponent, name: string, value: string): boolean {
+	const properties = [...eventComponent.getPropertyIterator(name)]
+	if (properties.length !== 1) {
+		return true
+	}
+	const [property] = properties
+	if (property.value !== value) {
+		return true
+	}
+	if ([...property.getParametersIterator()].length > 0) {
+		return true
+	}
+	return false
+}
+
+/**
  * Create the event passed to an extension,
  * through which it registers its event callbacks with its instance and changes the event.
  *
@@ -103,6 +125,11 @@ export function createEventEditorEvent(instance: ExtensionInstance, eventCompone
 			// The event is not saved, so the change would be lost.
 			if (instance.access === 'view') {
 				throw new Error(`Cannot set the property \`${name}\` of an event the user can only view`)
+			}
+			// Setting a property marks the event as changed, even if the value is the same,
+			// so an extension setting its property on each save would make every save a request to the server.
+			if (!newValueChangesProperty(eventComponent, name, value)) {
+				return
 			}
 			eventComponent.updatePropertyWithValue(name, value)
 		},
