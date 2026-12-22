@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EventEditorExtension } from '@nextcloud/calendar-integration'
+import type { EventEditor, EventEditorExtension } from '@nextcloud/calendar-integration'
 import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
-import type { EventEditorEventAccess } from '@/store/eventEditorExtensionInstances'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
@@ -18,7 +17,7 @@ let eventComponent: { updatePropertyWithValue: ReturnType<typeof vi.fn> }
  *
  * @param access - Access of the user to the event
  */
-function createContext(access: EventEditorEventAccess = 'full') {
+function createContext(access: EventEditor['access'] = 'full') {
 	const instance: ExtensionInstance = {
 		extension: { app: 'test', name: 'test', setup: () => {} } as EventEditorExtension,
 		saveCallbacks: [],

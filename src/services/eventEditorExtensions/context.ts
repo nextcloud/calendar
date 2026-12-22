@@ -4,8 +4,8 @@
  */
 
 import type { EventEditor, EventEditorEvent, EventEditorExtensionContext } from '@nextcloud/calendar-integration'
-import type { ExtensionField, ExtensionInstance } from '@/services/eventEditorExtensions/instance'
-import type { EventEditorEventComponent } from '@/store/eventEditorExtensionInstances'
+import type { EventEditorEventComponent } from '@/services/eventEditorExtensions/externalTypes'
+import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
 
 // Unique across instances, as the fields of all extensions are rendered together.
 let nextFieldId = 0
@@ -168,7 +168,7 @@ export function createEventEditor(instance: ExtensionInstance): EventEditor {
 			if (instance.isDisposed) {
 				return { remove() { } }
 			}
-			const addedField: ExtensionField = { id: nextFieldId++, element }
+			const addedField = { id: nextFieldId++, element }
 			instance.fields.value = [...instance.fields.value, addedField]
 			return {
 				remove() {

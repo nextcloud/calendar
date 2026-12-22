@@ -4,6 +4,7 @@
  */
 
 import type { EventEditor, EventEditorExtension } from '@nextcloud/calendar-integration'
+import type { EventEditorCalendarObject, EventEditorEventComponent } from '@/services/eventEditorExtensions/externalTypes'
 import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
 
 import { defineStore } from 'pinia'
@@ -11,40 +12,6 @@ import { computed, shallowReactive, watch } from 'vue'
 import { dispose, notifyBeforeSave, notifyViewChange, setUp } from '@/services/eventEditorExtensions/instance'
 import useEventEditorExtensionsStore from '@/store/eventEditorExtensions'
 import logger from '@/utils/logger.js'
-
-/**
- * Access of the current user to the edited event, which determines how they may change it.
- */
-export type EventEditorEventAccess = EventEditor['access']
-
-/**
- * How the editor is shown.
- */
-export type EventEditorView = EventEditor['view']
-
-/**
- * Calendar object of the edited event (see `src/models/calendarObject.js`),
- * typed only as far as it is used here.
- */
-export interface EventEditorCalendarObject {
-	id?: string | null
-	uid: string
-	calendarId: string
-}
-
-/**
- * Event component of `@nextcloud/calendar-js` of the edited occurrence,
- * typed only as far as it is used here.
- */
-export interface EventEditorEventComponent {
-	/**
-	 * Set a property, replacing the first property with the same name, and mark the event as changed.
-	 *
-	 * @param propertyName - Name of the property
-	 * @param value - Value of the property
-	 */
-	updatePropertyWithValue(propertyName: string, value: string): void
-}
 
 /**
  * State of the open event editor.
@@ -57,9 +24,9 @@ export interface EventEditorExtensionState {
 	/** Event component of the edited occurrence, the editor changes it in place */
 	eventComponent: EventEditorEventComponent
 	/** Access of the current user to the event, which determines how they may change it */
-	access: EventEditorEventAccess
+	access: EventEditor['access']
 	/** How the editor is shown */
-	view: EventEditorView
+	view: EventEditor['view']
 }
 
 /**
@@ -93,8 +60,10 @@ export default defineStore('eventEditorExtensionInstances', () => {
 		if (state === null) {
 			return
 		}
+		const { eventComponent, access, view } = state
+		const setUpOptions = { eventComponent, access, view }
 		for (const extension of eventEditorExtensionsStore.extensions) {
-			instances.set(extension, setUp(extension, state))
+			instances.set(extension, setUp(extension, setUpOptions))
 		}
 	}
 
@@ -114,8 +83,15 @@ export default defineStore('eventEditorExtensionInstances', () => {
 				dispose(instance)
 			}
 		}
-		const state = editorState
-		const updatedInstances = extensions.map((extension) => [extension, instances.get(extension) ?? setUp(extension, state)] as const)
+		const { eventComponent, access, view } = editorState
+		const setUpOptions = { eventComponent, access, view }
+		const updatedInstances = extensions.map((extension): [EventEditorExtension, ExtensionInstance] => {
+			const instance = instances.get(extension)
+			if (instance !== undefined) {
+				return [extension, instance]
+			}
+			return [extension, setUp(extension, setUpOptions)]
+		})
 		// Inserted again to keep the fields in registration order.
 		instances.clear()
 		for (const [extension, instance] of updatedInstances) {
@@ -178,7 +154,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	 *
 	 * @param view - The new view of the editor
 	 */
-	function notifyInstancesOnViewChange(view: EventEditorView): void {
+	function notifyInstancesOnViewChange(view: EventEditor['view']): void {
 		for (const instance of instances.values()) {
 			notifyViewChange(instance, view)
 		}

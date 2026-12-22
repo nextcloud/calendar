@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { EventEditor } from '@nextcloud/calendar-integration'
 import type { App, PropType } from 'vue'
-import type { EventEditorView } from '@/store/eventEditorExtensionInstances'
 
 import { registerEventEditorExtension } from '@nextcloud/calendar-integration'
 import { translate, translatePlural } from '@nextcloud/l10n'
@@ -110,7 +110,7 @@ async function createEditorApp(isReadOnly: boolean): Promise<App> {
  *
  * @param view How the editor is shown
  */
-function getEditorRoute(view: EventEditorView): string {
+function getEditorRoute(view: EventEditor['view']): string {
 	const existingEvent = `${OBJECT_ID}/${START}`
 	switch (view) {
 		case 'preview':
@@ -132,7 +132,7 @@ function getEditorRoute(view: EventEditorView): string {
 export const Default = defineComponent({
 	props: {
 		view: {
-			type: String as PropType<EventEditorView>,
+			type: String as PropType<EventEditor['view']>,
 			required: true,
 		},
 		isReadOnly: {
