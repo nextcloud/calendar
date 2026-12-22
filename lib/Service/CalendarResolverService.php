@@ -61,4 +61,13 @@ class CalendarResolverService {
 	public function getDavUrl(string $userId, string $calendarUri): string {
 		return $this->urlGenerator->getWebroot() . '/remote.php/dav/calendars/' . rawurlencode($userId) . '/' . rawurlencode($calendarUri) . '/';
 	}
+
+	/**
+	 * The link to a local calendar, which is the same for its owner and all sharees
+	 */
+	public function getLink(ICalendar $calendar): string {
+		return $this->urlGenerator->linkToRouteAbsolute('calendar.calendar.index', [
+			'calendarId' => $calendar->getKey(),
+		]);
+	}
 }
