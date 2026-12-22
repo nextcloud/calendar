@@ -444,6 +444,7 @@ describe('mixins/EditorMixin test suite', () => {
 		])('leaves the shortcuts to the page a widget is embedded in: %s', (isWidget, calls) => {
 			const vm = {
 				isWidget,
+				isEditorEscape: EditorMixin.methods.isEditorEscape,
 				keyboardCloseEditor: vi.fn(),
 				keyboardSaveEvent: vi.fn(),
 				keyboardDeleteEvent: vi.fn(),

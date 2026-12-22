@@ -52,6 +52,8 @@ export default {
 
 	data() {
 		return {
+			// Whether Escape also closes the editor while a form field has focus
+			closeOnEscapeInInput: false,
 			// Indicator whether or not the event is currently loading, saving or being deleted
 			isLoading: true,
 			// Indicator whether or not the event is currently saving
@@ -536,7 +538,11 @@ export default {
 
 	mounted() {
 		this.hotKeysRegister = [
-			useHotKey('Escape', () => this.keyboardCloseEditor(), { allowInModal: true }),
+			useHotKey(
+				(event) => this.isEditorEscape(event),
+				() => this.keyboardCloseEditor(),
+				{ allowInModal: true, allowInInput: this.closeOnEscapeInInput },
+			),
 		]
 
 		// The other shortcuts belong to the page a widget is embedded in
@@ -554,6 +560,14 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * @param {KeyboardEvent} event The keydown event
+		 * @return {boolean} Whether the event should close the editor
+		 */
+		isEditorEscape(event) {
+			return event.key === 'Escape'
+		},
+
 		/**
 		 * Opens the Talk modal for selecting or creating a Talk room
 		 */
