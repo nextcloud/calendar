@@ -29,4 +29,11 @@ export class ReferencePage extends CalendarGridPage {
 	async gotoCalendar(calendar: Calendar) {
 		await this.page.goto(`./index.php/apps/event_editor_extension/reference/calendars/${calendar.owner.userId}/${calendar.uri}`)
 	}
+
+	/**
+	 * Remove the reference from the page, like e.g. Talk does when the message with the reference is deleted.
+	 */
+	async removeReference() {
+		await this.page.getByRole('button', { name: 'Remove reference' }).click()
+	}
 }

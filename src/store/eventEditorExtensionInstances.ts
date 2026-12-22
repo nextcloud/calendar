@@ -8,7 +8,7 @@ import type { EventEditorCalendarObject, EventEditorEventComponent } from '@/ser
 import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
 
 import { defineStore } from 'pinia'
-import { computed, shallowReactive, watch } from 'vue'
+import { computed, nextTick, shallowReactive, watch } from 'vue'
 import { dispose, notifyBeforeSave, notifyViewChange, setUp } from '@/services/eventEditorExtensions/instance'
 import useEventEditorExtensionsStore from '@/store/eventEditorExtensions'
 import logger from '@/utils/logger.js'
@@ -150,6 +150,23 @@ export default defineStore('eventEditorExtensionInstances', () => {
 	}
 
 	/**
+	 * Report that an editor was unmounted, e.g. without being closed when a widget is removed from the page.
+	 *
+	 * Another editor might take over the event, e.g. the full editor from the popover,
+	 * which reports its state while it is mounted in the same render.
+	 * Otherwise, the extensions are disposed.
+	 *
+	 * @param state - The state the editor reported last
+	 */
+	function releaseEventEditorState(state: EventEditorExtensionState | null): void {
+		void nextTick(() => {
+			if (state !== null && editorState === state) {
+				setEventEditorState(null)
+			}
+		})
+	}
+
+	/**
 	 * Notify extension instances that the view of the editor changed.
 	 *
 	 * @param view - The new view of the editor
@@ -171,6 +188,7 @@ export default defineStore('eventEditorExtensionInstances', () => {
 
 	return {
 		setEventEditorState,
+		releaseEventEditorState,
 		notifyBeforeSave: notifyInstancesBeforeSave,
 		fields,
 	}

@@ -610,6 +610,7 @@ describe('mixins/EditorMixin test suite', () => {
 				canDuplicate: true,
 				duplicateEvent,
 				hotKeysRegister: [],
+				eventEditorExtensionInstancesStore: { releaseEventEditorState: vi.fn() },
 			}
 
 			EditorMixin.mounted.call(vm)
@@ -634,6 +635,7 @@ describe('mixins/EditorMixin test suite', () => {
 				keyboardSaveEvent: vi.fn(),
 				keyboardDeleteEvent: vi.fn(),
 				keyboardDuplicateEvent: vi.fn(),
+				eventEditorExtensionInstancesStore: { releaseEventEditorState: vi.fn() },
 			}
 
 			EditorMixin.mounted.call(vm)

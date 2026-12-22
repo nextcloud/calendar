@@ -488,6 +488,9 @@ export default {
 			if (!this.calendarObject || !this.eventComponent || this.isError) {
 				return null
 			}
+			if (this.isWidget && this.isLoading) {
+				return null
+			}
 
 			let access = 'full'
 			if (this.isReadOnly) {
@@ -605,6 +608,7 @@ export default {
 
 	beforeUnmount() {
 		this.hotKeysRegister.forEach((stop) => stop())
+		this.eventEditorExtensionInstancesStore.releaseEventEditorState(this.eventEditorExtensionState)
 	},
 
 	methods: {
