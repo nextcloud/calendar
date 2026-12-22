@@ -3,7 +3,24 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { renderWidget } from '@nextcloud/vue/functions/registerReference'
+import type { NcCustomPickerRenderResult } from '@nextcloud/vue/functions/registerReference'
+
+import { getCurrentUser } from '@nextcloud/auth'
+import { destroyCustomPickerElement, isCustomPickerElementRegistered, renderCustomPickerElement, renderWidget } from '@nextcloud/vue/functions/registerReference'
+
+const { pickerUnmounted } = vi.hoisted(() => ({ pickerUnmounted: vi.fn() }))
+
+vi.mock('@nextcloud/auth', () => ({
+	getCurrentUser: vi.fn(() => ({ uid: 'alice', displayName: 'Alice', isAdmin: false })),
+	getRequestToken: () => 'token',
+}))
+
+vi.mock('@/views/CalendarReferencePicker.vue', () => ({
+	default: {
+		template: 'Picker',
+		unmounted: pickerUnmounted,
+	},
+}))
 
 vi.mock('@/views/Calendar.vue', () => ({
 	default: {
@@ -43,5 +60,27 @@ describe('reference', () => {
 		const el = await render({ isPublic: false }, false)
 
 		expect(el.textContent).toContain('Calendar not available')
+	})
+
+	it('should show the calendar picker until it is destroyed', async () => {
+		const el = document.createElement('div')
+
+		const renderResult = await renderCustomPickerElement(el, { providerId: 'calendar', accessible: false } as unknown as Parameters<typeof renderCustomPickerElement>[1]) as unknown as NcCustomPickerRenderResult
+		expect(el.textContent).toBe('Picker')
+
+		destroyCustomPickerElement('calendar', el, renderResult)
+		expect(pickerUnmounted).toHaveBeenCalledOnce()
+		expect(el.textContent).toBe('')
+	})
+
+	it('should not offer the calendar picker to visitors', async () => {
+		vi.mocked(getCurrentUser).mockReturnValue(null)
+		vi.resetModules()
+		window._registerCustomPickerElement = undefined
+		window._vue_richtext_custom_picker_elements = undefined
+
+		await import('@/reference.js')
+
+		expect(isCustomPickerElementRegistered('calendar')).toBe(false)
 	})
 })

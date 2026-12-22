@@ -1,11 +1,11 @@
-import { getRequestToken } from '@nextcloud/auth'
+import { getCurrentUser, getRequestToken } from '@nextcloud/auth'
 import { translate, translatePlural } from '@nextcloud/l10n'
 import { linkTo } from '@nextcloud/router'
 /**
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { NcCustomPickerRenderResult, registerWidget } from '@nextcloud/vue/functions/registerReference'
+import { NcCustomPickerRenderResult, registerCustomPickerElement, registerWidget } from '@nextcloud/vue/functions/registerReference'
 
 import '@/styles/calendar.scss'
 
@@ -57,3 +57,21 @@ registerWidget('calendar_event', async (el, { richObject }) => {
 }, (el, renderResult) => {
 	renderResult.object.unmount()
 })
+
+// Visitors of public pages have no calendars to pick
+if (getCurrentUser()) {
+	registerCustomPickerElement('calendar', async (el) => {
+		const [{ createApp }, { createPinia }, { default: CalendarReferencePicker }] = await Promise.all([
+			import('vue'),
+			import('pinia'),
+			import('@/views/CalendarReferencePicker.vue'),
+		])
+
+		const app = createApp(CalendarReferencePicker)
+		app.use(createPinia())
+		app.mount(el)
+		return new NcCustomPickerRenderResult(el, app)
+	}, (el, renderResult) => {
+		renderResult.object.unmount()
+	}, 'normal')
+}
