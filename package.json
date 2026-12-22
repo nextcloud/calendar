@@ -21,11 +21,12 @@
   "scripts": {
     "analyze": "RSDOCTOR=true rspack build --env production",
     "build": "rspack build --env production",
+    "build:e2e-test-apps": "rspack build --config tests/apps/event_editor_extension/rspack.config.mts",
     "changelog": "conventional-changelog -p angular -n changelog.config.mjs -i CHANGELOG.md -s",
     "changelog:full": "conventional-changelog -p angular -n changelog.config.mjs -i CHANGELOG.md -s -r 0",
     "dev": "rspack build --env development",
-    "lint": "eslint src tests/javascript/component tests/javascript/e2e",
-    "lint:fix": "eslint src tests/javascript/component tests/javascript/e2e --fix",
+    "lint": "eslint src tests/javascript/component tests/javascript/e2e tests/apps",
+    "lint:fix": "eslint src tests/javascript/component tests/javascript/e2e tests/apps --fix",
     "stats": "rspack build --env production --json js/stats.json",
     "stylelint": "stylelint \"css/*.css\" \"css/*.scss\" \"src/**/*.scss\" \"src/**/*.vue\"",
     "stylelint:fix": "stylelint \"css/*.css\" \"css/*.scss\" \"src/**/*.scss\" \"src/**/*.vue\" --fix",
@@ -41,6 +42,7 @@
     "test:unit:coverage": "LANG=C vitest run --coverage",
     "test:unit:watch": "LANG=C vitest --watch",
     "ts:check": "tsc --noEmit",
+    "ts:check:e2e-test-apps": "tsc --noEmit --project tests/apps/event_editor_extension",
     "watch": "rspack build --env development --watch"
   },
   "browserslist": [
@@ -60,6 +62,7 @@
     "@nextcloud/auth": "^2.6.0",
     "@nextcloud/axios": "^2.6.0",
     "@nextcloud/calendar-availability-vue": "^3.0.0",
+    "@nextcloud/calendar-integration": "^0.1.0-alpha.2",
     "@nextcloud/calendar-js": "^8.1.8",
     "@nextcloud/cdav-library": "^3.0.1",
     "@nextcloud/dialogs": "^8.0.0",
