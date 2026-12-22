@@ -321,6 +321,9 @@ import { getUnixTimestampFromDate } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 import { getPrefixedRoute } from '@/utils/router.js'
 
+// The hotkey sees Escape in the capture phase, before these widgets can use it to close their own dropdown (until nextcloud-libraries/nextcloud-vue@64cff0ca3 is released)
+const ESCAPE_OWNING_WIDGETS = '[role="combobox"], [aria-expanded="true"], .vue-date-time-picker'
+
 export default {
 	name: 'EditSimple',
 	components: {
@@ -372,6 +375,7 @@ export default {
 
 	data() {
 		return {
+			closeOnEscapeInInput: true,
 			hasLocation: false,
 			hasDescription: false,
 			hasAttendees: false,
@@ -577,6 +581,15 @@ export default {
 	},
 
 	methods: {
+		isEditorEscape(event) {
+			if (event.key !== 'Escape' || event.isComposing) {
+				return false
+			}
+			// Menus and modals opened from the popover are teleported to the body and close on Escape themselves
+			const inPopover = event.target === document.body || this.$refs.popover?.contains(event.target)
+			return inPopover && !event.target.closest?.(ESCAPE_OWNING_WIDGETS)
+		},
+
 		handleResize() {
 			// Debounce resize events
 			if (this.resizeTimeout) {
