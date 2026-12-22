@@ -12,7 +12,7 @@ describe('TimePicker', () => {
 	it('displays provided date', async () => {
 		const wrapper = mount(TimePicker, {
 			props: {
-				date: new Date('2026-07-11T09:00:00Z'),
+				date: new Date(2026, 6, 11, 9, 0),
 			},
 		})
 
@@ -22,20 +22,20 @@ describe('TimePicker', () => {
 	it('emits change', async () => {
 		const wrapper = mount(TimePicker, {
 			props: {
-				date: new Date('2026-07-11T09:00:00Z'),
+				date: new Date(2026, 6, 11, 9, 0),
 			},
 		})
 
 		const input = wrapper.get('input[type="time"]')
 		await input.setValue('11:30')
 
-		expect(wrapper.emitted('change')).toEqual([[new Date('2026-07-11T11:30:00Z')]])
+		expect(wrapper.emitted('change')).toEqual([[new Date(2026, 6, 11, 11, 30)]])
 	})
 
 	it('does not emit change after inputing same time', async () => {
 		const wrapper = mount(TimePicker, {
 			props: {
-				date: new Date('2026-07-11T09:00:00Z'),
+				date: new Date(2026, 6, 11, 9, 0),
 			},
 		})
 
@@ -50,7 +50,7 @@ describe('TimePicker', () => {
 	it('does cleared input without emmiting change', async () => {
 		const wrapper = mount(TimePicker, {
 			props: {
-				date: new Date('2026-07-11T09:00:00Z'),
+				date: new Date(2026, 6, 11, 9, 0),
 			},
 		})
 
@@ -67,7 +67,7 @@ describe('TimePicker', () => {
 		const wrapper = mount(TimePicker, {
 			attachTo: document.body,
 			props: {
-				date: new Date('2026-07-11T09:00:00Z'),
+				date: new Date(2026, 6, 11, 9, 0),
 			},
 		})
 		const input = wrapper.get('input[type="time"]')
