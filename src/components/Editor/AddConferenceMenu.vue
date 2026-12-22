@@ -4,7 +4,7 @@
  -->
 
 <script setup lang="ts">
-import type { ConferenceProvider } from '@/services/conferenceService.ts'
+import type { Conference, ConferenceProvider } from '@/services/conferenceService.ts'
 
 import { isAxiosError } from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
@@ -13,7 +13,8 @@ import { t } from '@nextcloud/l10n'
 import { NcActionButton, NcActions, NcButton, NcLoadingIcon } from '@nextcloud/vue'
 import { computed, ref } from 'vue'
 import IconVideo from 'vue-material-design-icons/VideoOutline.vue'
-import { createConference } from '@/services/conferenceService.ts'
+import AddConferenceModal from '@/components/Editor/AddConferenceModal.vue'
+import { createConference, linkConferenceRoom } from '@/services/conferenceService.ts'
 import { containsRoomUrl } from '@/services/talkService.ts'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import { applyConferenceLink, hasConferenceLink } from '@/utils/conference.ts'
@@ -46,6 +47,7 @@ const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
 
 const providers: ConferenceProvider[] = isAtLeastVersion(36) ? loadState('calendar', 'conference_providers', []) : []
 const creating = ref(false)
+const modalProvider = ref<ConferenceProvider | null>(null)
 
 const entries = computed<Entry[]>(() => [
 	...(props.talkEnabled ? [{ id: 'talk', label: t('calendar', 'Talk conversation'), provider: null }] : []),
@@ -75,7 +77,9 @@ function singleLabel(entry: Entry): string {
  * @param entry The selected entry
  */
 function select(entry: Entry): void {
-	if (entry.provider) {
+	if (entry.provider?.hasRooms) {
+		modalProvider.value = entry.provider
+	} else if (entry.provider) {
 		addConference(entry.provider)
 	} else {
 		emit('openTalk')
@@ -87,18 +91,39 @@ function select(entry: Entry): void {
  *
  * @param provider The conference provider
  */
-async function addConference(provider: ConferenceProvider): Promise<void> {
+function addConference(provider: ConferenceProvider): Promise<void> {
 	const calendarObjectInstance = calendarObjectInstanceStore.calendarObjectInstance
 	const eventComponent = calendarObjectInstance.eventComponent
+	return applyConference(provider, () => createConference(
+		provider.id,
+		calendarObjectInstance.title || t('calendar', 'Meeting'),
+		eventComponent?.startDate?.unixTime ?? null,
+		eventComponent?.endDate?.unixTime ?? null,
+	))
+}
+
+/**
+ * Add the link of an existing meeting to the event
+ *
+ * @param provider The conference provider
+ * @param roomId The meeting id
+ */
+function pickRoom(provider: ConferenceProvider, roomId: string): Promise<void> {
+	return applyConference(provider, () => linkConferenceRoom(provider.id, roomId))
+}
+
+/**
+ * Add the conference's link to the event
+ *
+ * @param provider The conference provider
+ * @param load Creates or loads the conference
+ */
+async function applyConference(provider: ConferenceProvider, load: () => Promise<Conference>): Promise<void> {
+	modalProvider.value = null
 	creating.value = true
 	try {
-		const conference = await createConference(
-			provider.id,
-			calendarObjectInstance.title || t('calendar', 'Meeting'),
-			eventComponent?.startDate?.unixTime ?? null,
-			eventComponent?.endDate?.unixTime ?? null,
-		)
-		const update = applyConferenceLink(calendarObjectInstance, conference.links[0]!)
+		const conference = await load()
+		const update = applyConferenceLink(calendarObjectInstanceStore.calendarObjectInstance, conference.links[0]!)
 		if ('location' in update) {
 			emit('updateLocation', update.location)
 		} else {
@@ -106,9 +131,9 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 		}
 		showSuccess(t('calendar', 'Added online meeting on {provider}', { provider: provider.name }))
 	} catch (error) {
-		logger.error('Could not create conference', { error, providerId: provider.id })
+		logger.error('Could not add conference', { error, providerId: provider.id })
 		const hint = isAxiosError(error) ? error.response?.data?.error : undefined
-		showError(hint || t('calendar', 'Could not create online meeting.'))
+		showError(hint || t('calendar', 'Could not add online meeting.'))
 	} finally {
 		creating.value = false
 	}
@@ -156,6 +181,12 @@ async function addConference(provider: ConferenceProvider): Promise<void> {
 				{{ entry.label }}
 			</NcActionButton>
 		</NcActions>
+		<AddConferenceModal
+			v-if="modalProvider"
+			:provider="modalProvider"
+			@close="modalProvider = null"
+			@create="addConference(modalProvider!)"
+			@pick="pickRoom(modalProvider!, $event)" />
 	</div>
 </template>
 
