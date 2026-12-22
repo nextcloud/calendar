@@ -10,9 +10,9 @@ declare(strict_types=1);
 namespace OCA\Calendar\Reference;
 
 use OCA\Calendar\AppInfo\Application;
+use OCA\Calendar\Service\CalendarResolverService;
 use OCP\Calendar\ICalendar;
 use OCP\Calendar\ICalendarIsShared;
-use OCP\Calendar\IManager;
 use OCP\Collaboration\Reference\ADiscoverableReferenceProvider;
 use OCP\Collaboration\Reference\IReference;
 use OCP\Collaboration\Reference\Reference;
@@ -26,8 +26,8 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 	public function __construct(
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
-		private IManager $calendarManager,
 		private IUserManager $userManager,
+		private CalendarResolverService $calendarResolver,
 		private ?string $userId,
 	) {
 	}
@@ -65,6 +65,10 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 
 	#[\Override]
 	public function matchReference(string $referenceText): bool {
+		if ($this->getCalendarIdFromLink($referenceText) !== null) {
+			return true;
+		}
+
 		$start = $this->urlGenerator->getAbsoluteURL('/apps/' . Application::APP_ID);
 		$startIndex = $this->urlGenerator->getAbsoluteURL('/index.php/apps/' . Application::APP_ID);
 		if (preg_match('/^' . preg_quote($start, '/') . '\/p\/[a-zA-Z0-9]+$/i', $referenceText) === 1 || preg_match('/^' . preg_quote($startIndex, '/') . '\/p\/[a-zA-Z0-9]+$/i', $referenceText) === 1) {
@@ -97,13 +101,19 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 					);
 					break;
 				case 'private':
-					$url = $this->getViewerCalendarUrl($referenceText);
+					$calendar = $this->findViewerCalendar($referenceText);
+					if ($this->userId === null || $calendar === null) {
+						return $this->getUnavailableReference($referenceText);
+					}
+					$title = $calendar->getDisplayName() ?: $calendar->getUri();
+					$reference->setTitle($title);
+					$reference->setDescription($this->l10n->t('Calendar'));
 					$reference->setRichObject(
 						'calendar_widget',
 						[
-							'title' => 'calendar',
+							'title' => $title,
 							'isPublic' => false,
-							'url' => $url,
+							'url' => $this->calendarResolver->getDavUrl($this->userId, $calendar->getUri()),
 						]
 					);
 					break;
@@ -114,6 +124,28 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 			return $reference;
 		}
 
+		return null;
+	}
+
+	/**
+	 * A reference to a calendar that does not exist or that the current user can't access
+	 */
+	private function getUnavailableReference(string $referenceText): IReference {
+		$reference = new Reference($referenceText);
+		$reference->setAccessible(false);
+		$reference->setTitle($this->l10n->t('Calendar'));
+		$reference->setDescription($this->l10n->t('Calendar not available'));
+		$reference->setRichObject('calendar_widget', ['isPublic' => false]);
+		return $reference;
+	}
+
+	private function getCalendarIdFromLink(string $url): ?int {
+		foreach (['/apps/', '/index.php/apps/'] as $appsPath) {
+			$start = $this->urlGenerator->getAbsoluteURL($appsPath . Application::APP_ID . '/calendar/');
+			if (preg_match('/^' . preg_quote($start, '/') . '(\d+)$/i', $url, $matches) === 1) {
+				return (int)$matches[1];
+			}
+		}
 		return null;
 	}
 
@@ -143,12 +175,21 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 	}
 
 	/**
-	 * A private link points into the calendar home of the user who copied it,
-	 * so look up the same calendar in the calendar home of the current user.
+	 * Find the calendar of a link in the calendar home of the current user. A CalDAV link points into
+	 * the calendar home of the user who copied it, so the calendar is looked up there first.
 	 */
-	private function getViewerCalendarUrl(string $referenceText): ?string {
+	private function findViewerCalendar(string $referenceText): ?ICalendar {
+		if ($this->userId === null) {
+			return null;
+		}
+
+		$calendarId = $this->getCalendarIdFromLink($referenceText);
+		if ($calendarId !== null) {
+			return $this->calendarResolver->findById($this->userId, $calendarId);
+		}
+
 		$link = $this->parsePrivateLink($referenceText);
-		if ($link === null || $this->userId === null) {
+		if ($link === null) {
 			return null;
 		}
 
@@ -157,13 +198,15 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 			return null;
 		}
 
-		$viewerCalendars = $this->calendarManager->getCalendarsForPrincipal('principals/users/' . $this->userId);
-		$linkedCalendar = current($this->calendarManager->getCalendarsForPrincipal('principals/users/' . $linkUserId, [$linkCalendarUri]));
-		if ($linkedCalendar === false) {
+		$linkedCalendar = array_find(
+			$this->calendarResolver->findAll($linkUserId),
+			static fn (ICalendar $calendar): bool => $calendar->getUri() === $linkCalendarUri,
+		);
+		if ($linkedCalendar === null) {
 			return null;
 		}
 
-		foreach ($viewerCalendars as $calendar) {
+		foreach ($this->calendarResolver->findAll($this->userId) as $calendar) {
 			// Keys of federated calendars and subscriptions come from other tables than those of local calendars
 			if ($calendar::class !== $linkedCalendar::class || $calendar->getKey() !== $linkedCalendar->getKey()) {
 				continue;
@@ -174,7 +217,7 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 				return null;
 			}
 
-			return $this->urlGenerator->getWebroot() . '/remote.php/dav/calendars/' . rawurlencode($this->userId) . '/' . rawurlencode($calendar->getUri()) . '/';
+			return $calendar;
 		}
 
 		return null;
@@ -185,6 +228,9 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 	}
 
 	private function getType(string $url): string {
+		if ($this->getCalendarIdFromLink($url) !== null) {
+			return 'private';
+		}
 		if (preg_match('/\/p\/([a-zA-Z0-9]+)/', $url) === 1) {
 			return 'public';
 		}
@@ -200,10 +246,11 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 	}
 
 	/**
-	 * @inheritDoc
+	 * A link resolves differently for each user and language, and anew once the user gets or loses access to its calendar or the calendar is renamed.
 	 */
 	#[\Override]
 	public function getCacheKey(string $referenceId): ?string {
-		return $this->userId ?? '';
+		$calendar = $this->findViewerCalendar($referenceId);
+		return implode('|', [$this->userId, $this->l10n->getLanguageCode(), $calendar?->getUri(), $calendar?->getDisplayName()]);
 	}
 }
