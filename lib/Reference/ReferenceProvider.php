@@ -42,7 +42,7 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 	 */
 	#[\Override]
 	public function getTitle(): string {
-		return 'Calendar';
+		return $this->l10n->t('Calendar');
 	}
 
 	/**
