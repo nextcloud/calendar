@@ -750,6 +750,12 @@ export default {
 				logger.error(`Failed to save event: ${error}`, {
 					error,
 				})
+				if (error.status === 412) {
+					showError(t('calendar', 'Your changes could not be saved because the event changed or was deleted. Reopen it if available and try again.'))
+					this.requiresActionOnRouteLeave = false
+					this.closeEditor()
+					throw error
+				}
 				showError(t('calendar', 'Failed to save event'))
 				this.calendarObjectInstance.eventComponent.markDirty()
 				throw error
@@ -876,20 +882,28 @@ export default {
 		 * Deletes a calendar-object
 		 *
 		 * @param {string} scope Deletion scope: 'occurrence', 'future', or 'series'
-		 * @return {Promise<void>}
+		 * @return {Promise<boolean>} Whether the event was deleted
 		 */
 		async delete(scope = 'occurrence') {
 			if (!this.calendarObject) {
 				logger.error('Calendar-object not found')
-				return
+				return false
 			}
 			if (!this.canDelete(scope)) {
-				return
+				return false
 			}
 
 			this.isLoading = true
-			await this.calendarObjectInstanceStore.deleteCalendarObjectInstance({ scope })
-			this.isLoading = false
+			try {
+				await this.calendarObjectInstanceStore.deleteCalendarObjectInstance({ scope })
+				return true
+			} catch (error) {
+				logger.error('Failed to delete event', { error })
+				showError(t('calendar', 'Failed to delete event'))
+				return false
+			} finally {
+				this.isLoading = false
+			}
 		},
 
 		/**
@@ -899,7 +913,9 @@ export default {
 		 * @return {Promise<void>}
 		 */
 		async deleteAndLeave(scope = 'occurrence') {
-			await this.delete(scope)
+			if (!await this.delete(scope)) {
+				return
+			}
 			this.requiresActionOnRouteLeave = false
 			this.closeEditor()
 		},
