@@ -60,7 +60,7 @@
     "@nextcloud/auth": "^2.6.0",
     "@nextcloud/axios": "^2.6.0",
     "@nextcloud/calendar-availability-vue": "^3.0.0",
-    "@nextcloud/calendar-js": "^8.1.8",
+    "@nextcloud/calendar-js": "^9.0.0",
     "@nextcloud/cdav-library": "^3.0.1",
     "@nextcloud/dialogs": "^8.0.0",
     "@nextcloud/event-bus": "^3.3.3",
