@@ -22,6 +22,8 @@ use OCP\IUserManager;
 
 class ReferenceProvider extends ADiscoverableReferenceProvider {
 	private const PATH_SEGMENT_PATTERN = '(?!(?:\\.|%2e){1,2}\\/)[^\\/\\\\?#]+';
+	/** The end of a public link, also with the view, date and query string that the public page adds to it in the address bar */
+	private const PUBLIC_LINK_PATTERN = '\\/p\\/[a-zA-Z0-9]+(?:\\/[a-zA-Z]+\\/(?:now|[0-9]+-[0-9]{2}-[0-9]{2})(?:\\?[^#]*)?)?';
 
 	public function __construct(
 		private IL10N $l10n,
@@ -67,7 +69,7 @@ class ReferenceProvider extends ADiscoverableReferenceProvider {
 	public function matchReference(string $referenceText): bool {
 		$start = $this->urlGenerator->getAbsoluteURL('/apps/' . Application::APP_ID);
 		$startIndex = $this->urlGenerator->getAbsoluteURL('/index.php/apps/' . Application::APP_ID);
-		if (preg_match('/^' . preg_quote($start, '/') . '\/p\/[a-zA-Z0-9]+$/i', $referenceText) === 1 || preg_match('/^' . preg_quote($startIndex, '/') . '\/p\/[a-zA-Z0-9]+$/i', $referenceText) === 1) {
+		if (preg_match('/^' . preg_quote($start, '/') . self::PUBLIC_LINK_PATTERN . '$/i', $referenceText) === 1 || preg_match('/^' . preg_quote($startIndex, '/') . self::PUBLIC_LINK_PATTERN . '$/i', $referenceText) === 1) {
 			return true;
 		}
 

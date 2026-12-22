@@ -120,6 +120,18 @@ class ReferenceProviderTest extends TestCase {
 		$this->assertFalse($reference->getRichObject()['isPublic']);
 	}
 
+	public function testResolvePublicLinkWithView(): void {
+		$link = 'https://nextcloud.example.com/apps/calendar/p/abc123/dayGridMonth/now';
+
+		$reference = $this->createProvider(null)->resolveReference($link);
+
+		$this->assertNotNull($reference);
+		$this->assertSame('calendar_widget', $reference->getRichObjectType());
+		$this->assertSame('abc123', $reference->getRichObject()['token']);
+		$this->assertSame('/remote.php/dav/public-calendars/abc123/', $reference->getRichObject()['url']);
+		$this->assertTrue($reference->getRichObject()['isPublic']);
+	}
+
 	public function testResolvePrivateLinkIgnoresOtherCalendarTypesWithTheSameKey(): void {
 		$this->calendarsByPrincipal['principals/users/carol'] = [$this->createCalendarOfType(ICreateFromString::class, '1', 'remote')];
 		$provider = $this->createProvider('bob');
@@ -157,6 +169,11 @@ class ReferenceProviderTest extends TestCase {
 			'encoded user id' => ['https://nextcloud.example.com/remote.php/dav/calendars/jane%40example.com/team/'],
 			'user id with dots' => ['https://nextcloud.example.com/remote.php/dav/calendars/jane.doe/.../'],
 			'public link' => ['https://nextcloud.example.com/apps/calendar/p/abc123'],
+			'public link with index.php' => ['https://nextcloud.example.com/index.php/apps/calendar/p/abc123'],
+			'public link with a view' => ['https://nextcloud.example.com/apps/calendar/p/abc123/dayGridMonth/now'],
+			'public link with a view and index.php' => ['https://nextcloud.example.com/index.php/apps/calendar/p/abc123/dayGridMonth/now'],
+			'public link with a view and a date' => ['https://nextcloud.example.com/apps/calendar/p/abc123/timeGridWeek/2026-12-22'],
+			'public link with a view and a query string' => ['https://nextcloud.example.com/apps/calendar/p/abc123/listMonth/now?show=year'],
 		];
 	}
 
@@ -169,6 +186,9 @@ class ReferenceProviderTest extends TestCase {
 
 	public static function nonMatchingLinkProvider(): array {
 		return [
+			'event of a public calendar' => ['https://nextcloud.example.com/apps/calendar/p/abc123/dayGridMonth/now/view/popover/ZXZlbnQ=/1798000000'],
+			'public link with several calendars' => ['https://nextcloud.example.com/apps/calendar/p/abc123-def456/dayGridMonth/now'],
+			'public link on another host' => ['https://other.example.com/apps/calendar/p/abc123/dayGridMonth/now'],
 			'calendar home' => ['https://nextcloud.example.com/remote.php/dav/calendars/admin/'],
 			'calendar object' => ['https://nextcloud.example.com/remote.php/dav/calendars/admin/personal/event.ics'],
 			'query string' => ['https://nextcloud.example.com/remote.php/dav/calendars/admin/personal?x=1/'],
