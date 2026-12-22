@@ -101,15 +101,12 @@ describe('views/EditSimple', () => {
 	})
 
 	describe('in a timezone behind UTC', () => {
-		let originalTz
-
 		beforeEach(() => {
-			originalTz = process.env.TZ
-			process.env.TZ = 'America/New_York'
+			vi.stubEnv('TZ', 'America/New_York')
 		})
 
 		afterEach(() => {
-			process.env.TZ = originalTz
+			vi.unstubAllEnvs()
 		})
 
 		it('opens the full editor for an all-day event duplicated in the popover at local midnight', async () => {
