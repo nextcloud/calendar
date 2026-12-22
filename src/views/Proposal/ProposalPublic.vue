@@ -4,7 +4,7 @@
 -->
 
 <template>
-	<div class="proposal-public__content">
+	<div class="proposal-public__content" :class="{ 'proposal-public__content--mobile': isMobile }">
 		<NcGuestContent v-if="contentView === 'loading' || contentView === 'notfound'">
 			<NcEmptyContent :name="blankViewLabel" :description="blankViewDescription">
 				<template #icon>
@@ -68,6 +68,7 @@
 import type { Proposal, ProposalDate } from '@/models/proposals/proposals'
 
 import { t } from '@nextcloud/l10n'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { computed, onMounted, ref } from 'vue'
 import ProposalIcon from 'vue-material-design-icons/BallotOutline'
 // icons
@@ -88,6 +89,7 @@ import { ProposalDateVote } from '@/types/proposals/proposalEnums'
 import logger from '@/utils/logger.js'
 
 const proposalStore = useProposalStore()
+const isMobile = useIsMobile()
 
 const token = ref('')
 const contentView = ref<'loading' | 'notfound' | 'responded' | 'loaded'>('loading')
@@ -166,10 +168,18 @@ onMounted(() => {
 .proposal-public__content {
   display: flex;
   width: 100vw;
-  height: 100vh;
+  height: 100%;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   align-items: center;
+}
+
+.proposal-public__content--mobile :deep(#guest-content-vue) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
 }
 
 .proposal-public__content-row-details {
@@ -180,6 +190,11 @@ onMounted(() => {
   padding-top: calc(var(--default-grid-baseline) * 4);
   padding-bottom: calc(var(--default-grid-baseline) * 4);
   padding-inline: calc(var(--default-grid-baseline) * 4);
+}
+
+.proposal-public__content--mobile .proposal-public__content-row-details {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .proposal-public__content-row-actions {
@@ -213,18 +228,36 @@ onMounted(() => {
 
 .proposal-public__content-duration {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
+	gap: calc(var(--default-grid-baseline) * 2);
 	width: 100%;
 }
 
 .proposal-public__content-duration-left {
 	display: flex;
 	align-items: center;
+	gap: calc(var(--default-grid-baseline) * 2);
+	white-space: nowrap;
 }
 
 .proposal-public__content-duration-right {
 	margin-inline-start: auto;
+}
+
+.proposal-public__content--mobile .proposal-public__content-row-actions :deep(.button-vue) {
+	width: 100%;
+}
+
+.proposal-public__content--mobile .proposal-public__content-duration-right {
+	flex-basis: 100%;
+	margin-inline-start: 0;
+
+	:deep(.v-select.select) {
+		min-width: 0;
+		width: 100%;
+	}
 }
 
 .proposal-public__content-matrix {
