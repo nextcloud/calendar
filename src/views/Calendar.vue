@@ -322,6 +322,11 @@ export default {
 		}, 1000 * 60)
 	},
 
+	beforeUnmount() {
+		clearInterval(this.backgroundSyncJob)
+		clearInterval(this.timeFrameCacheExpiryJob)
+	},
+
 	async beforeMount() {
 		this.settingsStore.loadSettingsFromServer(getSettingsFromInitialState())
 		this.settingsStore.initializeCalendarJsConfig()
