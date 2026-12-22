@@ -10,6 +10,7 @@ namespace OCA\Calendar\Service;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
 use NCU\Calendar\Conference\IConferenceProvider;
+use NCU\Calendar\Conference\IConferenceRoomProvider;
 use OC\App\CompareVersion;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
@@ -242,7 +243,11 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$provider->method('getId')->willReturn('cms');
 		$provider->method('getName')->willReturn('Cisco Meeting Server');
 		$provider->method('getIconUrl')->willReturn('https://cloud.example.com/icon.svg');
-		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider]);
+		$roomProvider = $this->createMock(IConferenceRoomProvider::class);
+		$roomProvider->method('getId')->willReturn('meet');
+		$roomProvider->method('getName')->willReturn('Meet');
+		$roomProvider->method('getIconUrl')->willReturn('');
+		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider, 'meet' => $roomProvider]);
 		$closure = null;
 		$this->initialStateService->expects(self::once())
 			->method('provideLazyInitialState')
@@ -253,7 +258,10 @@ class CalendarInitialStateServiceTest extends TestCase {
 
 		$this->service->runForEditor();
 
-		self::assertSame([['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg']], $closure());
+		self::assertSame([
+			['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg', 'hasRooms' => false],
+			['id' => 'meet', 'name' => 'Meet', 'iconUrl' => '', 'hasRooms' => true],
+		], $closure());
 	}
 
 	public function testRunAnonymously(): void {
