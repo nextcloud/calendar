@@ -93,7 +93,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: '#FF00FF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
@@ -101,7 +100,7 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			enabled: true,
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			transparency: 'opaque',
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -124,9 +123,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -148,7 +147,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: '#FF00FF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
@@ -156,7 +154,7 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			transparency: 'transparent',
 			enabled: false,
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -179,9 +177,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			transparency: 'transparent',
 			url: '/foo/bar',
@@ -203,13 +201,12 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: '#FF00FF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
 			publishURL: undefined,
 			enabled: undefined,
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -232,9 +229,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: null,
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -256,13 +253,12 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: '#FF00FF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
 			publishURL: undefined,
 			enabled: undefined,
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -285,9 +281,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: true,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: null,
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -309,13 +305,12 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: 'FF00FF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
 			publishURL: undefined,
 			enabled: true,
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -338,9 +333,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: null,
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -362,13 +357,12 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: '#FF00FFFF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
 			publishURL: undefined,
 			enabled: true,
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -391,9 +385,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: null,
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -415,13 +409,12 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: 'FF00FFFF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
 			publishURL: undefined,
 			enabled: true,
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -444,9 +437,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: null,
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -468,13 +461,12 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: 'no-parsable-color-123',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
 			publishURL: undefined,
 			enabled: true,
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -497,9 +489,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: null,
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -529,7 +521,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: '#FF00FF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
@@ -577,7 +568,7 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 					],
 				},
 			],
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -606,9 +597,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: null,
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -662,7 +653,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: '#FF00FF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
@@ -710,7 +700,7 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 					],
 				},
 			],
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject)).toEqual({
@@ -731,9 +721,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: true,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: null,
 			transparency: 'opaque',
 			url: '/foo/bar',
@@ -755,14 +745,13 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			color: '#FF00FF',
 			components: ['VEVENT'],
 			owner: '/remote.php/dav/principals/users/admin/',
-			isWriteable: () => true,
 			isShareable: () => true,
 			isPublishable: () => true,
 			order: undefined,
 			publishURL: undefined,
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			enabled: false,
-			currentUserPrivilegeSet: [],
+			currentUserPrivilegeSet: ['{DAV:}write'],
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -785,9 +774,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			supportsTasks: false,
 			isDelegated: false,
 			isSharedWithMe: false,
-			canCreateObject: false,
-			canDeleteObject: false,
-			canModifyObject: false,
+			canCreateObject: true,
+			canDeleteObject: true,
+			canModifyObject: true,
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			transparency: 'opaque',
 			url: '/remote.php/dav/calendars/admin/personal/',
@@ -798,5 +787,28 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			defaultAlarmPartDay: null,
 			delegatorUrl: '',
 		})
+	})
+
+	it.each([
+		['the write aggregate', ['{DAV:}read', '{DAV:}write'], false],
+		['the all aggregate', ['{DAV:}all'], false],
+		['only granular object privileges', ['{DAV:}read', '{DAV:}write-properties', '{DAV:}bind', '{DAV:}write-content', '{DAV:}unbind'], false],
+		['only read privileges', ['{DAV:}read', '{DAV:}write-properties'], true],
+		['only some object privileges', ['{DAV:}read', '{DAV:}bind', '{DAV:}write-content'], true],
+	])('should derive readOnly from %s', (_, currentUserPrivilegeSet, readOnly) => {
+		const cdavObject = {
+			url: '/remote.php/dav/calendars/admin/work/',
+			displayname: 'Work',
+			color: '#FF00FF',
+			components: ['VEVENT'],
+			owner: '/remote.php/dav/principals/users/alice/',
+			isShareable: () => false,
+			isPublishable: () => false,
+			currentUserPrivilegeSet,
+		}
+
+		expect(mapDavCollectionToCalendar(cdavObject, {
+			url: '/remote.php/dav/principals/users/admin/',
+		}).readOnly).toBe(readOnly)
 	})
 })
