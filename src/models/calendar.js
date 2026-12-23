@@ -101,12 +101,13 @@ function mapDavCollectionToCalendar(calendar, currentUserPrincipal) {
 	const supportsJournals = calendar.components.includes('VJOURNAL')
 	const supportsTasks = calendar.components.includes('VTODO')
 	const owner = calendar.owner
-	const readOnly = !calendar.isWriteable()
 	const canBeShared = calendar.isShareable()
 	const canBePublished = calendar.isPublishable()
 	const canCreateObject = calendar.currentUserPrivilegeSet.includes('{DAV:}bind') || calendar.currentUserPrivilegeSet.includes('{DAV:}write') || calendar.currentUserPrivilegeSet.includes('{DAV:}all') === true
 	const canModifyObject = calendar.currentUserPrivilegeSet.includes('{DAV:}write-content') || calendar.currentUserPrivilegeSet.includes('{DAV:}write') || calendar.currentUserPrivilegeSet.includes('{DAV:}all') === true
 	const canDeleteObject = calendar.currentUserPrivilegeSet.includes('{DAV:}unbind') || calendar.currentUserPrivilegeSet.includes('{DAV:}write') || calendar.currentUserPrivilegeSet.includes('{DAV:}all') === true
+	// Servers may grant the granular privileges without the {DAV:}write aggregate (e.g. federated calendars)
+	const readOnly = !(canCreateObject && canModifyObject && canDeleteObject)
 	const order = calendar.order || 0
 	const url = calendar.url
 	const publishURL = calendar.publishURL || null
