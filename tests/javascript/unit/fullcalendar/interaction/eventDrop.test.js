@@ -1010,7 +1010,6 @@ describe('fullcalendar/eventDrop test suite', () => {
 		const calendar = {
 			isDelegated: true,
 			delegatorUrl: '/remote.php/dav/principals/users/organizer/',
-			readOnly: false,
 			canCreateObject: true,
 			canModifyObject: true,
 		}

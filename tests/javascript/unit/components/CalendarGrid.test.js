@@ -33,10 +33,10 @@ describe('components/CalendarGrid', () => {
 	it('colors events without a calendar like the calendar new events are created in', () => {
 		const calendarsStore = useCalendarsStore()
 		calendarsStore.calendars = [
-			{ id: 'read-only', color: '#ff0000', order: 0, supportsEvents: true, readOnly: true },
-			{ id: 'tasks', color: '#00ff00', order: 1, supportsEvents: false, readOnly: false },
-			{ id: 'work', color: '#0000ff', order: 3, supportsEvents: true, readOnly: false },
-			{ id: 'personal', color: '#0082c9', order: 2, supportsEvents: true, readOnly: false },
+			{ id: 'read-only', color: '#ff0000', order: 0, supportsEvents: true },
+			{ id: 'tasks', color: '#00ff00', order: 1, supportsEvents: false, canCreateObject: true },
+			{ id: 'work', color: '#0000ff', order: 3, supportsEvents: true, canCreateObject: true },
+			{ id: 'personal', color: '#0082c9', order: 2, supportsEvents: true, canCreateObject: true },
 		]
 
 		const wrapper = mountGrid()

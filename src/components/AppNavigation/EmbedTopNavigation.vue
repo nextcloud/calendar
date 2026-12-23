@@ -68,7 +68,7 @@ async function copySubscriptionLink(calendar: CalendarInterface): Promise<void> 
 					<Download :size="20" decorative />
 				</template>
 				<ActionLink
-					v-for="calendar in calendarsStore.sortedSubscriptions"
+					v-for="calendar in calendarsStore.sortedReadOnlyCalendars"
 					:key="calendar.id"
 					target="_blank"
 					:href="calendar.url + '?export'">
@@ -83,7 +83,7 @@ async function copySubscriptionLink(calendar: CalendarInterface): Promise<void> 
 					<CalendarBlank :size="20" decorative />
 				</template>
 				<ActionButton
-					v-for="calendar in calendarsStore.sortedSubscriptions"
+					v-for="calendar in calendarsStore.sortedReadOnlyCalendars"
 					:key="calendar.id"
 					@click.prevent.stop="copySubscriptionLink(calendar)">
 					<template #icon>
