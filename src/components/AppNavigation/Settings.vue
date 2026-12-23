@@ -360,7 +360,7 @@ export default {
 
 		defaultCalendarOptions() {
 			return this.calendarsStore.calendars
-				.filter((calendar) => !calendar.readOnly
+				.filter((calendar) => calendar.canCreateObject
 					&& !calendar.isSharedWithMe
 					&& calendar.supportsEvents)
 		},

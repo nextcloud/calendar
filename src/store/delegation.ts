@@ -169,7 +169,7 @@ export default defineStore('delegation', () => {
 	 * The calendars are tagged with isDelegated=true so CalendarList can show them
 	 * in their own section.
 	 *
-	 * Read-only delegators' calendars are additionally marked readOnly=true so they
+	 * Read-only delegators' calendars additionally lose all object permissions so they
 	 * are excluded from the calendar picker (which only lists writable calendars).
 	 */
 	async function fetchDelegatedCalendars(): Promise<void> {
@@ -201,7 +201,7 @@ export default defineStore('delegation', () => {
 						isDelegated: true,
 						delegatorUrl: canonicalDelegatorUrl,
 						// Read-only proxy access: prevent editing and hide from calendar picker
-						...(permission === 'read' ? { readOnly: true } : {}),
+						...(permission === 'read' ? { canCreateObject: false, canModifyObject: false, canDeleteObject: false } : {}),
 					}))
 
 				for (const calendar of mappedCalendars) {

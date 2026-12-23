@@ -30,7 +30,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			publishURL: null,
 			timezone: null,
 			url: '',
-			readOnly: false,
 			order: 0,
 			isDelegated: false,
 			isSharedWithMe: false,
@@ -69,7 +68,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			publishURL: null,
 			timezone: null,
 			url: '',
-			readOnly: false,
 			order: 0,
 			isDelegated: false,
 			isSharedWithMe: false,
@@ -103,7 +101,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			enabled: true,
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			transparency: 'opaque',
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -119,7 +119,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -158,7 +157,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			transparency: 'transparent',
 			enabled: false,
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -174,7 +175,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -211,7 +211,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: undefined,
 			publishURL: undefined,
 			enabled: undefined,
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -227,7 +229,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -264,7 +265,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: undefined,
 			publishURL: undefined,
 			enabled: undefined,
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -280,7 +283,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -317,7 +319,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: undefined,
 			publishURL: undefined,
 			enabled: true,
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -333,7 +337,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -370,7 +373,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: undefined,
 			publishURL: undefined,
 			enabled: true,
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -386,7 +391,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -423,7 +427,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: undefined,
 			publishURL: undefined,
 			enabled: true,
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -439,7 +445,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -476,7 +481,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: undefined,
 			publishURL: undefined,
 			enabled: true,
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -492,7 +499,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -579,7 +585,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 					],
 				},
 			],
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -596,7 +604,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [
 				{ id: 'share1' },
 				{ id: 'share2' },
@@ -712,7 +719,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 					],
 				},
 			],
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject)).toEqual({
@@ -726,7 +735,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -764,7 +772,9 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			publishURL: undefined,
 			timezone: 'BEGIN:VCALENDAR...END:VCALENDAR',
 			enabled: false,
-			currentUserPrivilegeSet: ['{DAV:}write'],
+			canCreateObject: () => true,
+			canModifyObject: () => true,
+			canDeleteObject: () => true,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
@@ -780,7 +790,6 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			order: 0,
 			owner: '/remote.php/dav/principals/users/admin/',
 			publishURL: null,
-			readOnly: false,
 			shares: [],
 			supportsEvents: true,
 			supportsJournals: false,
@@ -804,12 +813,10 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 	})
 
 	it.each([
-		['the write aggregate', ['{DAV:}read', '{DAV:}write'], false],
-		['the all aggregate', ['{DAV:}all'], false],
-		['only granular object privileges', ['{DAV:}read', '{DAV:}write-properties', '{DAV:}bind', '{DAV:}write-content', '{DAV:}unbind'], false],
-		['only read privileges', ['{DAV:}read', '{DAV:}write-properties'], true],
-		['only some object privileges', ['{DAV:}read', '{DAV:}bind', '{DAV:}write-content'], true],
-	])('should derive readOnly from %s', (_, currentUserPrivilegeSet, readOnly) => {
+		['create', [true, false, false]],
+		['modify', [false, true, false]],
+		['delete', [false, false, true]],
+	])('should map the permission to %s objects', (_, [canCreateObject, canModifyObject, canDeleteObject]) => {
 		const cdavObject = {
 			url: '/remote.php/dav/calendars/admin/work/',
 			displayname: 'Work',
@@ -818,11 +825,13 @@ describe('Test suite: Calendar model (models/calendar.js)', () => {
 			owner: '/remote.php/dav/principals/users/alice/',
 			isShareable: () => false,
 			isPublishable: () => false,
-			currentUserPrivilegeSet,
+			canCreateObject: () => canCreateObject,
+			canModifyObject: () => canModifyObject,
+			canDeleteObject: () => canDeleteObject,
 		}
 
 		expect(mapDavCollectionToCalendar(cdavObject, {
 			url: '/remote.php/dav/principals/users/admin/',
-		}).readOnly).toBe(readOnly)
+		})).toMatchObject({ canCreateObject, canModifyObject, canDeleteObject })
 	})
 })

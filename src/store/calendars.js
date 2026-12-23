@@ -69,7 +69,7 @@ export default defineStore('calendars', {
 		sortedCalendars(state) {
 			return state.calendars
 				.filter((calendar) => calendar.supportsEvents)
-				.filter((calendar) => !calendar.readOnly)
+				.filter((calendar) => calendar.canCreateObject)
 				.sort((a, b) => a.order - b.order)
 		},
 
@@ -96,7 +96,7 @@ export default defineStore('calendars', {
 		 */
 		sortedWritableCalendarsEvenWithoutSupportForEvents(state) {
 			return state.calendars
-				.filter((calendar) => !calendar.readOnly)
+				.filter((calendar) => calendar.canCreateObject)
 				.sort((a, b) => a.order - b.order)
 		},
 
@@ -109,7 +109,7 @@ export default defineStore('calendars', {
 		ownSortedCalendars(state) {
 			return state.calendars
 				.filter((calendar) => calendar.supportsEvents)
-				.filter((calendar) => !calendar.readOnly)
+				.filter((calendar) => calendar.canCreateObject)
 				.filter((calendar) => !calendar.isSharedWithMe)
 				.sort((a, b) => a.order - b.order)
 		},
@@ -173,15 +173,15 @@ export default defineStore('calendars', {
 		},
 
 		/**
-		 * List of sorted subscriptions
+		 * List of sorted calendars the user cannot add events to
 		 *
 		 * @param {object} state the store data
 		 * @return {Array}
 		 */
-		sortedSubscriptions(state) {
+		sortedReadOnlyCalendars(state) {
 			return state.calendars
 				.filter((calendar) => calendar.supportsEvents)
-				.filter((calendar) => calendar.readOnly)
+				.filter((calendar) => !calendar.canCreateObject)
 				.sort((a, b) => a.order - b.order)
 		},
 

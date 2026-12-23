@@ -33,7 +33,7 @@ describe('fullcalendar/eventSource test suite', () => {
 		const calendar = {
 			id: 'calendar-id-123',
 			color: '#ff00ff',
-			readOnly: false,
+			canModifyObject: true,
 		}
 
 		const eventSourceFunction = eventSource()
@@ -53,7 +53,6 @@ describe('fullcalendar/eventSource test suite', () => {
 		const calendar = {
 			id: 'calendar-id-123',
 			color: '#ff00ff',
-			readOnly: true,
 		}
 
 		const eventSourceFunction = eventSource()
@@ -83,7 +82,6 @@ describe('fullcalendar/eventSource test suite', () => {
 		const calendar = {
 			id: 'calendar-id-123',
 			color: '#ff00ff',
-			readOnly: true,
 		}
 
 		const getTimezoneForId = vi.fn()
@@ -152,7 +150,6 @@ describe('fullcalendar/eventSource test suite', () => {
 		const calendar = {
 			id: 'calendar-id-123',
 			color: '#ff00ff',
-			readOnly: true,
 		}
 
 		const getTimezoneForId = vi.fn()
@@ -216,7 +213,6 @@ describe('fullcalendar/eventSource test suite', () => {
 		const calendar = {
 			id: 'calendar-id-123',
 			color: '#ff00ff',
-			readOnly: true,
 		}
 
 		const getTimezoneForId = vi.fn()
@@ -283,7 +279,6 @@ describe('fullcalendar/eventSource test suite', () => {
 		const calendar = {
 			id: 'calendar-id-123',
 			color: '#ff00ff',
-			readOnly: true,
 		}
 
 		const getTimezoneForId = vi.fn()
