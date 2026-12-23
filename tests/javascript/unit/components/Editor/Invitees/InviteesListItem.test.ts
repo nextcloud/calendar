@@ -7,6 +7,7 @@ import { NcActionButton, NcActionLink, NcActionRadio } from '@nextcloud/vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
+import AttendeeLanguageModal from '@/components/Editor/Invitees/AttendeeLanguageModal.vue'
 import InviteesListItem from '@/components/Editor/Invitees/InviteesListItem.vue'
 import { getAttendee } from './fixtures.ts'
 import { getAttendeeDetails } from '@/services/attendeeDetails.js'
@@ -119,6 +120,22 @@ describe('components/Editor/Invitees/InviteesListItem', () => {
 
 		expect(wrapper.findAllComponents(NcActionButton).map((button) => button.text())).toEqual(['Copy name and email address'])
 		expect(wrapper.findAllComponents(NcActionRadio)).toHaveLength(0)
+	})
+
+	it('offers to set the invitation language', async () => {
+		const wrapper = mountItem()
+
+		expect(wrapper.findComponent(AttendeeLanguageModal).exists()).toBe(false)
+		actionButton(wrapper, 'Set invitation language').vm.$emit('click')
+		await flushPromises()
+
+		expect(wrapper.getComponent(AttendeeLanguageModal).props('attendee')).toBe(wrapper.props('attendee'))
+	})
+
+	it('names the language action after the current override', () => {
+		const wrapper = mountItem({ attendee: getAttendee('alice@example.com', { commonName: 'Alice', language: 'de' }) })
+
+		expect(actionButton(wrapper, 'Invitation language: de')).toBeDefined()
 	})
 
 	it('names groups with their member count', () => {
