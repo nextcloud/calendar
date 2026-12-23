@@ -45,6 +45,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\L10N\IFactory as L10NFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IMailer;
@@ -76,6 +77,9 @@ class ProposalServiceTest extends TestCase {
 	protected IManager|MockObject $calendarManager;
 	protected INotificationManager|MockObject $notificationManager;
 	protected IEventDispatcher|MockObject $eventDispatcher;
+	protected L10NFactory|MockObject $l10nFactory;
+	protected ?IL10N $resolvedRecipientL10n = null;
+	protected array $resolvedL10nArgs = [];
 	protected ProposalService $service;
 	protected IUser|MockObject $user;
 
@@ -97,6 +101,13 @@ class ProposalServiceTest extends TestCase {
 		$this->calendarManager = $this->createMock(Manager::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->l10nFactory = $this->createMock(L10NFactory::class);
+		$this->l10nFactory->method('findGenericLanguage')->willReturn('en');
+		$this->l10nFactory->method('findLocale')->willReturn('en');
+		$this->l10nFactory->method('get')->willReturnCallback(function (string $app, string $lang, string $locale): IL10N {
+			$this->resolvedL10nArgs = [$app, $lang, $locale];
+			return $this->resolvedRecipientL10n ?? $this->l10n;
+		});
 		$this->user = $this->createMock(IUser::class);
 
 		$this->user->method('getUID')->willReturn('testuser');
@@ -119,6 +130,7 @@ class ProposalServiceTest extends TestCase {
 			$this->calendarManager,
 			$this->notificationManager,
 			$this->eventDispatcher,
+			$this->l10nFactory,
 		);
 	}
 
@@ -561,6 +573,49 @@ class ProposalServiceTest extends TestCase {
 		return $footers;
 	}
 
+	public function testProposalEmailUsesTheRecipientAccountLanguage(): void {
+		$template = $this->createMock(IEMailTemplate::class);
+		$subjects = new \ArrayObject();
+		$template->method('setSubject')->willReturnCallback(function (string $s) use ($subjects): void {
+			$subjects[] = $s;
+		});
+		$template->method('renderSubject')->willReturnCallback(function () use ($subjects): string {
+			return (string)$subjects[0];
+		});
+
+		// go through the mail provider path — the fallback system-mailer path
+		// needs Util::getDefaultEmailAddress which requires a running server
+		$this->appConfig->method('getValueBool')->willReturnCallback(
+			fn (string $app, string $key, bool $default) => $key === 'mail_providers_enabled' ? true : $default
+		);
+		$message = $this->createMock(\OCP\Mail\Provider\IMessage::class);
+		$mailService = $this->createMock(ProposalMailServiceStub::class);
+		$mailService->method('initiateMessage')->willReturn($message);
+		$this->userMailManager->method('findServiceByAddress')->willReturn($mailService);
+
+		$recipient = $this->createMock(IUser::class);
+		$recipient->method('getUID')->willReturn('alice');
+		$this->userManager->method('getByEmail')->with('alice@example.com')->willReturn([$recipient]);
+		$this->userConfig->method('getValueString')->willReturnCallback(
+			fn (string $uid, string $app, string $key) => ($uid === 'alice' && $key === 'lang') ? 'de' : (($uid === 'alice' && $key === 'locale') ? 'de_DE' : '')
+		);
+
+		$germanL10n = $this->createMock(IL10N::class);
+		$germanL10n->method('t')->willReturnCallback(fn (string $text, array $parameters = []): string => 'de:' . vsprintf($text, $parameters));
+		$germanL10n->method('l')->willReturn('de-format');
+		$this->resolvedRecipientL10n = $germanL10n;
+		$this->arrangeDestroyWithOneExternalParticipant($template);
+
+		$proposal = $this->service->fetchProposal($this->user, 1);
+		$participant = $proposal->getParticipants()[0];
+
+		$send = new \ReflectionMethod($this->service, 'sendEmailNotifications');
+		$send->invoke($this->service, $this->user, $proposal, $participant, 'C');
+
+		$this->assertSame(['calendar', 'de', 'de_DE'], $this->resolvedL10nArgs);
+		$this->assertSame(['de:Test User has proposed a meeting'], $subjects->getArrayCopy());
+	}
+
 	private function arrangeDestroyWithOneExternalParticipant(IEMailTemplate|MockObject $template): void {
 		$proposalEntry = $this->createProposalEntry(1, 'Test Proposal');
 		$proposalEntry->setDuration(30);
@@ -896,6 +951,7 @@ class ProposalServiceTest extends TestCase {
 				$this->calendarManager,
 				$this->notificationManager,
 				$this->eventDispatcher,
+				$this->l10nFactory,
 			])
 			->onlyMethods(['getInvitationResponseServer'])
 			->getMock();
@@ -1159,4 +1215,7 @@ class ProposalServiceTest extends TestCase {
 		$response->setDates(new ProposalResponseDateCollection());
 		return $response;
 	}
+}
+
+interface ProposalMailServiceStub extends \OCP\Mail\Provider\IService, \OCP\Mail\Provider\IMessageSend {
 }

@@ -41,6 +41,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\L10N\IFactory as L10NFactory;
 use OCP\Mail\IMailer;
 use OCP\Mail\Provider\Address;
 use OCP\Mail\Provider\IManager as IMailManager;
@@ -70,6 +71,7 @@ class ProposalService {
 		private IManager $calendarManager,
 		private INotificationManager $notificationManager,
 		private IEventDispatcher $eventDispatcher,
+		private L10NFactory $l10nFactory,
 	) {
 	}
 
@@ -501,6 +503,25 @@ class ProposalService {
 		}
 	}
 
+	/**
+	 * Resolve the recipient's language the same way IMipService does for
+	 * regular invites: the account language when the address maps to a local
+	 * user, the instance default otherwise.
+	 */
+	private function getRecipientL10n(string $address): IL10N {
+		$language = null;
+		$locale = null;
+		$users = $this->userManager->getByEmail($address) ?? [];
+		if ($users !== []) {
+			$recipient = array_shift($users);
+			$language = $this->userConfig->getValueString($recipient->getUID(), 'core', 'lang', '') ?: null;
+			$locale = $this->userConfig->getValueString($recipient->getUID(), 'core', 'locale', '') ?: null;
+		}
+		$language ??= $this->l10nFactory->findGenericLanguage();
+		$locale ??= $this->l10nFactory->findLocale($language);
+		return $this->l10nFactory->get('calendar', $language, $locale);
+	}
+
 	private function sendEmailNotifications(IUser $user, ProposalObject $proposal, ProposalParticipantObject $participant, string $reason): void {
 		// if the user has no configured email address, we cannot send notifications
 		if (empty($user->getEMailAddress())) {
@@ -522,56 +543,58 @@ class ProposalService {
 			return;
 		}
 
+		$l10n = $this->getRecipientL10n($recipientAddress);
+
 		$template = $this->systemMailManager->createEMailTemplate('calendar.proposal.notification');
 		$template->addHeader();
 
 		// subject
 		match ($reason) {
 			'C' => $template->setSubject(
-				$this->l10n->t('%s has proposed a meeting', [$senderName])
+				$l10n->t('%s has proposed a meeting', [$senderName])
 			),
 			'M' => $template->setSubject(
-				$this->l10n->t('%s has updated a proposed meeting', [$senderName])
+				$l10n->t('%s has updated a proposed meeting', [$senderName])
 			),
 			'D' => $template->setSubject(
-				$this->l10n->t('%s has canceled a proposed meeting', [$senderName])
+				$l10n->t('%s has canceled a proposed meeting', [$senderName])
 			)
 		};
 		// heading
 		match ($reason) {
 			'C' => $template->addHeading(
-				$this->l10n->t('Dear %s, a new meeting has been proposed', [$recipientName])
+				$l10n->t('Dear %s, a new meeting has been proposed', [$recipientName])
 			),
 			'M' => $template->addHeading(
-				$this->l10n->t('Dear %s, a proposed meeting has been updated', [$recipientName])
+				$l10n->t('Dear %s, a proposed meeting has been updated', [$recipientName])
 			),
 			'D' => $template->addHeading(
-				$this->l10n->t('Dear %s, a proposed meeting has been cancelled', [$recipientName])
+				$l10n->t('Dear %s, a proposed meeting has been cancelled', [$recipientName])
 			)
 		};
 		// buttons
 		if ($reason !== 'D') {
 			$template->addBodyButton(
-				$this->l10n->t('Respond'),
+				$l10n->t('Respond'),
 				$this->urlGenerator->linkToRouteAbsolute('Calendar.ProposalPublic.index', ['token' => $recipientToken])
 			);
 		}
 		// title
 		$title = $proposal->getTitle();
 		if (!empty($title)) {
-			$template->addBodyListItem($title, $this->l10n->t('Title:'));
+			$template->addBodyListItem($title, $l10n->t('Title:'));
 		}
 		// description
 		if (!empty($proposal->getDescription())) {
-			$template->addBodyListItem($proposal->getDescription(), $this->l10n->t('Description:'));
+			$template->addBodyListItem($proposal->getDescription(), $l10n->t('Description:'));
 		}
 		// location
 		if (!empty($proposal->getLocation())) {
-			$template->addBodyListItem($proposal->getLocation(), $this->l10n->t('Location:'));
+			$template->addBodyListItem($proposal->getLocation(), $l10n->t('Location:'));
 		}
 		// duration
 		if ($proposal->getDuration() > 0) {
-			$template->addBodyListItem($this->l10n->t('%1$s minutes', [(string)$proposal->getDuration()]), $this->l10n->t('Duration:'));
+			$template->addBodyListItem($l10n->t('%1$s minutes', [(string)$proposal->getDuration()]), $l10n->t('Duration:'));
 		}
 		// dates
 		$timezoneString = $this->userConfig->getValueString($user->getUID(), 'core', 'timezone', 'UTC') ?: 'UTC';
@@ -585,16 +608,16 @@ class ProposalService {
 		foreach ($proposal->getDates()->sortByDate() as $date) {
 			$dtStart = \DateTime::createFromImmutable($date->getDate())->setTimezone($userTimezone);
 			$dtEnd = (clone $dtStart)->add(new \DateInterval("PT{$proposal->getDuration()}M"));
-			$textDate = $this->l10n->l('date', $dtStart, ['width' => 'long']);
-			$textStart = $this->l10n->l('time', $dtStart, ['width' => 'short']);
-			$textEnd = $this->l10n->l('time', $dtEnd, ['width' => 'short']);
-			$temporaryText .= $this->l10n->t('%1$s from %2$s to %3$s', [$textDate, $textStart, $textEnd]) . "\n";
+			$textDate = $l10n->l('date', $dtStart, ['width' => 'long']);
+			$textStart = $l10n->l('time', $dtStart, ['width' => 'short']);
+			$textEnd = $l10n->l('time', $dtEnd, ['width' => 'short']);
+			$temporaryText .= $l10n->t('%1$s from %2$s to %3$s', [$textDate, $textStart, $textEnd]) . "\n";
 		}
 
 		$temporaryText .= '(' . $userTimezone->getName() . ')';
-		$template->addBodyListItem($temporaryText, $this->l10n->t('Dates:'));
+		$template->addBodyListItem($temporaryText, $l10n->t('Dates:'));
 
-		$template->addFooter($this->l10n->t('Replies to this email will be sent to the organizer.'));
+		$template->addFooter($l10n->t('Replies to this email will be sent to the organizer.'));
 
 		try {
 			if ($this->appConfig->getValueBool('core', 'mail_providers_enabled', true)) {
