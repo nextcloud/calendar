@@ -24,6 +24,7 @@ export function getAttendee(email: string, props: Partial<Attendee> = {}, userTy
 		rsvp: true,
 		uri: `mailto:${email}`,
 		member: null,
+		language: null,
 		...props,
 	}
 }

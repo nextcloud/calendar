@@ -262,7 +262,10 @@ function changeOrganizer({ address, label }: OrganizerOption, attend: boolean): 
  * @param attendee The attendee to add
  */
 function addAttendee(attendee: AttendeeSearchResult): void {
-	const { commonName, email, calendarUserType, language, timezoneId, member } = attendee
+	const { commonName, email, calendarUserType, timezoneId, member } = attendee
+	// An existing row keeps its own language — an explicit override, or a
+	// deliberate reset to Default, must survive group expansion
+	let { language } = attendee
 	let members: string | string[] | null | undefined = member
 	let modifiedMember = null
 	if (calendarUserType === 'INDIVIDUAL' && member) {
@@ -271,6 +274,7 @@ function addAttendee(attendee: AttendeeSearchResult): void {
 
 	if (modifiedMember) {
 		const group = modifiedMember.attendeeProperty.member
+		language = modifiedMember.language ?? null
 		calendarObjectInstanceStore.removeAttendee({
 			attendee: modifiedMember,
 		})
