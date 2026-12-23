@@ -17,7 +17,7 @@ describe('components/AppNavigation/EditCalendarModal', () => {
 		const vm = {
 			calendar: {
 				isSharedWithMe: false,
-				readOnly: false,
+				canCreateObject: true,
 				dav,
 				...calendar,
 			},
@@ -31,16 +31,16 @@ describe('components/AppNavigation/EditCalendarModal', () => {
 	})
 
 	it('allows changing the transparency of own read-only calendars when the server reports it', () => {
-		expect(canChangeTransparency({ readOnly: true }, { transparency: 'opaque' })).toBe(true)
-		expect(canChangeTransparency({ readOnly: true }, { transparency: 'transparent' })).toBe(true)
+		expect(canChangeTransparency({ canCreateObject: false }, { transparency: 'opaque' })).toBe(true)
+		expect(canChangeTransparency({ canCreateObject: false }, { transparency: 'transparent' })).toBe(true)
 	})
 
 	it('does not allow changing the transparency of own read-only calendars when the server does not report it', () => {
-		expect(canChangeTransparency({ readOnly: true }, {})).toBe(false)
+		expect(canChangeTransparency({ canCreateObject: false }, {})).toBe(false)
 	})
 
 	it('does not allow changing the transparency of calendars shared with the user', () => {
 		expect(canChangeTransparency({ isSharedWithMe: true })).toBe(false)
-		expect(canChangeTransparency({ isSharedWithMe: true, readOnly: true })).toBe(false)
+		expect(canChangeTransparency({ isSharedWithMe: true, canCreateObject: false })).toBe(false)
 	})
 })

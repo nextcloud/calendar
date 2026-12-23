@@ -224,7 +224,7 @@ export default {
 
 		hasReadOnlyItems() {
 			return this.items.some((item) => item.vobject?.calendar?.isSharedWithMe
-				&& item.vobject.calendar.readOnly
+				&& !item.vobject.calendar.canDeleteObject
 				&& !item.canDelete
 				&& !item.canRestore)
 		},

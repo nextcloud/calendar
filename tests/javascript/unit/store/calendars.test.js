@@ -64,10 +64,10 @@ describe('store/calendars test suite', () => {
 			order: 2,
 			supportsEvents: false,
 			supportsJournals: true,
+			canCreateObject: true,
 		}
 		const calendarReadOnly = {
 			id: '2',
-			readOnly: true,
 			supportsEvents: true,
 		}
 		const calendarOrderFirst = {
@@ -75,6 +75,7 @@ describe('store/calendars test suite', () => {
 			order: 1,
 			supportsEvents: true,
 			supportsJournals: false,
+			canCreateObject: true,
 		}
 		calendarsStore.addCalendarMutation({ calendar: calendarOrderLast })
 		calendarsStore.addCalendarMutation({ calendar: calendarReadOnly })
@@ -82,5 +83,23 @@ describe('store/calendars test suite', () => {
 
 		const writableCalendars = calendarsStore.sortedWritableCalendarsEvenWithoutSupportForEvents
 		expect(writableCalendars).toMatchObject([calendarOrderFirst, calendarOrderLast])
+	})
+
+	it('treats calendars without object permissions as read-only', () => {
+		const calendarsStore = useCalendarsStore()
+		const own = { id: 'own', order: 0, supportsEvents: true, canCreateObject: true, canModifyObject: true, canDeleteObject: true }
+		const writableShare = { id: 'writable-share', order: 1, supportsEvents: true, isSharedWithMe: true, canCreateObject: true, canModifyObject: true, canDeleteObject: true }
+		const readOnlyShare = { id: 'read-only-share', order: 2, supportsEvents: true, isSharedWithMe: true }
+		const subscription = { id: 'subscription', order: 3, supportsEvents: true }
+		const tasks = { id: 'tasks', order: 4, supportsEvents: false, canCreateObject: true }
+		for (const calendar of [own, writableShare, readOnlyShare, subscription, tasks]) {
+			calendarsStore.addCalendarMutation({ calendar })
+		}
+
+		const ids = (calendars) => calendars.map((calendar) => calendar.id)
+		expect(ids(calendarsStore.sortedCalendars)).toEqual(['own', 'writable-share'])
+		expect(ids(calendarsStore.ownSortedCalendars)).toEqual(['own'])
+		expect(ids(calendarsStore.sortedWritableCalendarsEvenWithoutSupportForEvents)).toEqual(['own', 'writable-share', 'tasks'])
+		expect(ids(calendarsStore.sortedReadOnlyCalendars)).toEqual(['read-only-share', 'subscription'])
 	})
 })

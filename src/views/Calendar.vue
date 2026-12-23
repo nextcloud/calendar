@@ -353,7 +353,7 @@ export default {
 			})
 
 			const writeableCalendarIndex = calendars.findIndex((calendar) => {
-				return !calendar.readOnly
+				return calendar.canCreateObject
 			})
 
 			// No writeable calendars? Create a new one!

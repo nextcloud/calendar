@@ -106,7 +106,7 @@ export function isOrganizerOrDelegate(currentUserPrincipalEmail, organizer, cale
 		return true
 	}
 
-	if (!calendar?.isDelegated || calendar.readOnly || !(calendar.canCreateObject || calendar.canModifyObject)) {
+	if (!calendar?.isDelegated || !(calendar.canCreateObject || calendar.canModifyObject)) {
 		return false
 	}
 
