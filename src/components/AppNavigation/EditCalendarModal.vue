@@ -38,6 +38,7 @@
 					:helperText="!isCalendarNameValid ? $t('calendar', 'Calendar name can not be blank') : ''"
 					@update:modelValue="calendarNameChanged = true" />
 			</div>
+			<SubscriptionSource v-if="mayBeSubscription" :key="calendar.id" :calendarUrl="calendar.url" />
 			<template v-if="canChangeTransparency">
 				<NcCheckboxRadioSwitch v-model="isTransparent">
 					{{ $t('calendar', 'Never show me as busy (set this calendar to transparent)') }}
@@ -140,14 +141,17 @@ import InternalLink from '@/components/AppNavigation/EditCalendarModal/InternalL
 import PublishCalendar from '@/components/AppNavigation/EditCalendarModal/PublishCalendar.vue'
 import ShareItem from '@/components/AppNavigation/EditCalendarModal/ShareItem.vue'
 import SharingSearch from '@/components/AppNavigation/EditCalendarModal/SharingSearch.vue'
+import SubscriptionSource from '@/components/AppNavigation/EditCalendarModal/SubscriptionSource.vue'
 import { getDefaultAlarms } from '@/defaults/defaultAlarmProvider.js'
 import alarmFormat from '@/filters/alarmFormat.js'
+import { CALDAV_BIRTHDAY_CALENDAR } from '@/models/consts.js'
 import useCalendarsStore from '@/store/calendars.js'
 import useSettingsStore from '@/store/settings.js'
 import {
 	getAmountAndUnitForTimedEvents,
 	getAmountHoursMinutesAndUnitForAllDayEvents,
 } from '@/utils/alarms.js'
+import { isDeckCalendar } from '@/utils/calendar.ts'
 import logger from '@/utils/logger.js'
 import { isAfterVersion } from '@/utils/nextcloudVersion.ts'
 
@@ -167,6 +171,7 @@ export default {
 		CloseIcon,
 		CheckIcon,
 		InternalLink,
+		SubscriptionSource,
 		NcAppNavigationSpacer,
 		NcCheckboxRadioSwitch,
 	},
@@ -218,6 +223,20 @@ export default {
 			}
 
 			return this.calendar.canBeShared || this.calendar.canBePublished
+		},
+
+		/**
+		 * Whether the calendar may be a subscription
+		 *
+		 * The server lists cached subscriptions as read-only calendars without their source.
+		 *
+		 * @return {boolean}
+		 */
+		mayBeSubscription() {
+			return !this.calendar.canCreateObject
+				&& !this.calendar.isSharedWithMe
+				&& !this.calendar.url.endsWith(`/${CALDAV_BIRTHDAY_CALENDAR}/`)
+				&& !isDeckCalendar(this.calendar)
 		},
 
 		/**
