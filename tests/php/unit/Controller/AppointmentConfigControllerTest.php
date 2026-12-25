@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace OCA\Calendar\Controller;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
+use DateTimeImmutable;
+use DateTimeZone;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Exception\ClientException;
 use OCA\Calendar\Exception\ServiceException;
@@ -185,6 +187,74 @@ class AppointmentConfigControllerTest extends TestCase {
 		);
 
 		self::assertEquals(422, $response->getStatus());
+	}
+
+	/**
+	 * @dataProvider slotsOrderedByTimeOfDayProvider
+	 */
+	public function testUpdateWithSlotOrderedByTimeOfDay(string $timeZone, array $slot): void {
+		$availability = $this->availability;
+		$availability['timezoneId'] = $timeZone;
+		$availability['slots']['TU'][] = $slot;
+		$appointment = new AppointmentConfig();
+
+		$this->service->expects(self::once())
+			->method('findByIdAndUser')
+			->willReturn($appointment);
+		$this->service->expects(self::once())
+			->method('update')
+			->with($appointment)
+			->willReturn($appointment);
+
+		$response = $this->controller->update(1, 'Test', 'Test', 'Test', 'PUBLIC', 'test', $availability, 5 * 60, 5 * 60);
+
+		self::assertEquals(200, $response->getStatus());
+	}
+
+	public static function slotsOrderedByTimeOfDayProvider(): array {
+		return [
+			// As stored by the reporter of https://github.com/nextcloud/calendar/issues/9510
+			'end dated 1970' => ['Europe/Berlin', ['start' => 1717398000, 'end' => 79200]],
+			'start dated after end' => ['Europe/Berlin', self::slot('Europe/Berlin', '2025-04-05 09:00', '2024-06-03 17:00')],
+			// Berlin was UTC+1 in summer 1970 and is UTC+2 in summer 2024
+			'end dated before daylight saving' => ['Europe/Berlin', self::slot('Europe/Berlin', '2024-06-03 09:00', '1970-06-01 09:30')],
+			'ordered in the schedule time zone only' => ['Europe/Berlin', self::slot('Europe/Berlin', '2024-06-03 00:30', '2024-06-03 01:30')],
+		];
+	}
+
+	/**
+	 * @dataProvider slotsNotOrderedByTimeOfDayProvider
+	 */
+	public function testCreateWithSlotNotOrderedByTimeOfDay(string $timeZone, array $slot): void {
+		$availability = $this->availability;
+		$availability['timezoneId'] = $timeZone;
+		$availability['slots']['TU'][] = $slot;
+
+		$this->service->expects(self::never())
+			->method('create');
+
+		$response = $this->controller->create('Test', 'Test', 'Test', 'PUBLIC', 'test', $availability, 5 * 60, 5 * 60);
+
+		self::assertEquals(422, $response->getStatus());
+	}
+
+	public static function slotsNotOrderedByTimeOfDayProvider(): array {
+		return [
+			'inverted' => ['Europe/Berlin', self::slot('Europe/Berlin', '2024-06-03 17:00', '2024-06-03 09:00')],
+			'overnight' => ['Europe/Berlin', self::slot('Europe/Berlin', '2024-06-03 22:00', '2024-06-04 02:00')],
+			'ends at midnight' => ['Europe/Berlin', self::slot('Europe/Berlin', '2024-06-03 18:00', '2024-06-04 00:00')],
+			'empty across days' => ['Europe/Berlin', self::slot('Europe/Berlin', '2024-06-03 09:00', '2024-06-04 09:00')],
+			'empty across daylight saving' => ['Europe/Berlin', self::slot('Europe/Berlin', '1970-06-01 09:00', '2024-06-03 09:00')],
+			'ordered in UTC only' => ['Europe/Berlin', self::slot('UTC', '2024-06-03 21:30', '2024-06-03 22:30')],
+		];
+	}
+
+	private static function slot(string $timeZone, string $start, string $end): array {
+		$tz = new DateTimeZone($timeZone);
+		return [
+			'start' => (new DateTimeImmutable($start, $tz))->getTimestamp(),
+			'end' => (new DateTimeImmutable($end, $tz))->getTimestamp(),
+		];
 	}
 
 	public function testCreateWithInvalidAvailabilityDay(): void {

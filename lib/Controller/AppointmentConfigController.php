@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Controller;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use InvalidArgumentException;
 use OCA\Calendar\AppInfo\Application;
 use OCA\Calendar\Exception\ClientException;
@@ -86,7 +88,7 @@ class AppointmentConfigController extends Controller {
 			throw new InvalidArgumentException('Invalid value for availability timezone');
 		}
 		try {
-			new \DateTimeZone($availability['timezoneId']);
+			$timeZone = new DateTimeZone($availability['timezoneId']);
 		} catch (\Exception $e) {
 			throw new InvalidArgumentException('Invalid value for availability timezone', 0, $e);
 		}
@@ -108,7 +110,11 @@ class AppointmentConfigController extends Controller {
 
 		$slots = array_merge(...array_values($availability['slots']));
 		foreach ($slots as $slot) {
-			if (!is_array($slot) || !isset($slot['start'], $slot['end']) || !is_int($slot['start']) || !is_int($slot['end']) || $slot['start'] >= $slot['end']) {
+			if (!is_array($slot) || !isset($slot['start'], $slot['end']) || !is_int($slot['start']) || !is_int($slot['end'])) {
+				throw new InvalidArgumentException('Invalid value for availability slot');
+			}
+			// Stored slots can carry different dates, AvailabilityGenerator only reads the time of day
+			if ($this->getTimeOfDay($slot['start'], $timeZone) >= $this->getTimeOfDay($slot['end'], $timeZone)) {
 				throw new InvalidArgumentException('Invalid value for availability slot');
 			}
 			$slotKeys = array_keys($slot);
@@ -117,6 +123,10 @@ class AppointmentConfigController extends Controller {
 				throw new InvalidArgumentException('Invalid value for availability slot');
 			}
 		}
+	}
+
+	private function getTimeOfDay(int $timestamp, DateTimeZone $timeZone): string {
+		return (new DateTimeImmutable('@' . $timestamp))->setTimezone($timeZone)->format('H:i');
 	}
 
 	/**
