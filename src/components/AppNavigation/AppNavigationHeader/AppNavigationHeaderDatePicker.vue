@@ -103,6 +103,17 @@ function navigateTimeRangeBackward(): void {
 }
 
 /**
+ * Move a date out of the weekend when weekends are hidden.
+ *
+ * @param date The date to start from
+ * @param direction 1 to move forward or -1 to move backward
+ */
+function skipHiddenWeekend(date: Date, direction: number): Date {
+	const isHidden = !settingsStore.showWeekends && [0, 6].includes(date.getDay())
+	return isHidden ? skipHiddenWeekend(modifyDate(date, { day: direction }), direction) : date
+}
+
+/**
  * Shift the selected date by the current view's navigation unit. List views move by months.
  *
  * @param factor Number of units to move. Negative values move backward.
@@ -111,11 +122,12 @@ function navigateTimeRangeByFactor(factor: number): void {
 	let newDate: Date | undefined
 
 	switch (route.params.view) {
-		case 'timeGridDay':
-			newDate = modifyDate(selectedDate.value, {
-				day: factor,
-			})
+		case 'timeGridDay': {
+			// The grid shows the next visible day when the selected date is hidden
+			const shownDate = skipHiddenWeekend(selectedDate.value, 1)
+			newDate = skipHiddenWeekend(modifyDate(shownDate, { day: factor }), factor)
 			break
+		}
 
 		case 'timeGridWeek':
 			newDate = modifyDate(selectedDate.value, {
