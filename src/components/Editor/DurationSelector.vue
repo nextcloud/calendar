@@ -7,9 +7,10 @@
     DurationSelector - A reusable duration selection component
 -->
 <script setup lang="ts">
-import { n, t } from '@nextcloud/l10n'
+import { t } from '@nextcloud/l10n'
 import { computed, ref, watch } from 'vue'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 import logger from '@/utils/logger.js'
 
 interface DurationOption {
@@ -45,10 +46,6 @@ interface Props {
 	showMinutes?: boolean
 	/** Maximum days for custom duration */
 	maxDays?: number
-	/** Maximum hours for custom duration */
-	maxHours?: number
-	/** Step for minutes selector */
-	minuteStep?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -69,8 +66,6 @@ const props = withDefaults(defineProps<Props>(), {
 	showHours: true,
 	showMinutes: true,
 	maxDays: 30,
-	maxHours: 23,
-	minuteStep: 5,
 })
 
 const emit = defineEmits<{
@@ -78,9 +73,9 @@ const emit = defineEmits<{
 }>()
 const predefinedSelected = ref<SelectOption | null>(null)
 const customSelected = ref(false)
-const customDays = ref<SelectOption | null>(null)
-const customHours = ref<SelectOption | null>(null)
-const customMinutes = ref<SelectOption | null>(null)
+const customDays = ref<number | string>(0)
+const customHours = ref<number | string>(0)
+const customMinutes = ref<number | string>(0)
 
 // Computed
 
@@ -145,37 +140,10 @@ const isCustomSelected = computed<boolean>(() => {
 	return selectedOption.value?.id === 'custom'
 })
 
-const daysOptions = computed<SelectOption[]>(() => {
-	const options: SelectOption[] = []
-	for (let i = 0; i <= props.maxDays; i++) {
-		options.push({
-			id: i,
-			label: n('calendar', '{i} day', '{i} days', i, { i }),
-		})
-	}
-	return options
-})
-
-const hoursOptions = computed<SelectOption[]>(() => {
-	const options: SelectOption[] = []
-	for (let i = 0; i <= props.maxHours; i++) {
-		options.push({
-			id: i,
-			label: n('calendar', '{i} hour', '{i} hours', i, { i }),
-		})
-	}
-	return options
-})
-
-const minutesOptions = computed<SelectOption[]>(() => {
-	const options: SelectOption[] = []
-	for (let i = 0; i < 60; i += props.minuteStep) {
-		options.push({
-			id: i,
-			label: n('calendar', '{i} minute', '{i} minutes', i, { i }),
-		})
-	}
-	return options
+// What the custom fields add up to
+const customTotal = computed<number>(() => {
+	const total = toCount(customDays.value) * 24 * 60 + toCount(customHours.value) * 60 + toCount(customMinutes.value)
+	return Math.min(total, props.maxDays * 24 * 60)
 })
 
 // Watchers
@@ -194,8 +162,10 @@ watch(() => props.modelValue, (newValue: number | string) => {
 			id: 'custom',
 			label: t('calendar', 'Custom'),
 		}
-		// Also update custom fields
-		updateCustomFields(minutes)
+		// Also update custom fields, unless the duration comes from typing in them
+		if (minutes !== customTotal.value) {
+			updateCustomFields(minutes)
+		}
 	} else {
 		predefinedSelected.value = null
 	}
@@ -221,31 +191,14 @@ function onOptionChange(option: SelectPayload): void {
 	}
 }
 
-function onCustomDaysChange(option: SelectPayload): void {
-	const optionId = getPayloadId(option)
-	if (optionId === null) {
-		return
-	}
-	customDays.value = toSelectOption(option)
-	emitCustomDuration()
-}
-
-function onCustomHoursChange(option: SelectPayload): void {
-	const optionId = getPayloadId(option)
-	if (optionId === null) {
-		return
-	}
-	customHours.value = toSelectOption(option)
-	emitCustomDuration()
-}
-
-function onCustomMinutesChange(option: SelectPayload): void {
-	const optionId = getPayloadId(option)
-	if (optionId === null) {
-		return
-	}
-	customMinutes.value = toSelectOption(option)
-	emitCustomDuration()
+/**
+ * The number of days, hours or minutes a custom field stands for
+ *
+ * @param value - Content of the field, empty while the user retypes it
+ * @return Whole number, never negative
+ */
+function toCount(value: number | string): number {
+	return Math.max(0, Math.trunc(Number(value)) || 0)
 }
 
 function getPayloadId(option: SelectPayload): number | string | null {
@@ -283,28 +236,25 @@ function emitDuration(minutes: number): void {
 	}
 }
 
-function emitCustomDuration(): void {
-	const days = (customDays.value?.id as number) || 0
-	const hours = (customHours.value?.id as number) || 0
-	const minutes = (customMinutes.value?.id as number) || 0
-	const totalMinutes = (days * 24 * 60) + (hours * 60) + minutes
-
-	if (totalMinutes > 0) {
-		emitDuration(totalMinutes)
+function onCustomInput(): void {
+	customSelected.value = true
+	if (customTotal.value > 0) {
+		emitDuration(customTotal.value)
 	}
 }
 
+/**
+ * Show the duration in use once a custom field is left: 90 minutes become 1 hour and 30 minutes,
+ * and an empty duration falls back to the last valid one.
+ */
+function onCustomBlur(): void {
+	updateCustomFields(internalMinutes.value)
+}
+
 function updateCustomFields(totalMinutes: number): void {
-	const days = Math.floor(totalMinutes / (24 * 60))
-	const remainingAfterDays = totalMinutes % (24 * 60)
-	const hours = Math.floor(remainingAfterDays / 60)
-	const minutes = remainingAfterDays % 60
-
-	customDays.value = daysOptions.value.find((opt) => opt.id === days) || daysOptions.value[0]
-	customHours.value = hoursOptions.value.find((opt) => opt.id === hours) || hoursOptions.value[0]
-
-	const closestMinute = Math.round(minutes / props.minuteStep) * props.minuteStep
-	customMinutes.value = minutesOptions.value.find((opt) => opt.id === closestMinute) || minutesOptions.value[0]
+	customDays.value = Math.floor(totalMinutes / (24 * 60))
+	customHours.value = Math.floor((totalMinutes % (24 * 60)) / 60)
+	customMinutes.value = totalMinutes % 60
 }
 
 /**
@@ -389,47 +339,33 @@ function minutesToISO8601(totalMinutes: number): string {
 
 		<!-- Custom duration controls (shown when "Custom" is selected) -->
 		<div v-if="isCustomSelected" class="duration-selector__custom-controls">
-			<NcSelect
+			<NcTextField
 				v-if="showDays"
-				:modelValue="customDays"
-				:options="daysOptions"
-				:ariaLabelCombobox="t('calendar', 'Days')"
-				:placeholder="t('calendar', 'Days')"
-				:clearable="false"
-				class="duration-selector__custom-select"
-				@update:modelValue="onCustomDaysChange">
-				<template #selected-option="option">
-					{{ option.label }}
-				</template>
-			</NcSelect>
-
-			<NcSelect
+				v-model="customDays"
+				class="duration-selector__days"
+				type="number"
+				min="0"
+				:label="t('calendar', 'Days')"
+				@update:modelValue="onCustomInput"
+				@blur="onCustomBlur" />
+			<NcTextField
 				v-if="showHours"
-				:modelValue="customHours"
-				:options="hoursOptions"
-				:ariaLabelCombobox="t('calendar', 'Hours')"
-				:placeholder="t('calendar', 'Hours')"
-				:clearable="false"
-				class="duration-selector__custom-select"
-				@update:modelValue="onCustomHoursChange">
-				<template #selected-option="option">
-					{{ option.label }}
-				</template>
-			</NcSelect>
-
-			<NcSelect
+				v-model="customHours"
+				class="duration-selector__hours"
+				type="number"
+				min="0"
+				:label="t('calendar', 'Hours')"
+				@update:modelValue="onCustomInput"
+				@blur="onCustomBlur" />
+			<NcTextField
 				v-if="showMinutes"
-				:modelValue="customMinutes"
-				:options="minutesOptions"
-				:ariaLabelCombobox="t('calendar', 'Minutes')"
-				:placeholder="t('calendar', 'Minutes')"
-				:clearable="false"
-				class="duration-selector__custom-select"
-				@update:modelValue="onCustomMinutesChange">
-				<template #selected-option="option">
-					{{ option.label }}
-				</template>
-			</NcSelect>
+				v-model="customMinutes"
+				class="duration-selector__minutes"
+				type="number"
+				min="0"
+				:label="t('calendar', 'Minutes')"
+				@update:modelValue="onCustomInput"
+				@blur="onCustomBlur" />
 		</div>
 	</div>
 </template>
@@ -447,24 +383,5 @@ function minutesToISO8601(totalMinutes: number): string {
 .duration-selector__custom-controls {
 	display: flex;
 	gap: calc(var(--default-grid-baseline) * 2);
-	flex-wrap: nowrap;
-	width: 100%;
-	max-width: 100%;
-	overflow: hidden;
-}
-
-.duration-selector__custom-select {
-	flex: 1 1 0;
-	min-width: 0 !important;
-	max-width: 100%;
-	margin: 0;
-	width: 100%;
-
-	:deep(.vs__selected) {
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		max-width: 100%;
-	}
 }
 </style>
