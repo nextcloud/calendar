@@ -9,7 +9,6 @@
 			v-if="modalVisible"
 			class="proposal-modal__content"
 			:name="modalTitle"
-			:title="modalTitle"
 			:size="modalSize"
 			@close="onModalClose()">
 			<!-- Show proposal viewer -->
@@ -132,7 +131,16 @@
 						</div>
 					</div>
 					<!-- Row 3: Actions -->
+					<p v-if="modalEditMissing" class="proposal-editor__missing">
+						{{ modalEditMissing }}
+					</p>
 					<div class="proposal-editor__row-actions">
+						<NcButton
+							class="proposal-editor__cancel-button"
+							variant="secondary"
+							@click="onModalClose()">
+							{{ t('calendar', 'Cancel') }}
+						</NcButton>
 						<NcButton
 							class="proposal-editor__save-button"
 							variant="primary"
@@ -144,7 +152,7 @@
 							v-if="modalEditDestroyState"
 							variant="secondary"
 							@click="onProposalDestroy(selectedProposal)">
-							Delete
+							{{ t('calendar', 'Delete') }}
 						</NcButton>
 					</div>
 				</div>
@@ -326,6 +334,22 @@ const modalEditSaveState = computed<boolean>(() => {
 		&& selectedProposal.value.participants.length > 0
 		&& selectedProposal.value.dates.length > 0
 	)
+})
+
+// What the user still has to do before the proposal can be saved
+const modalEditMissing = computed<string>(() => {
+	const participants = selectedProposal.value?.participants.length ?? 0
+	const dates = selectedProposal.value?.dates.length ?? 0
+	if (participants === 0 && dates === 0) {
+		return t('calendar', 'Add a participant and select a time in the calendar.')
+	}
+	if (participants === 0) {
+		return t('calendar', 'Add a participant.')
+	}
+	if (dates === 0) {
+		return t('calendar', 'Select a time in the calendar.')
+	}
+	return ''
 })
 
 const modalEditDestroyState = computed<boolean>(() => !selectedProposal.value || selectedProposal.value.id !== null)
@@ -1044,6 +1068,11 @@ onBeforeUnmount(() => {
 	overflow-y: auto;
 	margin-bottom: calc(var(--default-grid-baseline) * 2);
 	min-height: 0;
+}
+
+.proposal-editor__missing {
+	flex-shrink: 0;
+	color: var(--color-text-maxcontrast);
 }
 
 .proposal-editor__row-actions {
