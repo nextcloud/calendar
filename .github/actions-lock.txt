@@ -9,8 +9,8 @@ c19a590abea036b5134419d8a045539a lint-eslint.yml
 4cc11b792c378c4bf40c6027616a8913 lint-php.yml
 18ae44b562ad5a1665ba718d072a2393 lint-stylelint.yml
 7f5c338bf6313e616fc490eb0fce6046 node-test.yml
-f94c5292616cf9a0ae7d8224f81cd8f0 npm-audit-fix.yml
+de2fc85a56fcd839e4889132014516ad npm-audit-fix.yml
 c4c305e03337fe5ca5788619d2194b96 psalm-matrix.yml
 3e3f2e8c60b239e731d4ebe4508aca65 release-relay.yml
 5e9f2d17ce026870ff3644530d2405f6 reuse.yml
-b80caa55ba1b5c2e290781536246b098 sync-workflow-templates.yml
+b98678f4eb572e57fe3e06eee6196b0c sync-workflow-templates.yml
