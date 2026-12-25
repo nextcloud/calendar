@@ -121,6 +121,7 @@ OC.L10N.register(
     "Accept" : "Asantiñ",
     "Status" : "Statud",
     "Remove group" : "Lemel strollad",
+    "Send email" : "Kas postel",
     "Title" : "Titl",
     "never" : "james",
     "after" : "goude",

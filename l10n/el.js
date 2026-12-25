@@ -607,6 +607,7 @@ OC.L10N.register(
     "Modifications will not get propagated to the organizer and other attendees" : "Οι τροποποιήσεις δεν θα μεταδοθούν στον διοργανωτή και τους άλλους συμμετέχοντες",
     "This event was cancelled" : "Αυτό το συμβάν ακυρώθηκε",
     "_%n day_::_%n days_" : ["%n ημέρα","%n ημέρες"],
+    "_%n hour_::_%n hours_" : ["%n ώρα","%n ώρες"],
     "_%n minute_::_%n minutes_" : ["%n λεπτό","%n λεπτά"],
     "New event" : "Νέο γεγονός",
     "Meeting proposals overview" : "Επισκόπηση προτάσεων συνάντησης",

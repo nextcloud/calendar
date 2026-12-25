@@ -548,6 +548,7 @@ OC.L10N.register(
     "Modifications will not get propagated to the organizer and other attendees" : "Las modificaciones no se propagarán al organizador y a otros asistentes",
     "This event was cancelled" : "Este evento ha sido cancelado",
     "_%n day_::_%n days_" : ["%n día","%n días","%n días"],
+    "_%n hour_::_%n hours_" : ["%n hora","%n horas","%n horas"],
     "_%n minute_::_%n minutes_" : ["%n minuto","%n minutos","%n minutos"],
     "New event" : "Nuevo evento",
     "Meeting proposals overview" : "Vista general de propuestas de reunión",

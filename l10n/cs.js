@@ -551,6 +551,8 @@ OC.L10N.register(
     "_Attachment requires shared access_::_Attachments requiring shared access_" : ["Příloha vyžadující sdílení přístup","Přílohy vyžadující sdílení přístup","Přílohy vyžadující sdílení přístup","Přílohy vyžadující sdílení přístup"],
     "Modifications will not get propagated to the organizer and other attendees" : "Změny nebudou propagovány organizátorovi a ostatním účastníkům",
     "This event was cancelled" : "Tato událost byla zrušena",
+    "_%n day_::_%n days_" : ["%n den","%n dny","%n dnů","%n dny"],
+    "_%n hour_::_%n hours_" : ["%n hodina","%n hodiny","%n hodin","%n hodiny"],
     "_%n minute_::_%n minutes_" : ["%n minuta","%n minuty","%n minut","%n minuty"],
     "New event" : "Nová událost",
     "Meeting proposals overview" : "Přehled návrhů schůzky",

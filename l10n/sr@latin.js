@@ -12,6 +12,7 @@ OC.L10N.register(
     "Empty trash bin" : "Isprazni kantu",
     "Name" : "Ime",
     "Deleted" : "Obrisano",
+    "Restore" : "Vrati",
     "Delete permanently" : "Obriši zauvek",
     "Internal link" : "Interna veza",
     "Copy internal link" : "Kopiraj internu vezu",
