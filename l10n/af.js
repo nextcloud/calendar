@@ -73,6 +73,7 @@ OC.L10N.register(
     "Unknown" : "Onbekend",
     "Accept" : "Aanvaar",
     "Status" : "Status",
+    "Send email" : "Stuur e-pos",
     "From" : "Van",
     "Start date" : "Begindatum",
     "To" : "Aan",

@@ -58,6 +58,7 @@ OC.L10N.register(
     "Decline" : "İmtina",
     "Status" : "Status",
     "Remove group" : "Qrupu sil",
+    "Send email" : "Email yolla",
     "Repeat" : "Təkrar",
     "never" : "heç vaxt",
     "Resources" : "Resurslar",

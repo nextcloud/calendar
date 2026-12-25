@@ -353,6 +353,7 @@ OC.L10N.register(
     "Book appointment" : "予約する",
     "Close" : "閉じる",
     "Due date" : "期限",
+    "Labels" : "ラベル",
     "Error fetching Talk conversations." : "Talkの会話の取得中にエラーが発生しました。",
     "Nextcloud Talk" : "Nextcloud Talk",
     "Successfully added Talk conversation link to location." : "トークへのリンクをロケーションに追加しました。",

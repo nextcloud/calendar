@@ -136,6 +136,7 @@ OC.L10N.register(
     "Personal" : "Persona",
     "All day" : "Tuttage",
     "_%n day_::_%n days_" : ["%n tago","%n tagoj"],
+    "_%n hour_::_%n hours_" : ["%n horo","%n horoj"],
     "_%n minute_::_%n minutes_" : ["%n minuto","%n minutoj"],
     "New event" : "Nova okazaĵo",
     "Submit" : "Sendi",
