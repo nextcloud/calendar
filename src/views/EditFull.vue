@@ -202,24 +202,18 @@
 					</div>
 
 					<div class="app-full-body__right">
-						<div
-							v-if="isCreateTalkRoomButtonVisible"
-							class="property-add-talk">
-							<IconVideo :size="20" class="property-text__icon property-add-talk__icon" />
-							<AddTalkModal
-								v-if="isTalkModalOpen"
-								:delegatorUserId="delegatorUserId"
-								@close="isTalkModalOpen = false"
-								@updateLocation="updateLocation"
-								@updateDescription="updateDescription" />
-							<NcButton
-								class="property-add-talk__button"
-								:disabled="isCreateTalkRoomButtonDisabled"
-								style="width: 100%"
-								@click="openTalkModal">
-								{{ t('calendar', 'Add Talk conversation') }}
-							</NcButton>
-						</div>
+						<AddTalkModal
+							v-if="isTalkModalOpen"
+							:delegatorUserId="delegatorUserId"
+							@close="isTalkModalOpen = false"
+							@updateLocation="updateLocation"
+							@updateDescription="updateDescription" />
+						<AddConferenceMenu
+							v-if="isAddConferenceButtonVisible"
+							:talkEnabled="talkEnabled"
+							@openTalk="openTalkModal"
+							@updateLocation="updateLocation"
+							@updateDescription="updateDescription" />
 						<PropertySelect
 							:isReadOnly="isReadOnly"
 							:propModel="rfcProps.status"
@@ -359,7 +353,7 @@ import ContentDuplicate from 'vue-material-design-icons/ContentDuplicate.vue'
 import HelpCircleIcon from 'vue-material-design-icons/HelpCircleOutline.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import Download from 'vue-material-design-icons/TrayArrowDown.vue'
-import IconVideo from 'vue-material-design-icons/VideoOutline.vue'
+import AddConferenceMenu from '@/components/Editor/AddConferenceMenu.vue'
 import AddTalkModal from '@/components/Editor/AddTalkModal.vue'
 import AlarmList from '@/components/Editor/Alarm/AlarmList.vue'
 import AttachmentsList from '@/components/Editor/Attachments/AttachmentsList.vue'
@@ -387,6 +381,7 @@ import { isAfterVersion } from '@/utils/nextcloudVersion.ts'
 export default {
 	name: 'EditFull',
 	components: {
+		AddConferenceMenu,
 		AddTalkModal,
 		ResourceList,
 		PropertyColor,
@@ -415,7 +410,6 @@ export default {
 		AttachmentsList,
 		CalendarPickerHeader,
 		PropertyTitle,
-		IconVideo,
 		HelpCircleIcon,
 		NcActions,
 		Close,

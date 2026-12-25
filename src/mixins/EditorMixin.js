@@ -10,7 +10,6 @@ import { useHotKey } from '@nextcloud/vue/composables/useHotKey'
 import { mapState, mapStores } from 'pinia'
 import { useDialog } from '@/composables/useDialog'
 import { getRFCProperties } from '@/models/rfcProps.js'
-import { containsRoomUrl } from '@/services/talkService.ts'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import useCalendarObjectsStore from '@/store/calendarObjects.js'
 import useCalendarsStore from '@/store/calendars.js'
@@ -454,22 +453,12 @@ export default {
 		},
 
 		/**
-		 * Returns whether the Talk room button should be disabled
-		 * (i.e. location or description already contains a Talk room URL)
+		 * Returns whether the buttons to add a conference should be visible
 		 *
 		 * @return {boolean}
 		 */
-		isCreateTalkRoomButtonDisabled() {
-			return containsRoomUrl(this.calendarObjectInstance?.location) || containsRoomUrl(this.calendarObjectInstance?.description)
-		},
-
-		/**
-		 * Returns whether the Talk room button should be visible
-		 *
-		 * @return {boolean}
-		 */
-		isCreateTalkRoomButtonVisible() {
-			return this.talkEnabled && this.isViewedByOrganizer !== false && this.isReadOnly !== true
+		isAddConferenceButtonVisible() {
+			return this.isViewedByOrganizer !== false && this.isReadOnly !== true
 		},
 	},
 

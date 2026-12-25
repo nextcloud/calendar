@@ -140,17 +140,13 @@
 								:value="location"
 								:linkifyLinks="true"
 								@update:value="updateLocation" />
-							<NcButton
-								v-if="isCreateTalkRoomButtonVisible && !isReadOnlyOrViewing"
-								variant="secondary"
-								:disabled="isCreateTalkRoomButtonDisabled"
-								:ariaLabel="t('calendar', 'Add Talk conversation')"
-								:title="t('calendar', 'Add Talk conversation')"
-								@click="openTalkModal">
-								<template #icon>
-									<IconVideo :size="20" />
-								</template>
-							</NcButton>
+							<AddConferenceMenu
+								v-if="isAddConferenceButtonVisible && !isReadOnlyOrViewing"
+								:talkEnabled="talkEnabled"
+								compact
+								@openTalk="openTalkModal"
+								@updateLocation="updateLocation"
+								@updateDescription="updateDescription" />
 						</div>
 						<AddTalkModal
 							v-if="isTalkModalOpen"
@@ -294,7 +290,7 @@ import HelpCircleIcon from 'vue-material-design-icons/HelpCircleOutline.vue'
 import EditIcon from 'vue-material-design-icons/PencilOutline.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import Download from 'vue-material-design-icons/TrayArrowDown.vue'
-import IconVideo from 'vue-material-design-icons/VideoOutline.vue'
+import AddConferenceMenu from '@/components/Editor/AddConferenceMenu.vue'
 import AddTalkModal from '@/components/Editor/AddTalkModal.vue'
 import AlarmList from '@/components/Editor/Alarm/AlarmList.vue'
 import AttachmentsList from '@/components/Editor/Attachments/AttachmentsList.vue'
@@ -348,8 +344,8 @@ export default {
 		NcButton,
 		EditIcon,
 		HelpCircleIcon,
+		AddConferenceMenu,
 		AddTalkModal,
-		IconVideo,
 	},
 
 	mixins: [

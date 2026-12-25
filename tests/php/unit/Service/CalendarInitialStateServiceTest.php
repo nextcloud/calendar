@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace OCA\Calendar\Service;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
+use NCU\Calendar\Conference\IConferenceProvider;
+use NCU\Calendar\Conference\IConferenceRoomProvider;
 use OC\App\CompareVersion;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
@@ -61,6 +63,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 
 	private IGroupManager&MockObject $groupManager;
 	private IUserManager&MockObject $userManager;
+	private ConferenceService&MockObject $conferenceService;
 
 	protected function setUp(): void {
 		$this->appName = 'calendar';
@@ -79,6 +82,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 		}
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->conferenceService = $this->createMock(ConferenceService::class);
 
 		$user = $this->createMock(IUser::class);
 		$this->userManager->method('get')
@@ -103,6 +107,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->conferenceService,
 		);
 		$this->config->expects(self::exactly(18))
 			->method('getAppValue')
@@ -211,6 +216,54 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$this->service->run();
 	}
 
+	public function testConferenceProviders(): void {
+		if (!interface_exists(IConferenceProvider::class)) {
+			$this->markTestSkipped('Conference providers need Nextcloud 36');
+		}
+
+		$this->service = new CalendarInitialStateService(
+			$this->appName,
+			$this->initialStateService,
+			$this->appManager,
+			$this->config,
+			$this->appConfig,
+			$this->appointmentContfigService,
+			$this->compareVersion,
+			$this->userId,
+			$this->resourceManager,
+			$this->roomManager,
+			$this->queue,
+			$this->groupManager,
+			$this->userManager,
+			$this->conferenceService,
+		);
+		$this->config->method('getAppValue')->willReturnArgument(2);
+		$this->config->method('getUserValue')->willReturnArgument(3);
+		$provider = $this->createMock(IConferenceProvider::class);
+		$provider->method('getId')->willReturn('cms');
+		$provider->method('getName')->willReturn('Cisco Meeting Server');
+		$provider->method('getIconUrl')->willReturn('https://cloud.example.com/icon.svg');
+		$roomProvider = $this->createMock(IConferenceRoomProvider::class);
+		$roomProvider->method('getId')->willReturn('meet');
+		$roomProvider->method('getName')->willReturn('Meet');
+		$roomProvider->method('getIconUrl')->willReturn('');
+		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider, 'meet' => $roomProvider]);
+		$closure = null;
+		$this->initialStateService->expects(self::once())
+			->method('provideLazyInitialState')
+			->with('conference_providers', self::isInstanceOf(\Closure::class))
+			->willReturnCallback(function (string $key, \Closure $c) use (&$closure): void {
+				$closure = $c;
+			});
+
+		$this->service->runForEditor();
+
+		self::assertSame([
+			['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg', 'hasRooms' => false],
+			['id' => 'meet', 'name' => 'Meet', 'iconUrl' => '', 'hasRooms' => true],
+		], $closure());
+	}
+
 	public function testRunAnonymously(): void {
 		$this->service = new CalendarInitialStateService(
 			$this->appName,
@@ -226,6 +279,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->conferenceService,
 		);
 		$this->config->expects(self::exactly(16))
 			->method('getAppValue')
@@ -347,6 +401,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->conferenceService,
 		);
 		$this->config->expects(self::exactly(18))
 			->method('getAppValue')
