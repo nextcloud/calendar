@@ -93,25 +93,26 @@ import { showError, showSuccess } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { generateUrl, getBaseUrl } from '@nextcloud/router'
 import { computed, onMounted, ref, watch } from 'vue'
-// icons
-import WarningIcon from 'vue-material-design-icons/AlertCircleOutline'
-import ViewIcon from 'vue-material-design-icons/CalendarMultiselect'
-import CompleteIcon from 'vue-material-design-icons/CheckCircleOutline'
-import ModifyIcon from 'vue-material-design-icons/Pencil'
-import CreateIcon from 'vue-material-design-icons/Plus'
-import VotingIcon from 'vue-material-design-icons/Poll'
-import PendingIcon from 'vue-material-design-icons/ProgressClock'
-import DestroyIcon from 'vue-material-design-icons/TrashCanOutline'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 // components
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
+// icons
+import WarningIcon from 'vue-material-design-icons/AlertCircleOutline.vue'
+import ViewIcon from 'vue-material-design-icons/CalendarMultiselect.vue'
+import CompleteIcon from 'vue-material-design-icons/CheckCircleOutline.vue'
+import ModifyIcon from 'vue-material-design-icons/Pencil.vue'
+import CreateIcon from 'vue-material-design-icons/Plus.vue'
+import VotingIcon from 'vue-material-design-icons/Poll.vue'
+import PendingIcon from 'vue-material-design-icons/ProgressClock.vue'
+import DestroyIcon from 'vue-material-design-icons/TrashCanOutline.vue'
 import { useDialog } from '@/composables/useDialog'
 import usePrincipalStore from '@/store/principals'
 // types, object and stores
 import useProposalStore from '@/store/proposalStore'
 import { ProposalParticipantStatus } from '@/types/proposals/proposalEnums'
+import logger from '@/utils/logger.js'
 
 const principalStore = usePrincipalStore()
 const proposalStore = useProposalStore()
