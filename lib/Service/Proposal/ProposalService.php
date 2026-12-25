@@ -652,10 +652,10 @@ class ProposalService {
 		// if the reason is deletion, remove existing calendar blockers
 		if ($reason === 'D') {
 			$result = $this->findCalendarBlocker($user, $proposal);
-			if ($result === null) {
-				return;
+			if ($result !== null) {
+				$this->deleteCalendarBlockersOrganizer($user, $result['calendarUri'], $result['eventUri'], $proposal);
 			}
-			$this->deleteCalendarBlockersOrganizer($user, $result['calendarUri'], $result['eventUri'], $proposal);
+			$this->applyCalendarBlockersParticipant($user, $proposal, $reason, $this->constructCalendarBlocker($user, $proposal));
 			return;
 		}
 		// if the reason is modification, try to locate existing calendar with blocker
