@@ -280,6 +280,7 @@ OC.L10N.register(
     "Book appointment" : "Резервирај состанок",
     "Close" : "Затвори",
     "Due date" : "До датум",
+    "Labels" : "Ознаки",
     "Error fetching Talk conversations." : "Грешка при преземање на Talk разговорите.",
     "Nextcloud Talk" : "Talk",
     "Successfully added Talk conversation link to location." : "Успешно додадена врска до Talk разговор во локацијата.",

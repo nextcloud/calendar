@@ -52,6 +52,7 @@ OC.L10N.register(
     "Minutes" : "মিনিট",
     "Done" : "শেষ হলো",
     "Unknown" : "অজানা",
+    "Send email" : "ইমেইল পাঠান ",
     "From" : "From",
     "To" : "To",
     "Repeat" : "পূনঃসংঘটন",
