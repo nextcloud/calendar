@@ -111,11 +111,19 @@ function navigateTimeRangeByFactor(factor: number): void {
 	let newDate: Date | undefined
 
 	switch (route.params.view) {
-		case 'timeGridDay':
-			newDate = modifyDate(selectedDate.value, {
-				day: factor,
-			})
+		case 'timeGridDay': {
+			const isHidden = (date: Date) => !settingsStore.showWeekends && [0, 6].includes(date.getDay())
+			let date = selectedDate.value
+			// The grid shows the following Monday for a hidden Saturday or Sunday
+			while (isHidden(date)) {
+				date = modifyDate(date, { day: 1 })
+			}
+			do {
+				date = modifyDate(date, { day: factor })
+			} while (isHidden(date))
+			newDate = date
 			break
+		}
 
 		case 'timeGridWeek':
 			newDate = modifyDate(selectedDate.value, {
