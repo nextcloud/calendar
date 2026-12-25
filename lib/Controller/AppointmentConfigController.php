@@ -108,7 +108,7 @@ class AppointmentConfigController extends Controller {
 
 		$slots = array_merge(...array_values($availability['slots']));
 		foreach ($slots as $slot) {
-			if (!is_array($slot) || !isset($slot['start'], $slot['end']) || !is_int($slot['start']) || !is_int($slot['end']) || $slot['start'] >= $slot['end']) {
+			if (!is_array($slot) || !isset($slot['start'], $slot['end']) || !is_int($slot['start']) || !is_int($slot['end'])) {
 				throw new InvalidArgumentException('Invalid value for availability slot');
 			}
 			$slotKeys = array_keys($slot);

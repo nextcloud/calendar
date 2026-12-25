@@ -187,6 +187,28 @@ class AppointmentConfigControllerTest extends TestCase {
 		self::assertEquals(422, $response->getStatus());
 	}
 
+	/**
+	 * The date of a slot does not matter, see https://github.com/nextcloud/calendar/issues/9510
+	 */
+	public function testUpdateWithSlotsStoredOnDifferentDates(): void {
+		$availability = $this->availability;
+		$availability['slots']['TU'][] = ['start' => 1717398000, 'end' => 79200];
+		$availability['slots']['WE'][] = ['start' => 1743872400, 'end' => 75600];
+		$appointment = new AppointmentConfig();
+
+		$this->service->expects(self::once())
+			->method('findByIdAndUser')
+			->willReturn($appointment);
+		$this->service->expects(self::once())
+			->method('update')
+			->with($appointment)
+			->willReturn($appointment);
+
+		$response = $this->controller->update(1, 'Test', 'Test', 'Test', 'PUBLIC', 'test', $availability, 5 * 60, 5 * 60);
+
+		self::assertEquals(200, $response->getStatus());
+	}
+
 	public function testCreateWithInvalidAvailabilityDay(): void {
 		$availability = $this->availability;
 		$availability['slots']['MO'] = 'invalid';
