@@ -25,6 +25,25 @@ import { dateFactory } from '@/utils/date.js'
 import logger from '@/utils/logger.js'
 import { getDefaultEndDateForNewEvent, getDefaultStartDateForNewEvent, getPrefixedRoute, getViewMode, ViewMode } from '@/utils/router.js'
 
+const normalizeEmail = (uri) => removeMailtoPrefix(uri).toLowerCase()
+
+/**
+ * Sabre percent-encodes principal addresses, but a literal percent can also occur in an email.
+ *
+ * @param {string} uri DAV address
+ * @return {string}
+ */
+function decodeDavAddress(uri) {
+	try {
+		return decodeURIComponent(uri)
+	} catch (error) {
+		if (error instanceof URIError) {
+			return uri
+		}
+		throw error
+	}
+}
+
 /**
  * This is a mixin for the editor. It contains common Vue stuff, that is
  * required both in the popover as well as the full page editor.
@@ -273,22 +292,24 @@ export default {
 		 * @return {?object}
 		 */
 		userAsAttendee() {
-			if (!this.calendarObjectInstance || this.isReadOnly || !this.principalsStore.getCurrentUserPrincipalEmail || !this.calendarObjectInstance.organizer) {
+			if (!this.calendarObjectInstance || this.isReadOnly || !this.calendarObjectInstance.organizer || this.isViewedByOrganizer) {
 				return null
 			}
 
-			if (this.isViewedByOrganizer) {
+			const { organizer, attendees } = this.calendarObjectInstance
+			const principal = this.principalsStore.getCurrentUserPrincipal
+			const aliases = new Set((principal?.dav?.calendarUserAddressSet ?? [])
+				.filter((uri) => uri.toLowerCase().startsWith('mailto:'))
+				.map(decodeDavAddress)
+				.map(normalizeEmail)
+				.filter(Boolean))
+			if (aliases.has(normalizeEmail(organizer.uri))) {
 				return null
 			}
 
-			const principal = removeMailtoPrefix(this.principalsStore.getCurrentUserPrincipalEmail)
-			for (const attendee of this.calendarObjectInstance.attendees) {
-				if (removeMailtoPrefix(attendee.uri) === principal) {
-					return attendee
-				}
-			}
-
-			return null
+			const primaryEmail = normalizeEmail(this.principalsStore.getCurrentUserPrincipalEmail)
+			const primaryAttendee = primaryEmail && attendees.find((attendee) => normalizeEmail(attendee.uri) === primaryEmail)
+			return primaryAttendee || attendees.find((attendee) => aliases.has(normalizeEmail(attendee.uri))) || null
 		},
 		/**
 		 * Returns all calendars selectable by the user
