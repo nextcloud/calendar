@@ -428,8 +428,7 @@ export default {
 				this.calendarObjectInstanceStore.removeAttendee({
 					attendee: modifiedMember,
 				})
-				member = member.split(',')
-				member.push(group)
+				member = member.split(',').concat(group ?? [])
 			}
 
 			this.calendarObjectInstanceStore.addAttendee({
