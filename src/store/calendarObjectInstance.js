@@ -459,6 +459,7 @@ export default defineStore('calendarObjectInstance', {
 				role,
 				rsvp,
 				uri,
+				language,
 				attendeeProperty: markRaw(attendee),
 			})
 
@@ -542,6 +543,32 @@ export default defineStore('calendarObjectInstance', {
 		}) {
 			attendee.attendeeProperty.role = role
 			attendee.role = role
+		},
+
+		/**
+		 * Changes the language override of an attendee's invitation emails
+		 *
+		 * @param {object} data The destructuring object
+		 * @param {object} data.attendee The attendee object
+		 * @param {string|null} data.language Language code of the attendee, null clears the override
+		 */
+		changeAttendeeLanguage({
+			attendee,
+			language,
+		}) {
+			const current = attendee.attendeeProperty.language ?? null
+			if (current === language) {
+				return
+			}
+			if (language === null) {
+				attendee.attendeeProperty.deleteParameter('LANGUAGE')
+			} else {
+				attendee.attendeeProperty.language = language
+			}
+			attendee.language = language
+			// inserting or deleting a parameter does not notify the component,
+			// so the save flow must be told explicitly that the event changed
+			this.calendarObjectInstance.eventComponent.markDirty()
 		},
 
 		/**

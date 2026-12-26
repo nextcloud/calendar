@@ -32,6 +32,8 @@ function getDefaultAttendeeObject(props = {}) {
 		uri: null,
 		// Member address of the attendee
 		member: null,
+		// The invitation language override of the attendee
+		language: null,
 		...props,
 	}
 }
@@ -52,6 +54,7 @@ function mapAttendeePropertyToAttendeeObject(attendeeProperty) {
 		rsvp: attendeeProperty.rsvp,
 		uri: attendeeProperty.email,
 		member: attendeeProperty.member,
+		language: attendeeProperty.language,
 	})
 }
 

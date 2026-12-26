@@ -1292,4 +1292,64 @@ describe('store/calendarObjectInstance test suite', () => {
 			expect([...store.calendarObjectInstance.eventComponent.getAttendeeIterator()]).toHaveLength(0)
 		})
 	})
+
+	describe('changeAttendeeLanguage', () => {
+		it('sets, updates and clears the LANGUAGE parameter of the attendee', () => {
+			const start = DateTimeValue.fromJSDate(new Date('2026-09-07T10:00:00Z'), true)
+			const end = DateTimeValue.fromJSDate(new Date('2026-09-07T11:00:00Z'), true)
+			const calendarComponent = createEvent(start, end)
+			const eventComponent = calendarComponent.getVObjectIterator().next().value
+			const store = useCalendarObjectInstanceStore()
+			store.calendarObjectInstance = markRaw({ eventComponent: markRaw(eventComponent), attendees: [] })
+			store.addAttendee({
+				commonName: 'User B',
+				uri: 'mailto:user-b@example.com',
+				language: 'de',
+			})
+			const attendee = store.calendarObjectInstance.attendees[0]
+
+			expect(attendee.language).toBe('de')
+			expect(attendee.attendeeProperty.getParameterFirstValue('LANGUAGE')).toBe('de')
+
+			store.changeAttendeeLanguage({ attendee, language: 'fr' })
+
+			expect(attendee.language).toBe('fr')
+			expect(attendee.attendeeProperty.getParameterFirstValue('LANGUAGE')).toBe('fr')
+
+			store.changeAttendeeLanguage({ attendee, language: null })
+
+			expect(attendee.language).toBeNull()
+			expect(attendee.attendeeProperty.hasParameter('LANGUAGE')).toBe(false)
+		})
+
+		it('marks the event dirty on a real change and skips unchanged selections', () => {
+			const start = DateTimeValue.fromJSDate(new Date('2026-09-07T10:00:00Z'), true)
+			const end = DateTimeValue.fromJSDate(new Date('2026-09-07T11:00:00Z'), true)
+			const calendarComponent = createEvent(start, end)
+			const eventComponent = calendarComponent.getVObjectIterator().next().value
+			const store = useCalendarObjectInstanceStore()
+			store.calendarObjectInstance = markRaw({ eventComponent: markRaw(eventComponent), attendees: [] })
+			store.addAttendee({
+				commonName: 'User B',
+				uri: 'mailto:user-b@example.com',
+			})
+			const attendee = store.calendarObjectInstance.attendees[0]
+
+			eventComponent.resetDirty()
+
+			store.changeAttendeeLanguage({ attendee, language: 'fr' })
+
+			expect(eventComponent.isDirty()).toBe(true)
+
+			eventComponent.resetDirty()
+
+			store.changeAttendeeLanguage({ attendee, language: 'fr' })
+
+			expect(eventComponent.isDirty()).toBe(false)
+
+			store.changeAttendeeLanguage({ attendee, language: null })
+
+			expect(eventComponent.isDirty()).toBe(true)
+		})
+	})
 })

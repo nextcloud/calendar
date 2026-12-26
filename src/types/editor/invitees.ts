@@ -21,6 +21,8 @@ export interface Attendee {
 	uri: string | null
 	/** Comma separated addresses of the groups the attendee is a member of */
 	member: string | null
+	/** The language code overriding the language of this attendee's invitation emails */
+	language: string | null
 	/** Invited members of a group attendee, set by `InviteesList` */
 	members?: Attendee[]
 }

@@ -24,6 +24,7 @@ use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\L10N\IFactory as IL10NFactory;
 use PHPUnit\Framework\MockObject\MockObject;
 
 class CalendarInitialStateServiceTest extends TestCase {
@@ -61,6 +62,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 
 	private IGroupManager&MockObject $groupManager;
 	private IUserManager&MockObject $userManager;
+	private IL10NFactory&MockObject $l10nFactory;
 
 	protected function setUp(): void {
 		$this->appName = 'calendar';
@@ -79,6 +81,21 @@ class CalendarInitialStateServiceTest extends TestCase {
 		}
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->l10nFactory = $this->createMock(IL10NFactory::class);
+		$this->l10nFactory->method('findAvailableLanguages')
+			->with('dav')
+			->willReturn(['en', 'de', 'fr', 'es']);
+		$this->l10nFactory->method('getLanguages')
+			->willReturn([
+				'commonLanguages' => [
+					['code' => 'en', 'name' => 'English (US)'],
+					['code' => 'de', 'name' => 'Deutsch'],
+				],
+				'otherLanguages' => [
+					['code' => 'fr', 'name' => 'Français'],
+					['code' => 'zh_Hans', 'name' => 'Simplified Chinese'],
+				],
+			]);
 
 		$user = $this->createMock(IUser::class);
 		$this->userManager->method('get')
@@ -103,6 +120,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->l10nFactory,
 		);
 		$this->config->expects(self::exactly(18))
 			->method('getAppValue')
@@ -173,10 +191,21 @@ class CalendarInitialStateServiceTest extends TestCase {
 			->willReturn([$this->createMock(IResourceBackend::class)]);
 		$this->roomManager->expects(self::never())
 			->method('getBackends');
-		$this->initialStateService->expects(self::exactly(30))
+		$this->config->expects(self::once())
+			->method('getSystemValue')
+			->with('force_language', false)
+			->willReturn(false);
+		$this->initialStateService->expects(self::exactly(32))
 			->method('provideInitialState')
 			->willReturnMap([
 				['app_version', '1.0.0'],
+				['attendee_language_override_available', true],
+				['attendee_languages', [
+					['code' => 'en', 'name' => 'English (US)'],
+					['code' => 'de', 'name' => 'Deutsch'],
+					['code' => 'fr', 'name' => 'Français'],
+					['code' => 'es', 'name' => 'es'],
+				]],
 				['event_limit', true],
 				['first_run', true],
 				['initial_view', 'timeGridWeek'],
@@ -226,6 +255,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->l10nFactory,
 		);
 		$this->config->expects(self::exactly(16))
 			->method('getAppValue')
@@ -289,10 +319,21 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$this->roomManager->expects(self::once())
 			->method('getBackends')
 			->willReturn([]);
-		$this->initialStateService->expects(self::exactly(29))
+		$this->config->expects(self::once())
+			->method('getSystemValue')
+			->with('force_language', false)
+			->willReturn('en');
+		$this->initialStateService->expects(self::exactly(31))
 			->method('provideInitialState')
 			->willReturnMap([
 				['app_version', '1.0.0'],
+				['attendee_language_override_available', false],
+				['attendee_languages', [
+					['code' => 'en', 'name' => 'English (US)'],
+					['code' => 'de', 'name' => 'Deutsch'],
+					['code' => 'fr', 'name' => 'Français'],
+					['code' => 'es', 'name' => 'es'],
+				]],
 				['event_limit', true],
 				['first_run', true],
 				['initial_view', 'timeGridWeek'],
@@ -347,6 +388,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->l10nFactory,
 		);
 		$this->config->expects(self::exactly(18))
 			->method('getAppValue')
@@ -418,10 +460,21 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$this->roomManager->expects(self::once())
 			->method('getBackends')
 			->willReturn([$this->createMock(IRoomBackend::class)]);
-		$this->initialStateService->expects(self::exactly(30))
+		$this->config->expects(self::once())
+			->method('getSystemValue')
+			->with('force_language', false)
+			->willReturn(false);
+		$this->initialStateService->expects(self::exactly(32))
 			->method('provideInitialState')
 			->willReturnMap([
 				['app_version', '1.0.0'],
+				['attendee_language_override_available', true],
+				['attendee_languages', [
+					['code' => 'en', 'name' => 'English (US)'],
+					['code' => 'de', 'name' => 'Deutsch'],
+					['code' => 'fr', 'name' => 'Français'],
+					['code' => 'es', 'name' => 'es'],
+				]],
 				['event_limit', true],
 				['first_run', true],
 				['initial_view', $expectedView],
