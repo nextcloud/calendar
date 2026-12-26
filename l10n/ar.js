@@ -615,6 +615,7 @@ OC.L10N.register(
     "No" : "لا",
     "Maybe" : "ربما",
     "Select your meeting availability" : "حدّد توافرك للاجتماع",
+    "Other participants" : "مشاركون آخرون",
     "Create a meeting for this date and time" : "إنشاء اجتماع لهذا التاريخ والوقت",
     "Create" : "إنشاء",
     "No participants or dates available" : "لا يوجد مشاركون أو تواريخ متاحة",
