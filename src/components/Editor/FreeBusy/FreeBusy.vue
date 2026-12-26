@@ -368,13 +368,8 @@ function handleActions(action: 'today' | 'prev' | 'next' | 'picker', date: Date 
 	const oldEnd = new Date(currentEnd.value)
 
 	// we want to preserve hh:mm as actions are only for changing the date
-	oldStart.setDate(newStart.getDate())
-	oldStart.setMonth(newStart.getMonth())
-	oldStart.setFullYear(newStart.getFullYear())
-
-	oldEnd.setDate(currentIsAllDay.value ? newStart.getDate() + 1 : newStart.getDate())
-	oldEnd.setMonth(newStart.getMonth())
-	oldEnd.setFullYear(newStart.getFullYear())
+	oldStart.setFullYear(newStart.getFullYear(), newStart.getMonth(), newStart.getDate())
+	oldEnd.setFullYear(newStart.getFullYear(), newStart.getMonth(), currentIsAllDay.value ? newStart.getDate() + 1 : newStart.getDate())
 
 	currentStart.value = oldStart
 	currentEnd.value = oldEnd
