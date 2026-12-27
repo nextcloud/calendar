@@ -141,6 +141,8 @@ OC.L10N.register(
     "New event" : "Nova okazaĵo",
     "Submit" : "Sendi",
     "Anniversary" : "Datreveno",
+    "Meeting" : "Kunsido",
+    "Travel" : "Vojaĝoj",
     "Week {number} of {year}" : "Semajno {number} en {year}",
     "Daily" : "Ĉiutage",
     "Weekly" : "Ĉiusemajne",

@@ -78,6 +78,8 @@ OC.L10N.register(
     "New event" : "Nove evento",
     "Submit" : "Submitte",
     "Anniversary" : "Anniversario de evento",
+    "Meeting" : "Reunion",
+    "Travel" : "Viage",
     "Week {number} of {year}" : "Septimana {number} de {year}",
     "Daily" : "Cata die",
     "Weekly" : "Cata septimana",

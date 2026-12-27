@@ -98,6 +98,8 @@ OC.L10N.register(
     "New event" : "Neit Evenement",
     "Selected" : "Ausgewielt",
     "Submit" : "Iwwermëttelen",
+    "Meeting" : "Reunioun",
+    "Travel" : "Reesen",
     "Week {number} of {year}" : "Woch {Nummer} vum {Joer}",
     "Daily" : "All Dag",
     "Weekly" : "All Woch",

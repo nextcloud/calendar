@@ -110,6 +110,8 @@ OC.L10N.register(
     "Personal" : "Peribadi",
     "_%n day_::_%n days_" : ["%n hari"],
     "Submit" : "Hantar",
+    "Meeting" : "Mesyuarat",
+    "Travel" : "Pelancongan",
     "Daily" : "Setiap hari",
     "Weekly" : "Setiap minggu",
     "second" : "kedua",
