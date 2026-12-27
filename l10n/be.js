@@ -180,6 +180,7 @@ OC.L10N.register(
     "Participants" : "Удзельнікі",
     "Submit" : "Адправіць",
     "Meeting" : "Сустрэча",
+    "Travel" : "Падарожжы",
     "Daily" : "Штодня",
     "Weekly" : "Штотыдзень",
     "Monthly" : "Штомесяц",

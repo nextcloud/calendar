@@ -103,6 +103,8 @@ OC.L10N.register(
     "Participants" : "Participantes",
     "Submit" : "Enviar",
     "Anniversary" : "Aniversario",
+    "Meeting" : "Reunión",
+    "Travel" : "Viajes",
     "Week {number} of {year}" : "Semana {number} de {year}",
     "Daily" : "Diariamente",
     "Weekly" : "Semanalmente",

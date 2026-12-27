@@ -62,6 +62,8 @@ OC.L10N.register(
     "Personal" : "व्यक्तिगत",
     "_%n day_::_%n days_" : ["%n दिन","%n दिन"],
     "Submit" : "सबमिट करें",
+    "Meeting" : "बैठक",
+    "Travel" : "यात्रा",
     "Daily" : "दैनिक",
     "Weekly" : "साप्ताहिक",
     "Other" : "अन्य",

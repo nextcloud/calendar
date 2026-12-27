@@ -114,6 +114,8 @@ OC.L10N.register(
     "Selected" : "E zgjedhur",
     "Submit" : "Dërgo",
     "Anniversary" : "Përvjetor",
+    "Meeting" : "Takim",
+    "Travel" : "Udhëtime",
     "Week {number} of {year}" : "Java e {number} e {year}",
     "Daily" : "Përditë",
     "Weekly" : "Çdo javë",

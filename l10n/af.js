@@ -97,6 +97,8 @@ OC.L10N.register(
     "New event" : "Nuwe geleentheid",
     "Submit" : "Dien in",
     "Anniversary" : "Herdenking",
+    "Meeting" : "Vergadering",
+    "Travel" : "Reis",
     "Week {number} of {year}" : "Week {number} van {year}",
     "Daily" : "Daagliks",
     "Weekly" : "Weekliks",

@@ -75,6 +75,8 @@ OC.L10N.register(
     "Personal" : "Osobno",
     "Selected" : "Odabrano",
     "Submit" : "Pošalji",
+    "Meeting" : "Sastanak",
+    "Travel" : "Putovanja",
     "Daily" : "Dnevno",
     "Weekly" : "Sedmično",
     "second" : "drugi",
