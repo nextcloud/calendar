@@ -91,6 +91,8 @@ OC.L10N.register(
     "Selected" : "Vald",
     "Participants" : "Deltakarar",
     "Submit" : "Send inn",
+    "Meeting" : "Møte",
+    "Travel" : "Reise",
     "Daily" : "Kvar dag",
     "Weekly" : "Kvar veke",
     "Monthly" : "Månadleg",

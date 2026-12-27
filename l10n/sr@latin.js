@@ -62,6 +62,8 @@ OC.L10N.register(
     "Selected" : "Izabrano",
     "Participants" : "Učesnici",
     "Submit" : "Pošalji",
+    "Meeting" : "Sastanak",
+    "Travel" : "Putovanja",
     "Daily" : "дневно",
     "Weekly" : "недељно",
     "second" : "sekund",
