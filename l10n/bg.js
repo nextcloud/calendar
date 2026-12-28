@@ -472,6 +472,7 @@ OC.L10N.register(
     "Show unscheduled tasks" : "Показване на непланирани задачи",
     "Unscheduled tasks" : "Непланирани задачи",
     "Availability of {displayName}" : "Наличие на {displayName}",
+    "Anyone" : "Anyone",
     "Event does not exist" : "Събитието не съществува",
     "Delete this occurrence" : "Изтриване на това събитие",
     "All day" : "Цял ден",

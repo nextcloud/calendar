@@ -480,6 +480,7 @@ OC.L10N.register(
     "Show unscheduled tasks" : "Show unscheduled tasks",
     "Unscheduled tasks" : "Unscheduled tasks",
     "Availability of {displayName}" : "Availability of {displayName}",
+    "Anyone" : "Anyone",
     "Event does not exist" : "Event does not exist",
     "Delete this occurrence" : "Delete this occurrence",
     "All day" : "ຕະຫຼອດມື້",

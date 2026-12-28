@@ -291,6 +291,7 @@ OC.L10N.register(
     "_%n hour_::_%n hours_" : ["%n awr","%n awr","%n awr","%n awr"],
     "_%n minute_::_%n minutes_" : ["%n munud","%n funud","%n munud","%n munud"],
     "New event" : "Digwyddiad newydd",
+    "Participants" : "Participants",
     "Submit" : "Cyflwyno",
     "Subscribe to {name}" : "Tanysgrifio i {name}",
     "Export {name}" : "Allforio {name}",
