@@ -4,7 +4,7 @@
  -->
 
 <script setup lang="ts">
-import type { ConferenceProvider, ConferenceRoom } from '@/services/conferenceService.ts'
+import type { ConferenceProvider, ExistingMeeting } from '@/services/conferenceService.ts'
 
 import { isAxiosError } from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
@@ -21,7 +21,7 @@ import {
 } from '@nextcloud/vue'
 import { onMounted, ref } from 'vue'
 import IconAdd from 'vue-material-design-icons/Plus.vue'
-import { listConferenceRooms } from '@/services/conferenceService.ts'
+import { listExistingMeetings } from '@/services/conferenceService.ts'
 import logger from '@/utils/logger.js'
 
 const props = defineProps<{
@@ -31,19 +31,19 @@ const props = defineProps<{
 const emit = defineEmits<{
 	close: []
 	create: []
-	pick: [roomId: string]
+	pick: [meetingId: string]
 }>()
 
-const rooms = ref<ConferenceRoom[]>([])
-const selectedRoom = ref<ConferenceRoom | null>(null)
+const meetings = ref<ExistingMeeting[]>([])
+const selectedMeeting = ref<ExistingMeeting | null>(null)
 const loading = ref(true)
 
 /**
  * Load the meetings the user can link
  */
-async function fetchRooms(): Promise<void> {
+async function fetchMeetings(): Promise<void> {
 	try {
-		rooms.value = await listConferenceRooms(props.provider.id)
+		meetings.value = await listExistingMeetings(props.provider.id)
 	} catch (error) {
 		logger.error('Could not load meetings', { error, providerId: props.provider.id })
 		const hint = isAxiosError(error) ? error.response?.data?.error : undefined
@@ -53,7 +53,7 @@ async function fetchRooms(): Promise<void> {
 	}
 }
 
-onMounted(fetchRooms)
+onMounted(fetchMeetings)
 </script>
 
 <template>
@@ -70,28 +70,28 @@ onMounted(fetchRooms)
 				</template>
 			</NcEmptyContent>
 			<NcEmptyContent
-				v-else-if="rooms.length === 0"
+				v-else-if="meetings.length === 0"
 				:description="t('calendar', 'You have no meetings yet')" />
 			<NcFormGroup v-else :label="t('calendar', 'Use an existing meeting')">
-				<div class="add-conference-modal__rooms">
+				<div class="add-conference-modal__meetings">
 					<NcListItem
-						v-for="room in rooms"
-						:key="room.id"
-						:name="room.name || t('calendar', 'Untitled meeting')"
-						:active="selectedRoom?.id === room.id"
-						@click="selectedRoom = room" />
+						v-for="meeting in meetings"
+						:key="meeting.id"
+						:name="meeting.name || t('calendar', 'Untitled meeting')"
+						:active="selectedMeeting?.id === meeting.id"
+						@click="selectedMeeting = meeting" />
 				</div>
 				<NcButton
 					variant="secondary"
 					wide
-					:disabled="!selectedRoom"
-					@click="emit('pick', selectedRoom!.id)">
+					:disabled="!selectedMeeting"
+					@click="emit('pick', selectedMeeting!.id)">
 					{{ t('calendar', 'Use meeting') }}
 				</NcButton>
 			</NcFormGroup>
 			<NcFormGroup
 				class="add-conference-modal__create"
-				:label="rooms.length > 0 ? t('calendar', 'Or create a new meeting') : t('calendar', 'Create a new meeting')">
+				:label="meetings.length > 0 ? t('calendar', 'Or create a new meeting') : t('calendar', 'Create a new meeting')">
 				<NcFormBox>
 					<NcFormBoxButton wide @click="emit('create')">
 						<template #icon>
@@ -109,7 +109,7 @@ onMounted(fetchRooms)
 .add-conference-modal {
 	margin: calc(var(--default-grid-baseline) * 6);
 
-	&__rooms {
+	&__meetings {
 		max-height: 400px;
 		overflow-y: auto;
 		overflow-x: clip;

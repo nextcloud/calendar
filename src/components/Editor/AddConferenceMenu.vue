@@ -14,7 +14,7 @@ import { NcActionButton, NcActions, NcButton, NcLoadingIcon } from '@nextcloud/v
 import { computed, ref } from 'vue'
 import IconVideo from 'vue-material-design-icons/VideoOutline.vue'
 import AddConferenceModal from '@/components/Editor/AddConferenceModal.vue'
-import { createConference, linkConferenceRoom } from '@/services/conferenceService.ts'
+import { createConference, linkExistingMeeting } from '@/services/conferenceService.ts'
 import { containsRoomUrl } from '@/services/talkService.ts'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import { applyConferenceLink, hasConferenceLink } from '@/utils/conference.ts'
@@ -77,7 +77,7 @@ function singleLabel(entry: Entry): string {
  * @param entry The selected entry
  */
 function select(entry: Entry): void {
-	if (entry.provider?.hasRooms) {
+	if (entry.provider?.hasExistingMeetings) {
 		modalProvider.value = entry.provider
 	} else if (entry.provider) {
 		addConference(entry.provider)
@@ -106,10 +106,10 @@ function addConference(provider: ConferenceProvider): Promise<void> {
  * Add the link of an existing meeting to the event
  *
  * @param provider The conference provider
- * @param roomId The meeting id
+ * @param meetingId The meeting id
  */
-function pickRoom(provider: ConferenceProvider, roomId: string): Promise<void> {
-	return applyConference(provider, () => linkConferenceRoom(provider.id, roomId))
+function pickMeeting(provider: ConferenceProvider, meetingId: string): Promise<void> {
+	return applyConference(provider, () => linkExistingMeeting(provider.id, meetingId))
 }
 
 /**
@@ -186,7 +186,7 @@ async function applyConference(provider: ConferenceProvider, load: () => Promise
 			:provider="modalProvider"
 			@close="modalProvider = null"
 			@create="addConference(modalProvider!)"
-			@pick="pickRoom(modalProvider!, $event)" />
+			@pick="pickMeeting(modalProvider!, $event)" />
 	</div>
 </template>
 

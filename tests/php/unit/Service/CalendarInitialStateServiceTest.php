@@ -9,8 +9,8 @@ declare(strict_types=1);
 namespace OCA\Calendar\Service;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
-use NCU\Calendar\Conference\IConferenceProvider;
-use NCU\Calendar\Conference\IConferenceRoomProvider;
+use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
 use OC\App\CompareVersion;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
@@ -217,8 +217,8 @@ class CalendarInitialStateServiceTest extends TestCase {
 	}
 
 	public function testConferenceProviders(): void {
-		if (!interface_exists(IConferenceProvider::class)) {
-			$this->markTestSkipped('Conference providers need Nextcloud 36');
+		if (!interface_exists(IOnlineMeetingProvider::class)) {
+			$this->markTestSkipped('OnlineMeeting providers need Nextcloud 36');
 		}
 
 		$this->service = new CalendarInitialStateService(
@@ -239,15 +239,15 @@ class CalendarInitialStateServiceTest extends TestCase {
 		);
 		$this->config->method('getAppValue')->willReturnArgument(2);
 		$this->config->method('getUserValue')->willReturnArgument(3);
-		$provider = $this->createMock(IConferenceProvider::class);
+		$provider = $this->createMock(IOnlineMeetingProvider::class);
 		$provider->method('getId')->willReturn('cms');
 		$provider->method('getName')->willReturn('Cisco Meeting Server');
 		$provider->method('getIconUrl')->willReturn('https://cloud.example.com/icon.svg');
-		$roomProvider = $this->createMock(IConferenceRoomProvider::class);
-		$roomProvider->method('getId')->willReturn('meet');
-		$roomProvider->method('getName')->willReturn('Meet');
-		$roomProvider->method('getIconUrl')->willReturn('');
-		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider, 'meet' => $roomProvider]);
+		$meetingProvider = $this->createMock(IExistingMeetingProvider::class);
+		$meetingProvider->method('getId')->willReturn('meet');
+		$meetingProvider->method('getName')->willReturn('Meet');
+		$meetingProvider->method('getIconUrl')->willReturn('');
+		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider, 'meet' => $meetingProvider]);
 		$closure = null;
 		$this->initialStateService->expects(self::once())
 			->method('provideLazyInitialState')
@@ -259,8 +259,8 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$this->service->runForEditor();
 
 		self::assertSame([
-			['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg', 'hasRooms' => false],
-			['id' => 'meet', 'name' => 'Meet', 'iconUrl' => '', 'hasRooms' => true],
+			['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg', 'hasExistingMeetings' => false],
+			['id' => 'meet', 'name' => 'Meet', 'iconUrl' => '', 'hasExistingMeetings' => true],
 		], $closure());
 	}
 

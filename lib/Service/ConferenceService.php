@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Service;
 
-use NCU\Calendar\Conference\IConferenceProvider;
-use NCU\Calendar\Conference\IConferenceProviderRegistry;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProviderRegistry;
 use OCP\IUser;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -24,17 +24,17 @@ class ConferenceService {
 	}
 
 	/**
-	 * @return array<string, IConferenceProvider> keyed by provider id
+	 * @return array<string, IOnlineMeetingProvider> keyed by provider id
 	 */
 	public function getProviders(IUser $user): array {
 		// The registry only exists on Nextcloud 36 and later
-		if (!interface_exists(IConferenceProviderRegistry::class)) {
+		if (!interface_exists(IOnlineMeetingProviderRegistry::class)) {
 			return [];
 		}
 
-		/** @var IConferenceProviderRegistry $registry */
-		$registry = $this->container->get(IConferenceProviderRegistry::class);
-		return array_filter($registry->getProviders(), function (IConferenceProvider $provider) use ($user): bool {
+		/** @var IOnlineMeetingProviderRegistry $registry */
+		$registry = $this->container->get(IOnlineMeetingProviderRegistry::class);
+		return array_filter($registry->getProviders(), function (IOnlineMeetingProvider $provider) use ($user): bool {
 			try {
 				return $provider->isAvailableForUser($user);
 			} catch (Throwable $e) {

@@ -8,8 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Service;
 
-use NCU\Calendar\Conference\IConferenceProvider;
-use NCU\Calendar\Conference\IConferenceRoomProvider;
+use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
 use OC\App\CompareVersion;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
 use OCA\NotifyPush\Queue\IQueue;
@@ -185,7 +185,7 @@ class CalendarInitialStateService {
 	}
 
 	/**
-	 * @return list<array{id: string, name: string, iconUrl: string, hasRooms: bool}>
+	 * @return list<array{id: string, name: string, iconUrl: string, hasExistingMeetings: bool}>
 	 */
 	private function getConferenceProviders(): array {
 		$user = $this->userId === null ? null : $this->userManager->get($this->userId);
@@ -193,11 +193,11 @@ class CalendarInitialStateService {
 			return [];
 		}
 
-		return array_values(array_map(static fn (IConferenceProvider $provider): array => [
+		return array_values(array_map(static fn (IOnlineMeetingProvider $provider): array => [
 			'id' => $provider->getId(),
 			'name' => $provider->getName(),
 			'iconUrl' => $provider->getIconUrl(),
-			'hasRooms' => $provider instanceof IConferenceRoomProvider,
+			'hasExistingMeetings' => $provider instanceof IExistingMeetingProvider,
 		], $this->conferenceService->getProviders($user)));
 	}
 

@@ -10,14 +10,14 @@ declare(strict_types=1);
 namespace OCA\Calendar\Controller;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
-use NCU\Calendar\Conference\Conference;
-use NCU\Calendar\Conference\ConferenceDetails;
-use NCU\Calendar\Conference\ConferenceFeature;
-use NCU\Calendar\Conference\ConferenceLink;
-use NCU\Calendar\Conference\ConferenceRoom;
-use NCU\Calendar\Conference\Exceptions\ConferenceException;
-use NCU\Calendar\Conference\IConferenceProvider;
-use NCU\Calendar\Conference\IConferenceRoomProvider;
+use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
+use NCU\Calendar\OnlineMeeting\ExistingMeeting;
+use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
+use NCU\Calendar\OnlineMeeting\JoinLink;
+use NCU\Calendar\OnlineMeeting\MeetingDetails;
+use NCU\Calendar\OnlineMeeting\MeetingFeature;
+use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\Calendar\Service\ConferenceService;
 use OCP\AppFramework\Http;
 use OCP\IRequest;
@@ -27,45 +27,45 @@ use PHPUnit\Framework\MockObject\MockObject;
 
 class ConferenceControllerTest extends TestCase {
 	private IUser&MockObject $user;
-	private IConferenceProvider&MockObject $provider;
-	private IConferenceRoomProvider&MockObject $roomProvider;
+	private IOnlineMeetingProvider&MockObject $provider;
+	private IExistingMeetingProvider&MockObject $meetingProvider;
 	private ConferenceController $controller;
 
 	protected function setUp(): void {
 		parent::setUp();
 
-		if (!interface_exists(IConferenceProvider::class)) {
-			$this->markTestSkipped('Conference providers need Nextcloud 36');
+		if (!interface_exists(IOnlineMeetingProvider::class)) {
+			$this->markTestSkipped('OnlineMeeting providers need Nextcloud 36');
 		}
 
 		$this->user = $this->createMock(IUser::class);
 		$userSession = $this->createMock(IUserSession::class);
 		$userSession->method('getUser')->willReturn($this->user);
-		$this->provider = $this->createMock(IConferenceProvider::class);
+		$this->provider = $this->createMock(IOnlineMeetingProvider::class);
 		$this->provider->method('getId')->willReturn('cms');
-		$this->roomProvider = $this->createMock(IConferenceRoomProvider::class);
-		$this->roomProvider->method('getId')->willReturn('meet');
+		$this->meetingProvider = $this->createMock(IExistingMeetingProvider::class);
+		$this->meetingProvider->method('getId')->willReturn('meet');
 		$conferenceService = $this->createMock(ConferenceService::class);
-		$conferenceService->method('getProviders')->with($this->user)->willReturn(['cms' => $this->provider, 'meet' => $this->roomProvider]);
+		$conferenceService->method('getProviders')->with($this->user)->willReturn(['cms' => $this->provider, 'meet' => $this->meetingProvider]);
 
 		$this->controller = new ConferenceController($this->createMock(IRequest::class), $userSession, $conferenceService);
 	}
 
 	public function testCreateWithUnknownProvider(): void {
-		$this->provider->expects($this->never())->method('createConference');
+		$this->provider->expects($this->never())->method('createMeeting');
 
 		$this->assertSame(Http::STATUS_NOT_FOUND, $this->controller->create('talk', 'Weekly sync')->getStatus());
 	}
 
 	public function testCreate(): void {
 		$this->provider->expects($this->once())
-			->method('createConference')
-			->with($this->user, $this->callback(fn (ConferenceDetails $details): bool
+			->method('createMeeting')
+			->with($this->user, $this->callback(fn (MeetingDetails $details): bool
 				=> $details->title === 'Weekly sync'
 				&& $details->start?->getTimestamp() === 1800000000
 				&& $details->end === null))
-			->willReturn(new Conference('a1b2', [
-				new ConferenceLink('https://join.example.com/meeting/123', 'Cisco Meeting Server', [ConferenceFeature::AUDIO, ConferenceFeature::VIDEO]),
+			->willReturn(new OnlineMeeting('a1b2', [
+				new JoinLink('https://join.example.com/meeting/123', 'Cisco Meeting Server', [MeetingFeature::AUDIO, MeetingFeature::VIDEO]),
 			]));
 
 		$response = $this->controller->create('cms', 'Weekly sync', 1800000000);
@@ -82,7 +82,7 @@ class ConferenceControllerTest extends TestCase {
 	}
 
 	public function testCreateReturnsTheProviderHint(): void {
-		$this->provider->method('createConference')->willThrowException(new ConferenceException('401', 'No account'));
+		$this->provider->method('createMeeting')->willThrowException(new OnlineMeetingException('401', 'No account'));
 
 		$response = $this->controller->create('cms', 'Weekly sync');
 
@@ -90,32 +90,32 @@ class ConferenceControllerTest extends TestCase {
 		$this->assertSame(['error' => 'No account'], $response->getData());
 	}
 
-	public function testRoomsNeedARoomProvider(): void {
-		$this->assertSame(Http::STATUS_NOT_FOUND, $this->controller->rooms('cms')->getStatus());
+	public function testMeetingsNeedAnExistingMeetingProvider(): void {
+		$this->assertSame(Http::STATUS_NOT_FOUND, $this->controller->meetings('cms')->getStatus());
 		$this->assertSame(Http::STATUS_NOT_FOUND, $this->controller->link('cms', 'a1b2')->getStatus());
 	}
 
-	public function testRooms(): void {
-		$this->roomProvider->method('getRooms')->with($this->user)->willReturn([new ConferenceRoom('a1b2', 'Weekly sync')]);
+	public function testMeetings(): void {
+		$this->meetingProvider->method('getMeetings')->with($this->user)->willReturn([new ExistingMeeting('a1b2', 'Weekly sync')]);
 
-		$this->assertSame([['id' => 'a1b2', 'name' => 'Weekly sync']], $this->controller->rooms('meet')->getData());
+		$this->assertSame([['id' => 'a1b2', 'name' => 'Weekly sync']], $this->controller->meetings('meet')->getData());
 	}
 
-	public function testRoomsReturnTheProviderHint(): void {
-		$this->roomProvider->method('getRooms')->willThrowException(new ConferenceException('500', 'Try later'));
+	public function testMeetingsReturnTheProviderHint(): void {
+		$this->meetingProvider->method('getMeetings')->willThrowException(new OnlineMeetingException('500', 'Try later'));
 
-		$response = $this->controller->rooms('meet');
+		$response = $this->controller->meetings('meet');
 
 		$this->assertSame(Http::STATUS_BAD_GATEWAY, $response->getStatus());
 		$this->assertSame(['error' => 'Try later'], $response->getData());
 	}
 
 	public function testLink(): void {
-		$this->roomProvider->expects($this->once())
-			->method('getConference')
+		$this->meetingProvider->expects($this->once())
+			->method('getMeeting')
 			->with($this->user, 'a1b2')
-			->willReturn(new Conference('a1b2', [
-				new ConferenceLink('https://meet.example.com/abc', 'Meet', [ConferenceFeature::VIDEO]),
+			->willReturn(new OnlineMeeting('a1b2', [
+				new JoinLink('https://meet.example.com/abc', 'Meet', [MeetingFeature::VIDEO]),
 			]));
 
 		$this->assertSame([
@@ -126,7 +126,7 @@ class ConferenceControllerTest extends TestCase {
 	}
 
 	public function testLinkReturnsTheProviderHint(): void {
-		$this->roomProvider->method('getConference')->willThrowException(new ConferenceException('404', 'Gone'));
+		$this->meetingProvider->method('getMeeting')->willThrowException(new OnlineMeetingException('404', 'Gone'));
 
 		$response = $this->controller->link('meet', 'a1b2');
 

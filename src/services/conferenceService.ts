@@ -13,10 +13,10 @@ export interface ConferenceProvider {
 	name: string
 	iconUrl: string
 	/** Whether the user can link existing meetings */
-	hasRooms: boolean
+	hasExistingMeetings: boolean
 }
 
-export interface ConferenceRoom {
+export interface ExistingMeeting {
 	id: string
 	name: string
 }
@@ -50,8 +50,8 @@ export async function createConference(providerId: string, title: string, start:
  *
  * @param providerId The provider id
  */
-export async function listConferenceRooms(providerId: string): Promise<ConferenceRoom[]> {
-	const response = await axios.get<ConferenceRoom[]>(generateOcsUrl('/calendar/conference/rooms'), {
+export async function listExistingMeetings(providerId: string): Promise<ExistingMeeting[]> {
+	const response = await axios.get<ExistingMeeting[]>(generateOcsUrl('/calendar/conference/meetings'), {
 		params: { providerId },
 	})
 	return response.data
@@ -61,12 +61,12 @@ export async function listConferenceRooms(providerId: string): Promise<Conferenc
  * Get the links of one of the user's existing meetings
  *
  * @param providerId The provider id
- * @param roomId The meeting id from {@link listConferenceRooms}
+ * @param meetingId The meeting id from {@link listExistingMeetings}
  */
-export async function linkConferenceRoom(providerId: string, roomId: string): Promise<Conference> {
+export async function linkExistingMeeting(providerId: string, meetingId: string): Promise<Conference> {
 	const response = await axios.post<Conference>(generateOcsUrl('/calendar/conference/link'), {
 		providerId,
-		roomId,
+		meetingId,
 	})
 	return response.data
 }

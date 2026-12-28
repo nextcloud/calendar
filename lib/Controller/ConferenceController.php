@@ -9,13 +9,13 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Controller;
 
-use NCU\Calendar\Conference\Conference;
-use NCU\Calendar\Conference\ConferenceDetails;
-use NCU\Calendar\Conference\ConferenceLink;
-use NCU\Calendar\Conference\ConferenceRoom;
-use NCU\Calendar\Conference\Exceptions\ConferenceException;
-use NCU\Calendar\Conference\IConferenceProvider;
-use NCU\Calendar\Conference\IConferenceRoomProvider;
+use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
+use NCU\Calendar\OnlineMeeting\ExistingMeeting;
+use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
+use NCU\Calendar\OnlineMeeting\JoinLink;
+use NCU\Calendar\OnlineMeeting\MeetingDetails;
+use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\Calendar\AppInfo\Application;
 use OCA\Calendar\Service\ConferenceService;
 use OCP\AppFramework\ApiController;
@@ -56,12 +56,12 @@ class ConferenceController extends ApiController {
 		}
 
 		try {
-			$conference = $provider->createConference($user, new ConferenceDetails(
+			$conference = $provider->createMeeting($user, new MeetingDetails(
 				$title,
 				$start === null ? null : new \DateTimeImmutable('@' . $start),
 				$end === null ? null : new \DateTimeImmutable('@' . $end),
 			));
-		} catch (ConferenceException $e) {
+		} catch (OnlineMeetingException $e) {
 			return new JSONResponse(['error' => $e->getHint()], Http::STATUS_BAD_GATEWAY);
 		}
 
@@ -69,64 +69,64 @@ class ConferenceController extends ApiController {
 	}
 
 	/**
-	 * List the user's existing conferences at the given provider
+	 * List the user's existing meetings at the given provider
 	 *
 	 * @param string $providerId The provider id
 	 */
-	#[ApiRoute(verb: 'GET', url: '/conference/rooms', root: '/calendar')]
+	#[ApiRoute(verb: 'GET', url: '/conference/meetings', root: '/calendar')]
 	#[NoAdminRequired]
-	public function rooms(string $providerId): JSONResponse {
+	public function meetings(string $providerId): JSONResponse {
 		$user = $this->userSession->getUser();
 		$provider = $this->provider($user, $providerId);
-		if ($user === null || !($provider instanceof IConferenceRoomProvider)) {
+		if ($user === null || !($provider instanceof IExistingMeetingProvider)) {
 			return new JSONResponse(['error' => 'Unknown conference provider'], Http::STATUS_NOT_FOUND);
 		}
 
 		try {
-			$rooms = $provider->getRooms($user);
-		} catch (ConferenceException $e) {
+			$meetings = $provider->getMeetings($user);
+		} catch (OnlineMeetingException $e) {
 			return new JSONResponse(['error' => $e->getHint()], Http::STATUS_BAD_GATEWAY);
 		}
 
-		return new JSONResponse(array_map(static fn (ConferenceRoom $room): array => [
-			'id' => $room->id,
-			'name' => $room->name,
-		], $rooms));
+		return new JSONResponse(array_map(static fn (ExistingMeeting $meeting): array => [
+			'id' => $meeting->id,
+			'name' => $meeting->name,
+		], $meetings));
 	}
 
 	/**
-	 * Get the links of one of the user's existing conferences
+	 * Get the links of one of the user's existing meetings
 	 *
 	 * @param string $providerId The provider id
-	 * @param string $roomId The conference id from the room list
+	 * @param string $meetingId The meeting id from the meeting list
 	 */
 	#[ApiRoute(verb: 'POST', url: '/conference/link', root: '/calendar')]
 	#[NoAdminRequired]
-	public function link(string $providerId, string $roomId): JSONResponse {
+	public function link(string $providerId, string $meetingId): JSONResponse {
 		$user = $this->userSession->getUser();
 		$provider = $this->provider($user, $providerId);
-		if ($user === null || !($provider instanceof IConferenceRoomProvider)) {
+		if ($user === null || !($provider instanceof IExistingMeetingProvider)) {
 			return new JSONResponse(['error' => 'Unknown conference provider'], Http::STATUS_NOT_FOUND);
 		}
 
 		try {
-			$conference = $provider->getConference($user, $roomId);
-		} catch (ConferenceException $e) {
+			$conference = $provider->getMeeting($user, $meetingId);
+		} catch (OnlineMeetingException $e) {
 			return new JSONResponse(['error' => $e->getHint()], Http::STATUS_BAD_GATEWAY);
 		}
 
 		return $this->conferenceResponse($provider, $conference);
 	}
 
-	private function provider(?IUser $user, string $providerId): ?IConferenceProvider {
+	private function provider(?IUser $user, string $providerId): ?IOnlineMeetingProvider {
 		return $user === null ? null : ($this->conferenceService->getProviders($user)[$providerId] ?? null);
 	}
 
-	private function conferenceResponse(IConferenceProvider $provider, Conference $conference): JSONResponse {
+	private function conferenceResponse(IOnlineMeetingProvider $provider, OnlineMeeting $conference): JSONResponse {
 		return new JSONResponse([
 			'providerId' => $provider->getId(),
 			'id' => $conference->id,
-			'links' => array_map(static fn (ConferenceLink $link): array => [
+			'links' => array_map(static fn (JoinLink $link): array => [
 				'uri' => $link->uri,
 				'label' => $link->label,
 				'features' => array_map(static fn ($feature): string => $feature->value, $link->features),
