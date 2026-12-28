@@ -615,6 +615,7 @@ OC.L10N.register(
     "No" : "خیر",
     "Maybe" : "شاید",
     "Select your meeting availability" : "زمان‌های موجود برای جلسه را انتخاب کنید",
+    "Other participants" : "سایر شرکت‌کنندگان",
     "Create a meeting for this date and time" : "ایجاد جلسه برای این تاریخ و زمان",
     "Create" : "ایجاد",
     "No participants or dates available" : "هیچ شرکت‌کننده یا تاریخی در دسترس نیست",

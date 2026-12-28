@@ -2198,11 +2198,17 @@ export default defineStore('calendarObjectInstance', {
 			if (isAllDay) {
 				// The full-calendar end date is exclusive, but the end-date
 				// that changeEndDate expects is inclusive, so we have to deduct one day.
-				endDate.setDate(endDate.getDate() - 1)
+				// Deduct a calendar day rather than 24 hours, as days around DST changes are 23 or 25 hours long.
+				const inclusiveEndDate = new Date(endDate)
+				inclusiveEndDate.setDate(inclusiveEndDate.getDate() - 1)
+				this.changeEndDateMutation({
+					endDate: inclusiveEndDate,
+				})
+			} else {
+				this.changeEndDateMutation({
+					endDate,
+				})
 			}
-			this.changeEndDateMutation({
-				endDate,
-			})
 
 			if (!isDirty) {
 				this.eventComponent.undirtify()

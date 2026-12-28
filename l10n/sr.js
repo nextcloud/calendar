@@ -477,6 +477,7 @@ OC.L10N.register(
     "Show unscheduled tasks" : "Прикажи задатке који нису заказани",
     "Unscheduled tasks" : "Незаказани задаци",
     "Availability of {displayName}" : "Доступност корисника {displayName}",
+    "Anyone" : "Anyone",
     "Event does not exist" : "Догађај не постоји",
     "Delete this occurrence" : "Обриши ово појављивање",
     "All day" : "Цео дан",

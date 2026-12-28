@@ -490,6 +490,7 @@ OC.L10N.register(
     "Show unscheduled tasks" : "Rejadan tashqari vazifalarni ko'rsatish",
     "Unscheduled tasks" : "Rejadan tashqari vazifalar",
     "Availability of {displayName}" : " {displayName}uchun mavjud",
+    "Anyone" : "Anyone",
     "Event does not exist" : "Tadbir mavjud emas",
     "Delete this occurrence" : "Ushbu tadbirni o'chiring",
     "All day" : "Butun kun",
