@@ -16,6 +16,7 @@ class ProposalParticipantObject {
 	private ?int $id = null;
 	private ?string $name = null;
 	private ?string $address = null;
+	private ?string $language = null;
 	private ?string $token = null;
 	private ProposalParticipantAttendance $attendance;
 	private ProposalParticipantStatus $status;
@@ -31,6 +32,7 @@ class ProposalParticipantObject {
 		];
 		if ($context === 'private') {
 			$data['address'] = $this->address;
+			$data['language'] = $this->language;
 			$data['realm'] = $this->realm->value;
 			$data['token'] = $this->token;
 		}
@@ -63,6 +65,7 @@ class ProposalParticipantObject {
 		$entry->setId($this->id);
 		$entry->setName($this->name);
 		$entry->setAddress($this->address);
+		$entry->setLanguage($this->language);
 		$entry->setAttendance($this->attendance->value);
 		$entry->setStatus($this->status->value);
 		$entry->setRealm($this->realm->value);
@@ -74,6 +77,7 @@ class ProposalParticipantObject {
 		$this->id = $entry->getId();
 		$this->name = $entry->getName();
 		$this->address = $entry->getAddress();
+		$this->language = $entry->getLanguage();
 		$this->attendance = $entry->getAttendance() ? ProposalParticipantAttendance::from($entry->getAttendance()) : ProposalParticipantAttendance::Required;
 		$this->status = $entry->getStatus() ? ProposalParticipantStatus::from($entry->getStatus()) : ProposalParticipantStatus::Pending;
 		$this->realm = $entry->getRealm() ? ProposalParticipantRealm::from($entry->getRealm()) : ProposalParticipantRealm::Internal;
@@ -102,6 +106,14 @@ class ProposalParticipantObject {
 
 	public function setAddress(string $value): void {
 		$this->address = $value;
+	}
+
+	public function getLanguage(): ?string {
+		return $this->language;
+	}
+
+	public function setLanguage(?string $value): void {
+		$this->language = $value;
 	}
 
 	public function getAttendance(): ProposalParticipantAttendance {

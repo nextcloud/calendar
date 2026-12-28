@@ -325,6 +325,7 @@ class ContactController extends Controller {
 					'commonName' => $circleMember->getDisplayName(),
 					'calendarUserType' => 'INDIVIDUAL',
 					'email' => $user->getEMailAddress(),
+					'language' => $this->config->getUserValue($circleMemberUserId, 'core', 'lang') ?: null,
 					'isUser' => true,
 					'avatar' => $circleMemberUserId,
 					'hasMultipleEMails' => false,

@@ -176,6 +176,7 @@ class Migrator implements IMigrator, ISizeEstimationMigrator {
 					'id' => $participant->getId(),
 					'name' => $participant->getName(),
 					'address' => $participant->getAddress(),
+					'language' => $participant->getLanguage(),
 					'attendance' => $participant->getAttendance(),
 					'status' => $participant->getStatus(),
 					'realm' => $participant->getRealm(),
@@ -344,6 +345,7 @@ class Migrator implements IMigrator, ISizeEstimationMigrator {
 					$participant->setPid($newProposalId);
 					$participant->setName($participantData['name']);
 					$participant->setAddress($participantData['address']);
+					$participant->setLanguage($participantData['language'] ?? null);
 					$participant->setAttendance($participantData['attendance']);
 					$participant->setStatus($participantData['status']);
 					$participant->setRealm($participantData['realm']);
