@@ -78,9 +78,9 @@ const loadedOwnerPrincipal = computed<boolean>(() => principalsStore.getPrincipa
 
 const loadedDelegatorPrincipal = computed<boolean>(() => principalsStore.getPrincipalByUrl(props.calendar.delegatorUrl) !== undefined)
 
-const ownerUserId = computed<string>(() => {
+const ownerUserId = computed<string | undefined>(() => {
 	const principal = principalsStore.getPrincipalByUrl(props.calendar.owner)
-	return principal?.userId || ''
+	return principal?.isUser ? principal.userId : undefined
 })
 
 const ownerDisplayname = computed<string>(() => {
