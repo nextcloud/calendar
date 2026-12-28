@@ -41,7 +41,7 @@ export async function bootstrapEditor(): Promise<void> {
 	}
 
 	// A new event has to be created somewhere, same as in the calendar app itself
-	if (!calendars.some((calendar) => !calendar.readOnly)) {
+	if (!calendars.some((calendar) => calendar.canCreateObject)) {
 		logger.info('User has no writable calendar, a new personal calendar will be created')
 		await calendarsStore.appendCalendar({
 			displayName: t('calendar', 'Personal'),

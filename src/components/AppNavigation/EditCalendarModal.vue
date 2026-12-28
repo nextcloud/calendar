@@ -233,7 +233,7 @@ export default {
 
 			// Read-only calendars (subscriptions, contact birthdays) only support
 			// transparency if the server reports it, older servers omit it for subscriptions
-			if (this.calendar.readOnly) {
+			if (!this.calendar.canCreateObject) {
 				return this.calendar.dav.transparency !== undefined
 			}
 

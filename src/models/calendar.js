@@ -39,8 +39,6 @@ function getDefaultCalendarObject(props = {}) {
 		publishURL: null,
 		// Internal CalDAV url of this calendar
 		url: '',
-		// Whether this calendar is read-only
-		readOnly: false,
 		// The order of this calendar in the calendar-list
 		order: 0,
 		// Whether or not the calendar is shared with me
@@ -103,11 +101,9 @@ function mapDavCollectionToCalendar(calendar, currentUserPrincipal) {
 	const owner = calendar.owner
 	const canBeShared = calendar.isShareable()
 	const canBePublished = calendar.isPublishable()
-	const canCreateObject = calendar.currentUserPrivilegeSet.includes('{DAV:}bind') || calendar.currentUserPrivilegeSet.includes('{DAV:}write') || calendar.currentUserPrivilegeSet.includes('{DAV:}all') === true
-	const canModifyObject = calendar.currentUserPrivilegeSet.includes('{DAV:}write-content') || calendar.currentUserPrivilegeSet.includes('{DAV:}write') || calendar.currentUserPrivilegeSet.includes('{DAV:}all') === true
-	const canDeleteObject = calendar.currentUserPrivilegeSet.includes('{DAV:}unbind') || calendar.currentUserPrivilegeSet.includes('{DAV:}write') || calendar.currentUserPrivilegeSet.includes('{DAV:}all') === true
-	// Servers may grant the granular privileges without the {DAV:}write aggregate (e.g. federated calendars)
-	const readOnly = !(canCreateObject && canModifyObject && canDeleteObject)
+	const canCreateObject = calendar.canCreateObject()
+	const canModifyObject = calendar.canModifyObject()
+	const canDeleteObject = calendar.canDeleteObject()
 	const order = calendar.order || 0
 	const url = calendar.url
 	const publishURL = calendar.publishURL || null
@@ -164,7 +160,6 @@ function mapDavCollectionToCalendar(calendar, currentUserPrincipal) {
 		supportsTasks,
 		isSharedWithMe,
 		owner,
-		readOnly,
 		publishURL,
 		canBeShared,
 		canBePublished,

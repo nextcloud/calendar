@@ -81,7 +81,7 @@ describe('utils/attendee test suite', () => {
 	})
 
 	it('should allow the organizer or a write delegate to act as organizer', () => {
-		const delegated = { isDelegated: true, readOnly: false, canCreateObject: true, canModifyObject: true }
+		const delegated = { isDelegated: true, canCreateObject: true, canModifyObject: true }
 		expect(isOrganizerOrDelegate('b@test.com', null, null, null)).toBe(true)
 		expect(isOrganizerOrDelegate('b@test.com', 'mailto:B@test.com', null, null)).toBe(true)
 		expect(isOrganizerOrDelegate('b@test.com', 'mailto:a@test.com', null, null)).toBe(false)

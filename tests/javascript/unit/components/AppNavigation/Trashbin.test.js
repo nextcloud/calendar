@@ -27,9 +27,9 @@ vi.mock('@/store/settings.js', () => {
 })
 
 describe('components/AppNavigation/CalendarList/Trashbin', () => {
-	const ownCalendar = { isSharedWithMe: false, readOnly: false }
-	const writableShare = { isSharedWithMe: true, readOnly: false }
-	const readOnlyShare = { isSharedWithMe: true, readOnly: true }
+	const ownCalendar = { isSharedWithMe: false, canDeleteObject: true }
+	const writableShare = { isSharedWithMe: true, canDeleteObject: true }
+	const readOnlyShare = { isSharedWithMe: true }
 
 	const writable = { vobject: { calendar: ownCalendar }, canDelete: true, canRestore: true }
 	const writableShared = { vobject: { calendar: writableShare }, canDelete: true, canRestore: true }
@@ -120,7 +120,6 @@ describe('components/AppNavigation/CalendarList/Trashbin', () => {
 	it('explains read-only items and disables emptying', () => {
 		const wrapper = mountOpenTrashbin([deletedObject({
 			isSharedWithMe: true,
-			readOnly: true,
 			canDeleteObject: false,
 			canCreateObject: false,
 			canModifyObject: false,
@@ -133,7 +132,6 @@ describe('components/AppNavigation/CalendarList/Trashbin', () => {
 	it('allows emptying writable items without the read-only hint', async () => {
 		const wrapper = mountOpenTrashbin([deletedObject({
 			isSharedWithMe: false,
-			readOnly: false,
 			canDeleteObject: true,
 			canCreateObject: true,
 			canModifyObject: true,
