@@ -37,8 +37,9 @@ const delegatorDisplayName = computed(() => getDelegatorDisplayName(props.value)
  *
  * @param calendar The calendar object
  */
-function getOwnerUserId(calendar: CalendarInterface): string | null {
-	return principalsStore.getPrincipalByUrl(calendar.owner)?.userId ?? null
+function getOwnerUserId(calendar: CalendarInterface): string | undefined {
+	const principal = principalsStore.getPrincipalByUrl(calendar.owner)
+	return principal?.isUser ? principal.userId : undefined
 }
 
 /**
@@ -46,8 +47,8 @@ function getOwnerUserId(calendar: CalendarInterface): string | null {
  *
  * @param calendar The calendar object
  */
-function getOwnerDisplayName(calendar: CalendarInterface): string | null {
-	return principalsStore.getPrincipalByUrl(calendar.owner)?.displayname ?? null
+function getOwnerDisplayName(calendar: CalendarInterface): string | undefined {
+	return principalsStore.getPrincipalByUrl(calendar.owner)?.displayname
 }
 
 /**

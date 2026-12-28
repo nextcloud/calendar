@@ -92,27 +92,19 @@ export default {
 		/**
 		 * Gets the user-id of the calendar's owner
 		 *
-		 * @return {null | string}
+		 * @return {undefined | string}
 		 */
 		userId() {
-			if (this.principal) {
-				return this.principal.userId
-			}
-
-			return null
+			return this.principal?.isUser ? this.principal.userId : undefined
 		},
 
 		/**
 		 * Gets the displayname of the calendar's owner
 		 *
-		 * @return {null | string}
+		 * @return {undefined | string}
 		 */
 		userDisplayName() {
-			if (this.principal) {
-				return this.principal.displayname
-			}
-
-			return null
+			return this.principal?.displayname
 		},
 
 		delegatorPrincipal() {

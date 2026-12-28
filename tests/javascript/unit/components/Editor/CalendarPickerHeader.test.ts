@@ -8,6 +8,7 @@ import type { CalendarInterface } from '@/types/calendar.ts'
 import { NcActionButton, NcActions, NcAvatar } from '@nextcloud/vue'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { nextTick } from 'vue'
 import CalendarPickerHeader from '@/components/Editor/CalendarPickerHeader.vue'
 import usePrincipalsStore from '@/store/principals.js'
 
@@ -64,8 +65,8 @@ describe('components/Editor/CalendarPickerHeader', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia())
 		usePrincipalsStore().principals = [
-			{ url: '/remote.php/dav/principals/users/bob/', userId: 'bob', displayname: 'Bob' },
-			{ url: '/remote.php/dav/principals/users/carol/', userId: 'carol', displayname: null },
+			{ url: '/remote.php/dav/principals/users/bob/', userId: 'bob', displayname: 'Bob', isUser: true },
+			{ url: '/remote.php/dav/principals/users/carol/', userId: 'carol', displayname: null, isUser: true },
 		]
 	})
 
@@ -103,6 +104,31 @@ describe('components/Editor/CalendarPickerHeader', () => {
 
 		expect(avatar).toHaveLength(1)
 		expect(avatar[0].attributes('title')).toBe('Bob')
+	})
+
+	it('does not look up the owner of a federated calendar as a local user', async () => {
+		const url = '/remote.php/dav/principals/remote-users/YWxpY2VAY2xvdWQuZXhhbXBsZS5jb20=/'
+		usePrincipalsStore().principals = [
+			{ url, userId: 'YWxpY2VAY2xvdWQuZXhhbXBsZS5jb20=', displayname: 'alice@cloud.example.com', isUser: false },
+		]
+		const federated = getCalendar('federated', { isSharedWithMe: true, owner: url })
+
+		const avatars = mountPicker({ value: federated, calendars: [personal, federated] }).findAllComponents(NcAvatar)
+		await nextTick()
+
+		expect(avatars).toHaveLength(2)
+		for (const avatar of avatars) {
+			expect(avatar.props('user')).toBeUndefined()
+			expect(avatar.text()).toBe('A')
+		}
+	})
+
+	it('renders while the owner of a shared calendar is still loading', () => {
+		usePrincipalsStore().principals = []
+
+		const avatar = mountPicker({ value: shared, calendars: [shared] }).findComponent(NcAvatar)
+
+		expect(avatar.props()).toMatchObject({ user: undefined, displayName: undefined })
 	})
 
 	it('shows the delegator of a delegated calendar', () => {
