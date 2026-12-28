@@ -112,6 +112,7 @@ import usePrincipalStore from '@/store/principals'
 // types, object and stores
 import useProposalStore from '@/store/proposalStore'
 import { ProposalParticipantStatus } from '@/types/proposals/proposalEnums'
+import logger from '@/utils/logger.js'
 
 const principalStore = usePrincipalStore()
 const proposalStore = useProposalStore()
