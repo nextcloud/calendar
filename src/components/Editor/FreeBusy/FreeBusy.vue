@@ -675,13 +675,8 @@ export default {
 			const oldEnd = new Date(this.currentEnd)
 
 			// we want to preserve hh:mm as actions are only for changing the date
-			oldStart.setDate(newStart.getDate())
-			oldStart.setMonth(newStart.getMonth())
-			oldStart.setFullYear(newStart.getFullYear())
-
-			oldEnd.setDate(this.currentIsAllDay ? newStart.getDate() + 1 : newStart.getDate())
-			oldEnd.setMonth(newStart.getMonth())
-			oldEnd.setFullYear(newStart.getFullYear())
+			oldStart.setFullYear(newStart.getFullYear(), newStart.getMonth(), newStart.getDate())
+			oldEnd.setFullYear(newStart.getFullYear(), newStart.getMonth(), this.currentIsAllDay ? newStart.getDate() + 1 : newStart.getDate())
 
 			this.currentStart = oldStart
 			this.currentEnd = oldEnd
