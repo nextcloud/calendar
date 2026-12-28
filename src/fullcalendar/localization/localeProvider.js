@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { getFirstDay, getLanguage, isRTL, translate as t } from '@nextcloud/l10n'
+import { getLanguage, isRTL, translate as t } from '@nextcloud/l10n'
+import { getWeekSettings } from '@/utils/localization.js'
 
 /**
  * Returns localization settings for the FullCalender package.
@@ -12,9 +13,12 @@ import { getFirstDay, getLanguage, isRTL, translate as t } from '@nextcloud/l10n
  * @return {object}
  */
 function getFullCalendarLocale() {
+	const locale = getLanguage()
+	const week = getWeekSettings()
 	return {
-		firstDay: getFirstDay(),
-		locale: getLanguage(),
+		firstDay: week.dow,
+		locale,
+		locales: [{ code: locale.toLowerCase(), week }],
 		direction: isRTL() ? 'rtl' : 'ltr',
 		// TRANSLATORS W is an abbreviation for Week
 		weekText: t('calendar', 'W'),

@@ -73,6 +73,7 @@
     "@nextcloud/timezones": "^2.0.1",
     "@nextcloud/vue": "^9.15.0",
     "autosize": "^6.0.1",
+    "cldr-core": "^49.1.0",
     "color-convert": "^3.1.3",
     "color-string": "^2.1.4",
     "core-js": "^3.52.0",

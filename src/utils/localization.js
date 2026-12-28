@@ -1,4 +1,5 @@
 import {
+	getCanonicalLocale,
 	getDayNames,
 	getDayNamesMin,
 	getDayNamesShort,
@@ -11,6 +12,20 @@ import {
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import moment from '@nextcloud/moment'
+import weekData from 'cldr-core/supplemental/weekData.json'
+
+/**
+ * Moment and FullCalendar encode the January date that belongs to week one
+ * as 7 + dow - doy. Use the region even if Moment lacks the exact locale.
+ *
+ * @return {{dow: number, doy: number}}
+ */
+function getWeekSettings() {
+	const region = new Intl.Locale(getCanonicalLocale()).maximize().region
+	const { minDays } = weekData.supplemental.weekData
+	const dow = getFirstDay()
+	return { dow, doy: 7 + dow - Number(minDays[region] ?? minDays['001']) }
+}
 
 /**
  * Maps a moment locale to a vue2-datepicker locale
@@ -46,4 +61,5 @@ function getLangConfigForVue2DatePicker(momentLocale) {
 
 export {
 	getLangConfigForVue2DatePicker,
+	getWeekSettings,
 }
