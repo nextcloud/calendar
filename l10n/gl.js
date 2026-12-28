@@ -588,6 +588,7 @@ OC.L10N.register(
     "Unscheduled tasks" : "Tarefas non programadas",
     "Availability of {displayName}" : "Dispoñibilidade de {displayName}",
     "Allow forwarding" : "Permitir o reenvío",
+    "Anyone" : "Anyone",
     "Event does not exist" : "O evento non existe",
     "Delete this occurrence" : "Eliminar esta recorrencia",
     "All day" : "Todo o día",
