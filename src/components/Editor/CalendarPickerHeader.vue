@@ -143,19 +143,19 @@ export default {
 		/**
 		 * Gets the user-id of the calendar's owner
 		 *
-		 * @return {null | string}
+		 * @return {undefined | string}
 		 */
 		ownerUserId() {
-			return this.ownerPrincipal?.userId ?? null
+			return this.ownerPrincipal?.isUser ? this.ownerPrincipal.userId : undefined
 		},
 
 		/**
 		 * Gets the display name of the calendar's owner
 		 *
-		 * @return {null | string}
+		 * @return {undefined | string}
 		 */
 		ownerDisplayName() {
-			return this.ownerPrincipal?.displayname ?? null
+			return this.ownerPrincipal?.displayname
 		},
 
 		delegatorPrincipal() {
@@ -186,20 +186,21 @@ export default {
 		 * Gets the user-id of the given calendar's owner
 		 *
 		 * @param {object} calendar The calendar object
-		 * @return {null | string}
+		 * @return {undefined | string}
 		 */
 		getOwnerUserId(calendar) {
-			return this.principalsStore.getPrincipalByUrl(calendar.owner)?.userId ?? null
+			const principal = this.principalsStore.getPrincipalByUrl(calendar.owner)
+			return principal?.isUser ? principal.userId : undefined
 		},
 
 		/**
 		 * Gets the display name of the given calendar's owner
 		 *
 		 * @param {object} calendar The calendar object
-		 * @return {null | string}
+		 * @return {undefined | string}
 		 */
 		getOwnerDisplayName(calendar) {
-			return this.principalsStore.getPrincipalByUrl(calendar.owner)?.displayname ?? null
+			return this.principalsStore.getPrincipalByUrl(calendar.owner)?.displayname
 		},
 
 		/**
