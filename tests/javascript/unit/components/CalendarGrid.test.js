@@ -27,6 +27,7 @@ describe('components/CalendarGrid', () => {
 	})
 
 	afterEach(() => {
+		vi.unstubAllGlobals()
 		vi.useRealTimers()
 	})
 
@@ -48,5 +49,25 @@ describe('components/CalendarGrid', () => {
 		const wrapper = mountGrid()
 
 		expect(wrapper.vm.options.eventColor).toBeUndefined()
+	})
+
+	it('stops following its size and the date when it is unmounted', () => {
+		const disconnect = vi.fn()
+		let resize
+		vi.stubGlobal('ResizeObserver', class {
+			disconnect = disconnect
+			observe = vi.fn()
+
+			constructor(callback) {
+				resize = callback
+			}
+		})
+		const wrapper = mountGrid()
+		resize()
+
+		wrapper.unmount()
+
+		expect(disconnect).toHaveBeenCalledOnce()
+		expect(vi.getTimerCount()).toBe(0)
 	})
 })

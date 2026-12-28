@@ -294,14 +294,20 @@ export default {
 	 */
 	mounted() {
 		if (window.ResizeObserver) {
-			const resizeObserver = new ResizeObserver(debounce(() => {
+			this.updateSizeDebounced = debounce(() => {
 				this.$refs.fullCalendar
 					.getApi()
 					.updateSize()
-			}, 100))
-
-			resizeObserver.observe(this.$refs.fullCalendar.$el)
+			}, 100)
+			this.resizeObserver = new ResizeObserver(this.updateSizeDebounced)
+			this.resizeObserver.observe(this.$refs.fullCalendar.$el)
 		}
+	},
+
+	beforeUnmount() {
+		this.resizeObserver?.disconnect()
+		this.updateSizeDebounced?.clear()
+		clearInterval(this.updateTodayJob)
 	},
 
 	async created() {
