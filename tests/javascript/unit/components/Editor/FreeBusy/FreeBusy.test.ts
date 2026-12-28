@@ -316,6 +316,29 @@ describe('components/Editor/FreeBusy/FreeBusy', () => {
 		expect(fullCalendar.stub.selectedSlot.setEnd).toHaveBeenCalledWith(new Date(2026, 10, 27))
 	})
 
+	it('moves the selected slot back to the last day of a longer month', async () => {
+		const wrapper = mountFreeBusy({ startDate: new Date(2026, 10, 1, 13, 0), endDate: new Date(2026, 10, 1, 13, 30) })
+		await flushPromises()
+		fullCalendar.stub.api.getDate.mockReturnValue(new Date(2026, 9, 31))
+
+		await wrapper.findAll('.modal__content__actions__title__date button')[1].trigger('click')
+
+		expect(fullCalendar.stub.api.prev).toHaveBeenCalled()
+		expect(fullCalendar.stub.selectedSlot.setStart).toHaveBeenCalledWith(new Date(2026, 9, 31, 13, 0))
+		expect(fullCalendar.stub.selectedSlot.setEnd).toHaveBeenCalledWith(new Date(2026, 9, 31, 13, 30))
+	})
+
+	it('ends an all-day slot on the first of the next month when navigating to the last day of a month', async () => {
+		const wrapper = mountFreeBusy({ allDay: true, startDate: new Date(2026, 10, 1), endDate: new Date(2026, 10, 1) })
+		await flushPromises()
+		fullCalendar.stub.api.getDate.mockReturnValue(new Date(2026, 9, 31))
+
+		await wrapper.findAll('.modal__content__actions__title__date button')[1].trigger('click')
+
+		expect(fullCalendar.stub.selectedSlot.setStart).toHaveBeenCalledWith(new Date(2026, 9, 31))
+		expect(fullCalendar.stub.selectedSlot.setEnd).toHaveBeenCalledWith(new Date(2026, 10, 1))
+	})
+
 	it('ignores the slot change caused by navigating', async () => {
 		const wrapper = mountFreeBusy()
 		fullCalendar.stub.api.getDate.mockReturnValue(new Date(2026, 10, 26))
