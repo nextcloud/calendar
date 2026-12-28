@@ -258,6 +258,7 @@ OC.L10N.register(
     "An error occurred, unable to subscribe to calendar." : "Prodúxose un error, nun ye posible soscribise al calendariu.",
     "Subscribe" : "Soscribise",
     "Personal" : "Personal",
+    "Anyone" : "Anyone",
     "Event does not exist" : "L'eventu nun esiste",
     "All day" : "Tol día",
     "Invite" : "Convidar",

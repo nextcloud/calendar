@@ -168,6 +168,7 @@
     "Show unscheduled tasks" : "Паказаць незапланаваныя заданні",
     "Unscheduled tasks" : "Незапланаваныя заданні",
     "Availability of {displayName}" : "Даступнасць {displayName}",
+    "Anyone" : "Anyone",
     "All day" : "Увесь дзень",
     "Invite" : "Запрасіць",
     "_%n day_::_%n days_" : ["%n дзень","%n дні","%n дзён","%n дзён"],

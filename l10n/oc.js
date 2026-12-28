@@ -152,6 +152,7 @@ OC.L10N.register(
     "Create" : "Crear",
     "Subscribe" : "S'abonar",
     "Personal" : "Personal",
+    "Anyone" : "Anyone",
     "All day" : "Tota la jornada",
     "_%n day_::_%n days_" : ["%n jorn","%n jorns"],
     "_%n hour_::_%n hours_" : ["%n ora","%n oras"],
