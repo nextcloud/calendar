@@ -9,7 +9,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     permissions:
       contents: read
       pull-requests: read
@@ -28,7 +28,7 @@ jobs:
           filters: .github/changes-filters.yml
 
   unit-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     needs: changes
     if: needs.changes.outputs.backend != 'false'
     strategy:
@@ -79,7 +79,7 @@ jobs:
         verbose: true
 
   integration-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     needs: changes
     if: needs.changes.outputs.backend != 'false'
     strategy:
@@ -123,7 +123,7 @@ jobs:
         run: composer run test:integration
 
   summary:
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     needs:
       - unit-tests
       - integration-tests

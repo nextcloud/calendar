@@ -13,7 +13,7 @@ on:
 
 jobs:
   server-styling-update:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     env:
       ASSETS_DIR: tests/javascript/component/gallery/assets/server
     strategy:

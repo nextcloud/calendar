@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   matrix:
-    runs-on: ubuntu-latest-low
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST_LOW || '"ubuntu-latest-low"') }}
     outputs:
       php-min: ${{ steps.versions.outputs.php-min }}
       branches-min: ${{ steps.versions.outputs.branches-min }}
@@ -25,7 +25,7 @@ jobs:
         uses: icewind1991/nextcloud-version-matrix@d96fc6d3fd6cb9fc67f92d72aed808e802a5e65b # v1.3.6
 
   frontend-e2e-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
     name: Front-end E2E tests
     needs: matrix
     steps:
