@@ -103,7 +103,7 @@
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/coverage-v8": "^5.1.2",
-    "@vitest/eslint-plugin": "^1.6.28",
+    "@vitest/eslint-plugin": "^1.6.29",
     "@vue/compiler-sfc": "^3.5.48",
     "@vue/test-utils": "^2.6.0",
     "conventional-changelog-cli": "^5.0.0",
