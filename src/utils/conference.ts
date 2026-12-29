@@ -3,6 +3,30 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+/** Fields of a calendar-js DateTimeValue */
+export interface EventDate {
+	year: number
+	month: number
+	day: number
+	hour: number
+	minute: number
+	second: number
+	isDate: boolean
+	timezoneId: string | null
+}
+
+/**
+ * Local date and time of an event date, without time zone
+ *
+ * @param date The event date
+ * @return Y-m-d for all-day dates, else Y-m-dTH:i:s
+ */
+export function localDateTime(date: EventDate): string {
+	const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+	const day = `${pad(date.year, 4)}-${pad(date.month)}-${pad(date.day)}`
+	return date.isDate ? day : `${day}T${pad(date.hour)}:${pad(date.minute)}:${pad(date.second)}`
+}
+
 export interface ConferenceLink {
 	uri: string
 	label: string

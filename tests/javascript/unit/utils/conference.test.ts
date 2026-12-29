@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { applyConferenceLink, hasConferenceLink } from '@/utils/conference.ts'
+import { applyConferenceLink, hasConferenceLink, localDateTime } from '@/utils/conference.ts'
 
 const link = { uri: 'https://join.example.com/meeting/123', label: 'Cisco Meeting Server', features: ['AUDIO', 'VIDEO'] }
 
@@ -51,5 +51,17 @@ describe('utils/conference', () => {
 		expect(hasConferenceLink(instance('Room 1', 'Agenda', [link]))).toBe(false)
 		expect(hasConferenceLink(instance(link.uri, '', []))).toBe(false)
 		expect(hasConferenceLink(null)).toBe(false)
+	})
+})
+
+describe('localDateTime', () => {
+	const date = { year: 2027, month: 1, day: 4, hour: 9, minute: 5, second: 0, timezoneId: 'Europe/Berlin' }
+
+	it('keeps the wall time of timed events', () => {
+		expect(localDateTime({ ...date, isDate: false })).toBe('2027-01-04T09:05:00')
+	})
+
+	it('drops the time of all-day events', () => {
+		expect(localDateTime({ ...date, isDate: true, timezoneId: 'floating' })).toBe('2027-01-04')
 	})
 })

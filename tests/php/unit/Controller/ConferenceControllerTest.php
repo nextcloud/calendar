@@ -22,6 +22,7 @@ use NCU\Calendar\OnlineMeeting\MeetingPreset;
 use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\Calendar\Service\ConferenceService;
 use OCP\AppFramework\Http;
+use OCP\IDateTimeZone;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -54,7 +55,10 @@ class ConferenceControllerTest extends TestCase {
 		$this->presetProvider->method('getPresets')->with($this->user)->willReturn([new MeetingPreset('meeting', 'Meeting'), new MeetingPreset('webinar', 'Webinar')]);
 		$conferenceService->method('getProviders')->with($this->user)->willReturn(['cms' => $this->provider, 'meet' => $this->meetingProvider, 'zoom' => $this->presetProvider]);
 
-		$this->controller = new ConferenceController($this->createMock(IRequest::class), $userSession, $conferenceService);
+		$dateTimeZone = $this->createMock(IDateTimeZone::class);
+		$dateTimeZone->method('getTimeZone')->willReturn(new \DateTimeZone('Europe/Berlin'));
+
+		$this->controller = new ConferenceController($this->createMock(IRequest::class), $userSession, $conferenceService, $dateTimeZone);
 	}
 
 	public function testCreateWithUnknownProvider(): void {
@@ -68,13 +72,14 @@ class ConferenceControllerTest extends TestCase {
 			->method('createMeeting')
 			->with($this->user, $this->callback(fn (MeetingDetails $details): bool
 				=> $details->title === 'Weekly sync'
-				&& $details->start?->getTimestamp() === 1800000000
-				&& $details->end === null))
+				&& $details->start?->format('Y-m-d H:i e') === '2027-01-14 10:00 America/New_York'
+				&& $details->end === null
+				&& !$details->allDay))
 			->willReturn(new OnlineMeeting('a1b2', [
 				new JoinLink('https://join.example.com/meeting/123', 'Cisco Meeting Server', [MeetingFeature::AUDIO, MeetingFeature::VIDEO]),
 			]));
 
-		$response = $this->controller->create('cms', 'Weekly sync', 1800000000);
+		$response = $this->controller->create('cms', 'Weekly sync', '2027-01-14T10:00:00', startTimezone: 'America/New_York');
 
 		$this->assertSame([
 			'providerId' => 'cms',
@@ -85,6 +90,44 @@ class ConferenceControllerTest extends TestCase {
 				'features' => ['AUDIO', 'VIDEO'],
 			]],
 		], $response->getData());
+	}
+
+	public function testCreateAllDayInTheUsersTimeZone(): void {
+		$this->provider->expects($this->once())
+			->method('createMeeting')
+			->with($this->user, $this->callback(fn (MeetingDetails $details): bool
+				=> $details->start?->format('Y-m-d H:i e') === '2027-01-14 00:00 Europe/Berlin'
+				&& $details->end?->format('Y-m-d H:i e') === '2027-01-15 00:00 Europe/Berlin'
+				&& $details->allDay))
+			->willReturn(new OnlineMeeting('a1b2', [new JoinLink('https://join.example.com/meeting/123')]));
+
+		$this->assertSame(Http::STATUS_OK, $this->controller->create('cms', 'Offsite', '2027-01-14', '2027-01-15', 'floating', 'floating', true)->getStatus());
+	}
+
+	public function testCreateFloatingTimeInTheUsersTimeZone(): void {
+		$this->provider->expects($this->once())
+			->method('createMeeting')
+			->with($this->user, $this->callback(fn (MeetingDetails $details): bool => $details->start?->format('H:i e') === '10:00 Europe/Berlin'))
+			->willReturn(new OnlineMeeting('a1b2', [new JoinLink('https://join.example.com/meeting/123')]));
+
+		$this->controller->create('cms', 'Weekly sync', '2027-01-14T10:00:00', startTimezone: 'floating');
+	}
+
+	public static function invalidTimes(): array {
+		return [
+			'relative' => ['now', null, false],
+			'day overflow' => ['2027-02-31T10:00:00', null, false],
+			'date for a timed event' => ['2027-01-14', null, false],
+			'time for an all-day event' => ['2027-01-14T10:00:00', null, true],
+			'unknown time zone' => ['2027-01-14T10:00:00', 'Mars/Olympus', false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('invalidTimes')]
+	public function testCreateRefusesInvalidTimes(string $start, ?string $timezone, bool $allDay): void {
+		$this->provider->expects($this->never())->method('createMeeting');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->controller->create('cms', 'Weekly sync', $start, startTimezone: $timezone, allDay: $allDay)->getStatus());
 	}
 
 	public function testCreateWithPreset(): void {

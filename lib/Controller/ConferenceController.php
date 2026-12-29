@@ -26,6 +26,7 @@ use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\IDateTimeZone;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -35,6 +36,7 @@ class ConferenceController extends ApiController {
 		IRequest $request,
 		private IUserSession $userSession,
 		private ConferenceService $conferenceService,
+		private IDateTimeZone $dateTimeZone,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -44,14 +46,17 @@ class ConferenceController extends ApiController {
 	 *
 	 * @param string $providerId The provider id
 	 * @param string $title The event title
-	 * @param int|null $start The event start as Unix timestamp
-	 * @param int|null $end The event end as Unix timestamp
+	 * @param string|null $start The event start in its time zone, as Y-m-d\TH:i:s or Y-m-d for all-day events
+	 * @param string|null $end The event end in its time zone, exclusive like the iCalendar DTEND
+	 * @param string|null $startTimezone Time zone id of the start, null or floating for the user's time zone
+	 * @param string|null $endTimezone Time zone id of the end, null or floating for the user's time zone
+	 * @param bool $allDay Whether the event is all-day
 	 * @param string|null $preset One of the provider's presets, null for its default
 	 */
 	#[ApiRoute(verb: 'POST', url: '/conference/create', root: '/calendar')]
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 20, period: 3600)]
-	public function create(string $providerId, string $title, ?int $start = null, ?int $end = null, ?string $preset = null): JSONResponse {
+	public function create(string $providerId, string $title, ?string $start = null, ?string $end = null, ?string $startTimezone = null, ?string $endTimezone = null, bool $allDay = false, ?string $preset = null): JSONResponse {
 		$user = $this->userSession->getUser();
 		$provider = $this->provider($user, $providerId);
 		if ($user === null || $provider === null) {
@@ -61,13 +66,20 @@ class ConferenceController extends ApiController {
 			&& in_array($preset, array_map(static fn (MeetingPreset $p): string => $p->id, $provider->getPresets($user)), true))) {
 			return new JSONResponse(['error' => 'Unknown preset'], Http::STATUS_BAD_REQUEST);
 		}
+		try {
+			$startTime = $this->eventTime($start, $startTimezone, $allDay);
+			$endTime = $this->eventTime($end, $endTimezone, $allDay);
+		} catch (\InvalidArgumentException) {
+			return new JSONResponse(['error' => 'Invalid event time'], Http::STATUS_BAD_REQUEST);
+		}
 
 		try {
 			$conference = $provider->createMeeting($user, new MeetingDetails(
 				$title,
-				$start === null ? null : new \DateTimeImmutable('@' . $start),
-				$end === null ? null : new \DateTimeImmutable('@' . $end),
+				$startTime,
+				$endTime,
 				$preset,
+				$allDay,
 			));
 		} catch (OnlineMeetingException $e) {
 			return new JSONResponse(['error' => $e->getHint()], Http::STATUS_BAD_GATEWAY);
@@ -124,6 +136,26 @@ class ConferenceController extends ApiController {
 		}
 
 		return $this->conferenceResponse($provider, $conference);
+	}
+
+	/**
+	 * @throws \InvalidArgumentException
+	 */
+	private function eventTime(?string $value, ?string $timezone, bool $allDay): ?\DateTimeImmutable {
+		if ($value === null) {
+			return null;
+		}
+		try {
+			$zone = $allDay || $timezone === null || $timezone === 'floating' ? $this->dateTimeZone->getTimeZone() : new \DateTimeZone($timezone);
+		} catch (\Exception $e) {
+			throw new \InvalidArgumentException('Unknown time zone', previous: $e);
+		}
+		$time = \DateTimeImmutable::createFromFormat($allDay ? '!Y-m-d' : '!Y-m-d\TH:i:s', $value, $zone);
+		$errors = \DateTimeImmutable::getLastErrors();
+		if ($time === false || ($errors !== false && $errors['warning_count'] > 0)) {
+			throw new \InvalidArgumentException('Invalid date');
+		}
+		return $time;
 	}
 
 	private function provider(?IUser $user, string $providerId): ?IOnlineMeetingProvider {

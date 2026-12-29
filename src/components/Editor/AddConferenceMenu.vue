@@ -98,8 +98,8 @@ function addConference(provider: ConferenceProvider, preset: string | null): Pro
 	return applyConference(provider, () => createConference(
 		provider.id,
 		calendarObjectInstance.title || t('calendar', 'Meeting'),
-		eventComponent?.startDate?.unixTime ?? null,
-		eventComponent?.endDate?.unixTime ?? null,
+		eventComponent?.startDate ?? null,
+		eventComponent?.endDate ?? null,
 		preset,
 	))
 }

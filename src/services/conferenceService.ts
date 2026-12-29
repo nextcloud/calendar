@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { ConferenceLink } from '@/utils/conference.ts'
+import type { ConferenceLink, EventDate } from '@/utils/conference.ts'
 
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
+import { localDateTime } from '@/utils/conference.ts'
 
 export interface ConferenceProvider {
 	id: string
@@ -41,16 +42,19 @@ export interface Conference {
  *
  * @param providerId The provider id
  * @param title The event title
- * @param start The event start as Unix timestamp
- * @param end The event end as Unix timestamp
+ * @param start The event start
+ * @param end The event end
  * @param preset The preset id, null for the provider's default
  */
-export async function createConference(providerId: string, title: string, start: number | null, end: number | null, preset: string | null): Promise<Conference> {
+export async function createConference(providerId: string, title: string, start: EventDate | null, end: EventDate | null, preset: string | null): Promise<Conference> {
 	const response = await axios.post<Conference>(generateOcsUrl('/calendar/conference/create'), {
 		providerId,
 		title,
-		start,
-		end,
+		start: start ? localDateTime(start) : null,
+		startTimezone: start?.timezoneId ?? null,
+		end: end ? localDateTime(end) : null,
+		endTimezone: end?.timezoneId ?? null,
+		allDay: start?.isDate ?? false,
 		preset,
 	})
 	return response.data
