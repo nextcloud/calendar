@@ -4,6 +4,8 @@
 # Sets of distinct files: each file belongs to at most one set.
 # The checks below combine them with YAML aliases.
 _file-sets:
+  - &changes-filters
+    - '.github/changes-filters.yml'
   - &php-runtime
     - 'appinfo/**'
     - 'lib/**'
@@ -55,11 +57,13 @@ _file-sets:
 
 php-lint:
   - '.github/workflows/lint-php.yml'
+  - *changes-filters
   - *php-runtime
   - *php-dependencies
 
 php-cs:
   - '.github/workflows/lint-php-cs.yml'
+  - *changes-filters
   - *php-runtime
   - *php-dependencies
   - *php-tests-unit
@@ -69,12 +73,14 @@ php-cs:
 
 psalm:
   - '.github/workflows/psalm-matrix.yml'
+  - *changes-filters
   - *php-runtime
   - *php-dependencies
   - *psalm
 
 php-test-unit:
   - '.github/workflows/php-test.yml'
+  - *changes-filters
   - *php-runtime
   - *php-dependencies
   - *php-tests-unit
@@ -83,6 +89,7 @@ php-test-unit:
 
 php-test-integration:
   - '.github/workflows/php-test.yml'
+  - *changes-filters
   - *php-runtime
   - *php-dependencies
   - *php-tests-integration
@@ -92,6 +99,7 @@ php-test-integration:
 
 node-test:
   - '.github/workflows/node-test.yml'
+  - *changes-filters
   - *js-runtime
   - *js-dependencies
   - *js-build
@@ -99,6 +107,7 @@ node-test:
 
 component-test:
   - '.github/workflows/component-test.yml'
+  - *changes-filters
   - *js-runtime
   - *js-dependencies
   - *js-build
@@ -106,6 +115,7 @@ component-test:
 
 e2e:
   - '.github/workflows/e2e-test.yml'
+  - *changes-filters
   - *php-runtime
   - *php-dependencies
   - *js-runtime
