@@ -70,12 +70,12 @@ jobs:
             echo 'Not based on master/main/stable*, so skipping freeze check'
             exit 0
           fi
-          curl -sf "https://raw.githubusercontent.com/nextcloud/server/$SERVER_REF/version.php" --output version.php
-          if grep 'OC_VersionString' version.php | grep -q -i -E '(\.0\.0 RC[3-9]|\.[1-9][0-9]* RC)'; then
+          curl -sf "https://raw.githubusercontent.com/nextcloud/server/$SERVER_REF/version.php" --output "$RUNNER_TEMP/version.php"
+          if grep 'OC_VersionString' "$RUNNER_TEMP/version.php" | grep -q -i -E '(\.0\.0 RC[3-9]|\.[1-9][0-9]* RC)'; then
             echo "Merge freeze is active for $SERVER_REF, skipping"
             echo 'active=true' >> $GITHUB_OUTPUT
           fi
-          rm version.php
+          rm "$RUNNER_TEMP/version.php"
 
       - name: Copy all workflow templates
         if: steps.freeze.outputs.active != 'true'
@@ -144,7 +144,7 @@ jobs:
 
       - name: Create Pull Request
         if: steps.freeze.outputs.active != 'true'
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.COMMAND_BOT_WORKFLOWS }}
           commit-message: 'ci(actions): Update workflow templates from organization template repository'
