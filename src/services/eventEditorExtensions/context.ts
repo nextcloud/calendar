@@ -15,6 +15,7 @@ import type {
 
 import { reactive } from 'vue'
 import { ATTENDEE_ACTION_TYPES } from '@/services/eventEditorExtensions/attendeeActions'
+import { callSafely } from '@/services/eventEditorExtensions/callSafely'
 import { EXTENSION_FIELD_PLACEMENTS } from '@/services/eventEditorExtensions/instance'
 import { EDITOR_PROPERTIES, isCustomPropertyName, isEditorPropertyWritable, toEditorPropertyName } from '@/services/eventEditorExtensions/properties'
 
@@ -375,5 +376,25 @@ export function createEventEditorExtensionContext(instance: ExtensionInstance, e
 	return {
 		event: createEventEditorEvent(instance, eventComponent, propertyHooks),
 		editor: createEventEditor(instance),
+
+		onDispose(options) {
+			assertObject(options, 'The options of `onDispose`')
+			const { callback } = options
+			assertFunction(callback, 'The callback of `onDispose`')
+			// The extension might finish setting up something asynchronously after the instance was disposed,
+			// so it is cleaned up right away.
+			if (instance.isDisposed) {
+				callSafely(instance.extension, 'onDispose', () => callback())
+				return { unsubscribe() { } }
+			}
+			// Wrapped so that unsubscribing removes only this registration, even if the callback is registered twice.
+			const disposeCallback: typeof callback = () => callback()
+			instance.disposeCallbacks.push(disposeCallback)
+			return {
+				unsubscribe() {
+					instance.disposeCallbacks = instance.disposeCallbacks.filter((c) => c !== disposeCallback)
+				},
+			}
+		},
 	}
 }

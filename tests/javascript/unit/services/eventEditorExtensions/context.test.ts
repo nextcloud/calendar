@@ -45,6 +45,7 @@ function createContext(access: EventEditor['access'] = 'full') {
 		saveCallbacks: [],
 		viewChangeCallbacks: [],
 		propertyChangeSubscriptions: [],
+		disposeCallbacks: [],
 		view: 'simple',
 		access,
 		fields: shallowRef([]),
@@ -279,6 +280,37 @@ describe('services/eventEditorExtensions/context', () => {
 
 			expect(subscribe).toThrow(TypeError)
 			expect(instance.propertyChangeSubscriptions).toEqual([])
+		})
+	})
+
+	describe('onDispose', () => {
+		it('unsubscribes only this registration, even if the callback is registered twice', () => {
+			const { instance, context } = createContext()
+			const callback = vi.fn()
+			context.onDispose({ callback })
+			const { unsubscribe } = context.onDispose({ callback })
+
+			unsubscribe()
+
+			expect(instance.disposeCallbacks).toHaveLength(1)
+		})
+
+		it('calls the callback right away after the instance was disposed', () => {
+			const { instance, context } = createContext()
+			instance.isDisposed = true
+			const callback = vi.fn()
+
+			context.onDispose({ callback })
+
+			expect(callback).toHaveBeenCalledOnce()
+			expect(instance.disposeCallbacks).toEqual([])
+		})
+
+		it.each([undefined, null, {}, { callback: 'callback' }])('throws for the invalid options `%o`', (options) => {
+			const { instance, context } = createContext()
+
+			expect(() => context.onDispose(options as any)).toThrow(TypeError)
+			expect(instance.disposeCallbacks).toEqual([])
 		})
 	})
 

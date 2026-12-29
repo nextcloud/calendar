@@ -575,7 +575,82 @@ describe('store/eventEditorExtensionInstances', () => {
 		})
 	})
 
+	describe('disposing', () => {
+		it('calls the dispose callbacks once when the editor is closed', () => {
+			const callback = vi.fn()
+			register('extension', (ctx) => ctx.onDispose({ callback }))
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			expect(callback).not.toHaveBeenCalled()
+
+			store.setEventEditorState(null)
+			store.setEventEditorState(null)
+
+			expect(callback).toHaveBeenCalledOnce()
+		})
+
+		it('calls the dispose callbacks before setting up the extension again for another event', () => {
+			const callback = vi.fn()
+			const extension = register('extension', (ctx) => ctx.onDispose({ callback }))
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+
+			store.setEventEditorState(createState({ calendarObject: { id: 'object-2', uid: 'uid-2', calendarId: 'calendar-1' } }))
+
+			expect(callback).toHaveBeenCalledOnce()
+			expect(extension.setup).toHaveBeenCalledTimes(2)
+			expect(callback.mock.invocationCallOrder[0]).toBeLessThan(extension.setup.mock.invocationCallOrder[1])
+		})
+
+		it('calls only the dispose callbacks of the unregistered extension', async () => {
+			const callback = vi.fn()
+			const otherCallback = vi.fn()
+			register('extension', (ctx) => ctx.onDispose({ callback }))
+			register('other', (ctx) => ctx.onDispose({ callback: otherCallback }))
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+
+			registrations[0].unregister()
+			await nextTick()
+
+			expect(callback).toHaveBeenCalledOnce()
+			expect(otherCallback).not.toHaveBeenCalled()
+		})
+
+		it('does not call a dispose callback after unsubscribing', () => {
+			const callback = vi.fn()
+			const extension = register('extension')
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+			const { unsubscribe } = contextOf(extension).onDispose({ callback })
+
+			unsubscribe()
+			store.setEventEditorState(null)
+
+			expect(callback).not.toHaveBeenCalled()
+		})
+	})
+
 	describe('errors of extensions', () => {
+		it('logs an error thrown by a dispose callback and still calls the other callbacks', () => {
+			const error = new Error('broken')
+			const callback = vi.fn()
+			register('broken', (ctx) => {
+				ctx.onDispose({ callback: () => {
+					throw error
+				} })
+				ctx.onDispose({ callback })
+			})
+			const store = useEventEditorExtensionInstancesStore()
+			store.setEventEditorState(createState())
+
+			store.setEventEditorState(null)
+
+			expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('onDispose'), { error })
+			expect(callback).toHaveBeenCalledOnce()
+			expect(store.fields).toEqual([])
+		})
+
 		it('logs an error thrown by a setup and still sets up the other extensions', () => {
 			const error = new Error('setup failed')
 			register('broken', () => {

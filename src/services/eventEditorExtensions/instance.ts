@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextcloud/calendar-integration'
+import type { EventEditor, EventEditorEvent, EventEditorExtension, EventEditorExtensionContext } from '@nextcloud/calendar-integration'
 import type { EventComponent } from '@nextcloud/calendar-js'
 import type { ShallowRef } from 'vue'
 import type { ExtensionAttendeeAction } from '@/services/eventEditorExtensions/attendeeActions'
@@ -38,6 +38,7 @@ export interface PropertyHooks {
 }
 
 // `@nextcloud/calendar-integration` does not export the types of the callbacks, so they are derived from the methods taking them.
+type DisposeCallback = Parameters<EventEditorExtensionContext['onDispose']>[0]['callback']
 type SaveCallback = Parameters<EventEditorEvent['onSave']>[0]['callback']
 type SaveDetails = Parameters<SaveCallback>[0]
 type ViewChangeCallback = Parameters<EventEditor['onViewChange']>[0]['callback']
@@ -81,6 +82,7 @@ export interface ExtensionInstance {
 	saveCallbacks: SaveCallback[]
 	viewChangeCallbacks: ViewChangeCallback[]
 	propertyChangeSubscriptions: PropertyChangeSubscription[]
+	disposeCallbacks: DisposeCallback[]
 	/** Current view of the editor */
 	view: EventEditor['view']
 	/** Access of the current user to the event, fixed while the instance is set up */
@@ -122,6 +124,7 @@ export function setUp(
 		saveCallbacks: [],
 		viewChangeCallbacks: [],
 		propertyChangeSubscriptions: [],
+		disposeCallbacks: [],
 		view,
 		access,
 		fields: shallowRef([]),
@@ -138,7 +141,8 @@ export function setUp(
 }
 
 /**
- * Dispose an instance of an extension: stop calling its callbacks and remove its fields and attendee actions.
+ * Dispose an instance of an extension: stop calling its callbacks, let it clean up,
+ * and remove its fields and attendee actions.
  *
  * @param instance - The instance to dispose
  */
@@ -147,6 +151,10 @@ export function dispose(instance: ExtensionInstance): void {
 	instance.saveCallbacks = []
 	instance.viewChangeCallbacks = []
 	instance.propertyChangeSubscriptions = []
+	for (const callback of instance.disposeCallbacks) {
+		callSafely(instance.extension, 'onDispose', callback)
+	}
+	instance.disposeCallbacks = []
 	instance.fields.value = []
 	instance.attendeeActions.value = []
 }
