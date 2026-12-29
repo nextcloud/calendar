@@ -17,7 +17,7 @@ import AddConferenceModal from '@/components/Editor/AddConferenceModal.vue'
 import { createConference, linkExistingMeeting } from '@/services/conferenceService.ts'
 import { containsRoomUrl } from '@/services/talkService.ts'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
-import { applyConferenceLink, hasConferenceLink } from '@/utils/conference.ts'
+import { applyConferenceLinks, hasConferenceLink } from '@/utils/conference.ts'
 import logger from '@/utils/logger.js'
 import { isAtLeastVersion } from '@/utils/nextcloudVersion'
 
@@ -125,7 +125,7 @@ async function applyConference(provider: ConferenceProvider, load: () => Promise
 	creating.value = true
 	try {
 		const conference = await load()
-		const update = applyConferenceLink(calendarObjectInstanceStore.calendarObjectInstance, conference.links[0]!)
+		const update = applyConferenceLinks(calendarObjectInstanceStore.calendarObjectInstance, conference.links)
 		if ('location' in update) {
 			emit('updateLocation', update.location)
 		} else {

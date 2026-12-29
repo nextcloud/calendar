@@ -26,7 +26,7 @@ import { computed, onMounted, ref } from 'vue'
 import IconAdd from 'vue-material-design-icons/Plus.vue'
 import { addParticipantAsModerator, createRoom, generateRoomUrl, listRooms } from '@/services/talkService'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
-import { applyConferenceLink } from '@/utils/conference.ts'
+import { applyConferenceLinks } from '@/utils/conference.ts'
 import logger from '@/utils/logger.js'
 
 const props = withDefaults(defineProps<{
@@ -118,11 +118,11 @@ async function fetchTalkConversations(): Promise<void> {
  * @param url The conversation URL
  */
 function applyConversationLink(url: string): void {
-	const update = applyConferenceLink(calendarObjectInstanceStore.calendarObjectInstance, {
+	const update = applyConferenceLinks(calendarObjectInstanceStore.calendarObjectInstance, [{
 		uri: url,
 		label: t('calendar', 'Nextcloud Talk'),
 		features: ['AUDIO', 'VIDEO', 'CHAT'],
-	})
+	}])
 
 	if ('location' in update) {
 		emit('updateLocation', update.location)

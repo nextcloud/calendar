@@ -33,6 +33,8 @@ export interface ConferenceLink {
 	features: string[]
 }
 
+export type ConferenceLinks = [ConferenceLink, ...ConferenceLink[]]
+
 interface CalendarObjectInstance {
 	location?: string | null
 	description?: string | null
@@ -54,21 +56,25 @@ export function hasConferenceLink(calendarObjectInstance: CalendarObjectInstance
 }
 
 /**
- * Set the link as the event's only conference, and return the new location if it is
- * empty or else the description with the link appended
+ * Set the links as the event's only conference, and return the new location if it is
+ * empty or else the description with the first link appended
  *
  * @param calendarObjectInstance The calendar object instance
- * @param link The conference link
+ * @param links The links of one meeting, the one to show first
  */
-export function applyConferenceLink(calendarObjectInstance: CalendarObjectInstance, link: ConferenceLink): { location: string } | { description: string } {
+export function applyConferenceLinks(calendarObjectInstance: CalendarObjectInstance, links: ConferenceLinks): { location: string } | { description: string } {
 	const eventComponent = calendarObjectInstance.eventComponent
 	if (eventComponent?.addConference) {
 		for (const conference of [...eventComponent.getConferenceList()]) {
 			eventComponent.deleteProperty(conference)
 		}
 
-		eventComponent.addConference(link.uri, link.label, link.features)
+		for (const link of links) {
+			eventComponent.addConference(link.uri, link.label, link.features)
+		}
 	}
+
+	const [link] = links
 
 	if ((calendarObjectInstance.location ?? '').trim() === '') {
 		return { location: link.uri }

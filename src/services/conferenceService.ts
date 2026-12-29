@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { ConferenceLink, EventDate } from '@/utils/conference.ts'
+import type { ConferenceLinks, EventDate } from '@/utils/conference.ts'
 
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
@@ -34,7 +34,7 @@ export interface ExistingMeeting {
 export interface Conference {
 	providerId: string
 	id: string
-	links: ConferenceLink[]
+	links: ConferenceLinks
 }
 
 /**

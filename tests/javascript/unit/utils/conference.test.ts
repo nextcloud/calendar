@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { applyConferenceLink, hasConferenceLink, localDateTime } from '@/utils/conference.ts'
+import { applyConferenceLinks, hasConferenceLink, localDateTime } from '@/utils/conference.ts'
 
 const link = { uri: 'https://join.example.com/meeting/123', label: 'Cisco Meeting Server', features: ['AUDIO', 'VIDEO'] }
 
@@ -27,22 +27,35 @@ function instance(location: string, description: string, conferences: { uri: str
 
 describe('utils/conference', () => {
 	it('puts the link into an empty location', () => {
-		expect(applyConferenceLink(instance(' ', 'Agenda'), link)).toEqual({ location: link.uri })
+		expect(applyConferenceLinks(instance(' ', 'Agenda'), [link])).toEqual({ location: link.uri })
 	})
 
 	it('appends the link to the description when the location is set', () => {
-		expect(applyConferenceLink(instance('Room 1', 'Agenda'), link)).toEqual({ description: 'Agenda\r\n\r\n' + link.uri })
-		expect(applyConferenceLink(instance('Room 1', ''), link)).toEqual({ description: link.uri })
+		expect(applyConferenceLinks(instance('Room 1', 'Agenda'), [link])).toEqual({ description: 'Agenda\r\n\r\n' + link.uri })
+		expect(applyConferenceLinks(instance('Room 1', ''), [link])).toEqual({ description: link.uri })
 	})
 
 	it('replaces earlier conferences', () => {
 		const earlier = { uri: 'https://cloud.example.com/call/abc' }
 		const calendarObjectInstance = instance('', '', [earlier])
 
-		applyConferenceLink(calendarObjectInstance, link)
+		applyConferenceLinks(calendarObjectInstance, [link])
 
 		expect(calendarObjectInstance.eventComponent.deleteProperty).toHaveBeenCalledWith(earlier)
 		expect(calendarObjectInstance.eventComponent.addConference).toHaveBeenCalledWith(link.uri, link.label, link.features)
+	})
+
+	it('adds every link and shows only the first', () => {
+		const sip = { uri: 'sip:123@join.example.com', label: 'SIP', features: ['AUDIO', 'VIDEO'] }
+		const phone = { uri: 'tel:+4930123456,,123', label: 'Phone', features: ['PHONE'] }
+		const calendarObjectInstance = instance('', '')
+
+		expect(applyConferenceLinks(calendarObjectInstance, [link, sip, phone])).toEqual({ location: link.uri })
+		expect(calendarObjectInstance.eventComponent.addConference.mock.calls).toEqual([
+			[link.uri, link.label, link.features],
+			[sip.uri, sip.label, sip.features],
+			[phone.uri, phone.label, phone.features],
+		])
 	})
 
 	it('detects a conference link in location or description', () => {
