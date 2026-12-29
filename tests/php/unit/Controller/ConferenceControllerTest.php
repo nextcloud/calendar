@@ -13,10 +13,12 @@ use ChristophWurst\Nextcloud\Testing\TestCase;
 use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
 use NCU\Calendar\OnlineMeeting\ExistingMeeting;
 use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IMeetingPresetProvider;
 use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
 use NCU\Calendar\OnlineMeeting\JoinLink;
 use NCU\Calendar\OnlineMeeting\MeetingDetails;
 use NCU\Calendar\OnlineMeeting\MeetingFeature;
+use NCU\Calendar\OnlineMeeting\MeetingPreset;
 use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\Calendar\Service\ConferenceService;
 use OCP\AppFramework\Http;
@@ -29,6 +31,7 @@ class ConferenceControllerTest extends TestCase {
 	private IUser&MockObject $user;
 	private IOnlineMeetingProvider&MockObject $provider;
 	private IExistingMeetingProvider&MockObject $meetingProvider;
+	private IMeetingPresetProvider&MockObject $presetProvider;
 	private ConferenceController $controller;
 
 	protected function setUp(): void {
@@ -46,7 +49,10 @@ class ConferenceControllerTest extends TestCase {
 		$this->meetingProvider = $this->createMock(IExistingMeetingProvider::class);
 		$this->meetingProvider->method('getId')->willReturn('meet');
 		$conferenceService = $this->createMock(ConferenceService::class);
-		$conferenceService->method('getProviders')->with($this->user)->willReturn(['cms' => $this->provider, 'meet' => $this->meetingProvider]);
+		$this->presetProvider = $this->createMock(IMeetingPresetProvider::class);
+		$this->presetProvider->method('getId')->willReturn('zoom');
+		$this->presetProvider->method('getPresets')->with($this->user)->willReturn([new MeetingPreset('meeting', 'Meeting'), new MeetingPreset('webinar', 'Webinar')]);
+		$conferenceService->method('getProviders')->with($this->user)->willReturn(['cms' => $this->provider, 'meet' => $this->meetingProvider, 'zoom' => $this->presetProvider]);
 
 		$this->controller = new ConferenceController($this->createMock(IRequest::class), $userSession, $conferenceService);
 	}
@@ -79,6 +85,23 @@ class ConferenceControllerTest extends TestCase {
 				'features' => ['AUDIO', 'VIDEO'],
 			]],
 		], $response->getData());
+	}
+
+	public function testCreateWithPreset(): void {
+		$this->presetProvider->expects($this->once())
+			->method('createMeeting')
+			->with($this->user, $this->callback(fn (MeetingDetails $details): bool => $details->preset === 'webinar'))
+			->willReturn(new OnlineMeeting('a1b2', [new JoinLink('https://zoom.example.com/j/1')]));
+
+		$this->assertSame(Http::STATUS_OK, $this->controller->create('zoom', 'Town hall', preset: 'webinar')->getStatus());
+	}
+
+	public function testCreateRefusesUnknownPreset(): void {
+		$this->presetProvider->expects($this->never())->method('createMeeting');
+		$this->provider->expects($this->never())->method('createMeeting');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->controller->create('zoom', 'Town hall', preset: 'classified')->getStatus());
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->controller->create('cms', 'Town hall', preset: 'webinar')->getStatus());
 	}
 
 	public function testCreateReturnsTheProviderHint(): void {

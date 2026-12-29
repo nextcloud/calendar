@@ -77,10 +77,10 @@ function singleLabel(entry: Entry): string {
  * @param entry The selected entry
  */
 function select(entry: Entry): void {
-	if (entry.provider?.hasExistingMeetings) {
+	if (entry.provider?.hasExistingMeetings || (entry.provider?.presets.length ?? 0) > 1) {
 		modalProvider.value = entry.provider
 	} else if (entry.provider) {
-		addConference(entry.provider)
+		addConference(entry.provider, entry.provider.presets[0]?.id ?? null)
 	} else {
 		emit('openTalk')
 	}
@@ -90,8 +90,9 @@ function select(entry: Entry): void {
  * Create a conference at the provider and add its link to the event
  *
  * @param provider The conference provider
+ * @param preset The preset id, null for the provider's default
  */
-function addConference(provider: ConferenceProvider): Promise<void> {
+function addConference(provider: ConferenceProvider, preset: string | null): Promise<void> {
 	const calendarObjectInstance = calendarObjectInstanceStore.calendarObjectInstance
 	const eventComponent = calendarObjectInstance.eventComponent
 	return applyConference(provider, () => createConference(
@@ -99,6 +100,7 @@ function addConference(provider: ConferenceProvider): Promise<void> {
 		calendarObjectInstance.title || t('calendar', 'Meeting'),
 		eventComponent?.startDate?.unixTime ?? null,
 		eventComponent?.endDate?.unixTime ?? null,
+		preset,
 	))
 }
 
@@ -185,7 +187,7 @@ async function applyConference(provider: ConferenceProvider, load: () => Promise
 			v-if="modalProvider"
 			:provider="modalProvider"
 			@close="modalProvider = null"
-			@create="addConference(modalProvider!)"
+			@create="addConference(modalProvider!, $event)"
 			@pick="pickMeeting(modalProvider!, $event)" />
 	</div>
 </template>

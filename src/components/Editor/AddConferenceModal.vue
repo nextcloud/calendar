@@ -19,7 +19,7 @@ import {
 	NcLoadingIcon,
 	NcModal,
 } from '@nextcloud/vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import IconAdd from 'vue-material-design-icons/Plus.vue'
 import { listExistingMeetings } from '@/services/conferenceService.ts'
 import logger from '@/utils/logger.js'
@@ -30,13 +30,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	close: []
-	create: []
+	create: [preset: string | null]
 	pick: [meetingId: string]
 }>()
 
 const meetings = ref<ExistingMeeting[]>([])
 const selectedMeeting = ref<ExistingMeeting | null>(null)
-const loading = ref(true)
+const loading = ref(props.provider.hasExistingMeetings)
+
+const createChoices = computed(() => props.provider.presets.length > 1
+	? props.provider.presets
+	: [{ id: props.provider.presets[0]?.id ?? null, name: t('calendar', 'Create meeting'), description: '' }])
 
 /**
  * Load the meetings the user can link
@@ -53,7 +57,7 @@ async function fetchMeetings(): Promise<void> {
 	}
 }
 
-onMounted(fetchMeetings)
+onMounted(() => props.provider.hasExistingMeetings && fetchMeetings())
 </script>
 
 <template>
@@ -62,42 +66,49 @@ onMounted(fetchMeetings)
 		:name="props.provider.name"
 		@close="emit('close')">
 		<div class="add-conference-modal">
-			<NcEmptyContent
-				v-if="loading"
-				:description="t('calendar', 'Loading your meetings…')">
-				<template #icon>
-					<NcLoadingIcon />
-				</template>
-			</NcEmptyContent>
-			<NcEmptyContent
-				v-else-if="meetings.length === 0"
-				:description="t('calendar', 'You have no meetings yet')" />
-			<NcFormGroup v-else :label="t('calendar', 'Use an existing meeting')">
-				<div class="add-conference-modal__meetings">
-					<NcListItem
-						v-for="meeting in meetings"
-						:key="meeting.id"
-						:name="meeting.name || t('calendar', 'Untitled meeting')"
-						:active="selectedMeeting?.id === meeting.id"
-						@click="selectedMeeting = meeting" />
-				</div>
-				<NcButton
-					variant="secondary"
-					wide
-					:disabled="!selectedMeeting"
-					@click="emit('pick', selectedMeeting!.id)">
-					{{ t('calendar', 'Use meeting') }}
-				</NcButton>
-			</NcFormGroup>
+			<template v-if="props.provider.hasExistingMeetings">
+				<NcEmptyContent
+					v-if="loading"
+					:description="t('calendar', 'Loading your meetings…')">
+					<template #icon>
+						<NcLoadingIcon />
+					</template>
+				</NcEmptyContent>
+				<NcEmptyContent
+					v-else-if="meetings.length === 0"
+					:description="t('calendar', 'You have no meetings yet')" />
+				<NcFormGroup v-else :label="t('calendar', 'Use an existing meeting')">
+					<div class="add-conference-modal__meetings">
+						<NcListItem
+							v-for="meeting in meetings"
+							:key="meeting.id"
+							:name="meeting.name || t('calendar', 'Untitled meeting')"
+							:active="selectedMeeting?.id === meeting.id"
+							@click="selectedMeeting = meeting" />
+					</div>
+					<NcButton
+						variant="secondary"
+						wide
+						:disabled="!selectedMeeting"
+						@click="emit('pick', selectedMeeting!.id)">
+						{{ t('calendar', 'Use meeting') }}
+					</NcButton>
+				</NcFormGroup>
+			</template>
 			<NcFormGroup
-				class="add-conference-modal__create"
+				:class="{ 'add-conference-modal__create': props.provider.hasExistingMeetings }"
 				:label="meetings.length > 0 ? t('calendar', 'Or create a new meeting') : t('calendar', 'Create a new meeting')">
 				<NcFormBox>
-					<NcFormBoxButton wide @click="emit('create')">
+					<NcFormBoxButton
+						v-for="choice in createChoices"
+						:key="choice.id ?? ''"
+						:label="choice.name"
+						:description="choice.description || undefined"
+						wide
+						@click="emit('create', choice.id)">
 						<template #icon>
 							<IconAdd :size="20" />
 						</template>
-						{{ t('calendar', 'Create meeting') }}
 					</NcFormBoxButton>
 				</NcFormBox>
 			</NcFormGroup>

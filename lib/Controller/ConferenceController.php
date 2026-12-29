@@ -12,9 +12,11 @@ namespace OCA\Calendar\Controller;
 use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
 use NCU\Calendar\OnlineMeeting\ExistingMeeting;
 use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IMeetingPresetProvider;
 use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
 use NCU\Calendar\OnlineMeeting\JoinLink;
 use NCU\Calendar\OnlineMeeting\MeetingDetails;
+use NCU\Calendar\OnlineMeeting\MeetingPreset;
 use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\Calendar\AppInfo\Application;
 use OCA\Calendar\Service\ConferenceService;
@@ -44,15 +46,20 @@ class ConferenceController extends ApiController {
 	 * @param string $title The event title
 	 * @param int|null $start The event start as Unix timestamp
 	 * @param int|null $end The event end as Unix timestamp
+	 * @param string|null $preset One of the provider's presets, null for its default
 	 */
 	#[ApiRoute(verb: 'POST', url: '/conference/create', root: '/calendar')]
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 20, period: 3600)]
-	public function create(string $providerId, string $title, ?int $start = null, ?int $end = null): JSONResponse {
+	public function create(string $providerId, string $title, ?int $start = null, ?int $end = null, ?string $preset = null): JSONResponse {
 		$user = $this->userSession->getUser();
 		$provider = $this->provider($user, $providerId);
 		if ($user === null || $provider === null) {
 			return new JSONResponse(['error' => 'Unknown conference provider'], Http::STATUS_NOT_FOUND);
+		}
+		if ($preset !== null && !($provider instanceof IMeetingPresetProvider
+			&& in_array($preset, array_map(static fn (MeetingPreset $p): string => $p->id, $provider->getPresets($user)), true))) {
+			return new JSONResponse(['error' => 'Unknown preset'], Http::STATUS_BAD_REQUEST);
 		}
 
 		try {
@@ -60,6 +67,7 @@ class ConferenceController extends ApiController {
 				$title,
 				$start === null ? null : new \DateTimeImmutable('@' . $start),
 				$end === null ? null : new \DateTimeImmutable('@' . $end),
+				$preset,
 			));
 		} catch (OnlineMeetingException $e) {
 			return new JSONResponse(['error' => $e->getHint()], Http::STATUS_BAD_GATEWAY);

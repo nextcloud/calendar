@@ -10,7 +10,10 @@ namespace OCA\Calendar\Service;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
 use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IMeetingPresetProvider;
 use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
+use NCU\Calendar\OnlineMeeting\MeetingPreset;
+use NCU\Calendar\OnlineMeeting\MeetingVisibility;
 use OC\App\CompareVersion;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
@@ -247,7 +250,12 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$meetingProvider->method('getId')->willReturn('meet');
 		$meetingProvider->method('getName')->willReturn('Meet');
 		$meetingProvider->method('getIconUrl')->willReturn('');
-		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider, 'meet' => $meetingProvider]);
+		$presetProvider = $this->createMock(IMeetingPresetProvider::class);
+		$presetProvider->method('getId')->willReturn('zoom');
+		$presetProvider->method('getName')->willReturn('Zoom');
+		$presetProvider->method('getIconUrl')->willReturn('');
+		$presetProvider->method('getPresets')->willReturn([new MeetingPreset('meeting', 'Meeting'), new MeetingPreset('webinar', 'Webinar', 'Only hosts present', MeetingVisibility::PRIVATE)]);
+		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider, 'meet' => $meetingProvider, 'zoom' => $presetProvider]);
 		$closure = null;
 		$this->initialStateService->expects(self::once())
 			->method('provideLazyInitialState')
@@ -259,8 +267,12 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$this->service->runForEditor();
 
 		self::assertSame([
-			['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg', 'hasExistingMeetings' => false],
-			['id' => 'meet', 'name' => 'Meet', 'iconUrl' => '', 'hasExistingMeetings' => true],
+			['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg', 'hasExistingMeetings' => false, 'presets' => []],
+			['id' => 'meet', 'name' => 'Meet', 'iconUrl' => '', 'hasExistingMeetings' => true, 'presets' => []],
+			['id' => 'zoom', 'name' => 'Zoom', 'iconUrl' => '', 'hasExistingMeetings' => false, 'presets' => [
+				['id' => 'meeting', 'name' => 'Meeting', 'description' => '', 'visibility' => null],
+				['id' => 'webinar', 'name' => 'Webinar', 'description' => 'Only hosts present', 'visibility' => 'private'],
+			]],
 		], $closure());
 	}
 

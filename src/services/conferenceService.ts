@@ -14,6 +14,15 @@ export interface ConferenceProvider {
 	iconUrl: string
 	/** Whether the user can link existing meetings */
 	hasExistingMeetings: boolean
+	/** Kinds of meetings to pick from, the default first */
+	presets: MeetingPreset[]
+}
+
+export interface MeetingPreset {
+	id: string
+	name: string
+	description: string
+	visibility: 'public' | 'private' | null
 }
 
 export interface ExistingMeeting {
@@ -34,13 +43,15 @@ export interface Conference {
  * @param title The event title
  * @param start The event start as Unix timestamp
  * @param end The event end as Unix timestamp
+ * @param preset The preset id, null for the provider's default
  */
-export async function createConference(providerId: string, title: string, start: number | null, end: number | null): Promise<Conference> {
+export async function createConference(providerId: string, title: string, start: number | null, end: number | null, preset: string | null): Promise<Conference> {
 	const response = await axios.post<Conference>(generateOcsUrl('/calendar/conference/create'), {
 		providerId,
 		title,
 		start,
 		end,
+		preset,
 	})
 	return response.data
 }
