@@ -152,7 +152,7 @@ class ConferenceController extends ApiController {
 			return null;
 		}
 		try {
-			$zone = $allDay || $timezone === null || $timezone === 'floating' ? $this->dateTimeZone->getTimeZone() : new \DateTimeZone($timezone);
+			$zone = $allDay || $timezone === null || $timezone === '' || $timezone === 'floating' ? $this->dateTimeZone->getTimeZone() : new \DateTimeZone($timezone);
 		} catch (\Exception $e) {
 			throw new \InvalidArgumentException('Unknown time zone', previous: $e);
 		}
