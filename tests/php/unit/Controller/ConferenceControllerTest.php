@@ -23,6 +23,7 @@ use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\Calendar\Service\ConferenceService;
 use OCP\AppFramework\Http;
 use OCP\IDateTimeZone;
+use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -58,7 +59,10 @@ class ConferenceControllerTest extends TestCase {
 		$dateTimeZone = $this->createMock(IDateTimeZone::class);
 		$dateTimeZone->method('getTimeZone')->willReturn(new \DateTimeZone('Europe/Berlin'));
 
-		$this->controller = new ConferenceController($this->createMock(IRequest::class), $userSession, $conferenceService, $dateTimeZone);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
+
+		$this->controller = new ConferenceController($this->createMock(IRequest::class), $userSession, $conferenceService, $dateTimeZone, $l10n);
 	}
 
 	public function testCreateWithUnknownProvider(): void {
@@ -187,12 +191,21 @@ class ConferenceControllerTest extends TestCase {
 		], $this->controller->link('meet', 'a1b2')->getData());
 	}
 
+	public function testLinkToAMeetingThatIsGone(): void {
+		$this->meetingProvider->method('getMeeting')->willReturn(null);
+
+		$response = $this->controller->link('meet', 'a1b2');
+
+		$this->assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+		$this->assertSame(['error' => 'This meeting does not exist anymore.'], $response->getData());
+	}
+
 	public function testLinkReturnsTheProviderHint(): void {
-		$this->meetingProvider->method('getMeeting')->willThrowException(new OnlineMeetingException('404', 'Gone'));
+		$this->meetingProvider->method('getMeeting')->willThrowException(new OnlineMeetingException('503', 'Try later'));
 
 		$response = $this->controller->link('meet', 'a1b2');
 
 		$this->assertSame(Http::STATUS_BAD_GATEWAY, $response->getStatus());
-		$this->assertSame(['error' => 'Gone'], $response->getData());
+		$this->assertSame(['error' => 'Try later'], $response->getData());
 	}
 }

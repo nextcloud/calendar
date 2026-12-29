@@ -27,6 +27,7 @@ use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IDateTimeZone;
+use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserSession;
@@ -37,6 +38,7 @@ class ConferenceController extends ApiController {
 		private IUserSession $userSession,
 		private ConferenceService $conferenceService,
 		private IDateTimeZone $dateTimeZone,
+		private IL10N $l10n,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -133,6 +135,10 @@ class ConferenceController extends ApiController {
 			$conference = $provider->getMeeting($user, $meetingId);
 		} catch (OnlineMeetingException $e) {
 			return new JSONResponse(['error' => $e->getHint()], Http::STATUS_BAD_GATEWAY);
+		}
+
+		if ($conference === null) {
+			return new JSONResponse(['error' => $this->l10n->t('This meeting does not exist anymore.')], Http::STATUS_NOT_FOUND);
 		}
 
 		return $this->conferenceResponse($conference);
