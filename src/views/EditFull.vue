@@ -748,11 +748,13 @@ export default {
 
 <style lang="scss" scoped>
 .calendar-edit-full {
+	--total-width: 900px;
+
 	&__default-close {
 		z-index: 1;
 		position: absolute !important;
 		top: var(--default-grid-baseline);
-		inset-inline-end: var(--default-grid-baseline);
+		inset-inline-end: max(var(--default-grid-baseline), (100% - var(--total-width)) / 2);
 	}
 
 	@media screen and (max-width: 785px) {
@@ -786,7 +788,6 @@ export default {
 }
 
 .app-full {
-	--total-width: 900px;
 	--column-gap: calc(var(--default-grid-baseline) * 4);
 	max-width: calc(var(--total-width) + var(--default-grid-baseline) * 4);
 	padding: calc(var(--default-grid-baseline) * 2);
