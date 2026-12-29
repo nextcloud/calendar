@@ -4,7 +4,7 @@
  */
 
 import type { EventEditor, EventEditorEvent, EventEditorExtensionContext } from '@nextcloud/calendar-integration'
-import type { EventEditorEventComponent } from '@/services/eventEditorExtensions/externalTypes'
+import type { EventComponent } from '@nextcloud/calendar-js'
 import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
 
 // Unique across instances, as the fields of all extensions are rendered together.
@@ -87,7 +87,7 @@ function assertSettablePropertyName(name: string): void {
  * @param name - Name of the property
  * @param value - New value of the property
  */
-function newValueChangesProperty(eventComponent: EventEditorEventComponent, name: string, value: string): boolean {
+function newValueChangesProperty(eventComponent: EventComponent, name: string, value: string): boolean {
 	const properties = [...eventComponent.getPropertyIterator(name)]
 	if (properties.length !== 1) {
 		return true
@@ -110,7 +110,7 @@ function newValueChangesProperty(eventComponent: EventEditorEventComponent, name
  * @param eventComponent - Event component of the edited occurrence
  * @return The event for the extension
  */
-export function createEventEditorEvent(instance: ExtensionInstance, eventComponent: EventEditorEventComponent): EventEditorEvent {
+export function createEventEditorEvent(instance: ExtensionInstance, eventComponent: EventComponent): EventEditorEvent {
 	return {
 		setProperty(property) {
 			assertObject(property, 'The property')
@@ -213,7 +213,7 @@ export function createEventEditor(instance: ExtensionInstance): EventEditor {
  * @param eventComponent - Event component of the edited occurrence
  * @return The context for the extension
  */
-export function createEventEditorExtensionContext(instance: ExtensionInstance, eventComponent: EventEditorEventComponent): EventEditorExtensionContext {
+export function createEventEditorExtensionContext(instance: ExtensionInstance, eventComponent: EventComponent): EventEditorExtensionContext {
 	return {
 		event: createEventEditorEvent(instance, eventComponent),
 		editor: createEventEditor(instance),

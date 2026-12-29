@@ -4,8 +4,8 @@
  */
 
 import type { EventEditor, EventEditorEvent, EventEditorExtension } from '@nextcloud/calendar-integration'
+import type { EventComponent } from '@nextcloud/calendar-js'
 import type { ShallowRef } from 'vue'
-import type { EventEditorEventComponent } from '@/services/eventEditorExtensions/externalTypes'
 
 import { shallowRef } from 'vue'
 import { callSafely } from '@/services/eventEditorExtensions/callSafely'
@@ -57,7 +57,7 @@ export interface ExtensionInstance {
 export function setUp(
 	extension: EventEditorExtension,
 	{ eventComponent, access, view }: {
-		eventComponent: EventEditorEventComponent
+		eventComponent: EventComponent
 		access: EventEditor['access']
 		view: EventEditor['view']
 	},

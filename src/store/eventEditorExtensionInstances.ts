@@ -4,7 +4,8 @@
  */
 
 import type { EventEditor, EventEditorExtension } from '@nextcloud/calendar-integration'
-import type { EventEditorCalendarObject, EventEditorEventComponent } from '@/services/eventEditorExtensions/externalTypes'
+import type { EventComponent } from '@nextcloud/calendar-js'
+import type { EventEditorCalendarObject } from '@/services/eventEditorExtensions/externalTypes'
 import type { ExtensionInstance } from '@/services/eventEditorExtensions/instance'
 
 import { defineStore } from 'pinia'
@@ -22,7 +23,7 @@ export interface EventEditorExtensionState {
 	 */
 	calendarObject: EventEditorCalendarObject
 	/** Event component of the edited occurrence, the editor changes it in place */
-	eventComponent: EventEditorEventComponent
+	eventComponent: EventComponent
 	/** Access of the current user to the event, which determines how they may change it */
 	access: EventEditor['access']
 	/** How the editor is shown */
