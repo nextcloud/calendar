@@ -187,7 +187,7 @@ class CalendarInitialStateService {
 	}
 
 	/**
-	 * @return list<array{id: string, name: string, iconUrl: string, hasExistingMeetings: bool, presets: list<array{id: string, name: string, description: string, visibility: ?string}>}>
+	 * @return list<array<string, mixed>>
 	 */
 	private function getConferenceProviders(): array {
 		$user = $this->userId === null ? null : $this->userManager->get($this->userId);
