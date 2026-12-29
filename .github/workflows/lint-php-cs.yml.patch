@@ -10,7 +10,7 @@
 +      contents: read
 +      pull-requests: read
 +    outputs:
-+      backend: ${{ steps.changes.outputs.backend }}
++      php-cs: ${{ steps.changes.outputs.php-cs }}
 +    steps:
 +      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 +        with:
@@ -27,7 +27,7 @@
    lint:
      runs-on: ${{ fromJSON(vars.RUNS_ON_UBUNTU_LATEST || '"ubuntu-latest"') }}
 +    needs: changes
-+    if: needs.changes.outputs.backend != 'false'
++    if: needs.changes.outputs.php-cs != 'false'
  
      name: php-cs
  
