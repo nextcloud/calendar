@@ -85,7 +85,7 @@ class ConferenceController extends ApiController {
 			return new JSONResponse(['error' => $e->getHint()], Http::STATUS_BAD_GATEWAY);
 		}
 
-		return $this->conferenceResponse($provider, $conference);
+		return $this->conferenceResponse($conference);
 	}
 
 	/**
@@ -135,7 +135,7 @@ class ConferenceController extends ApiController {
 			return new JSONResponse(['error' => $e->getHint()], Http::STATUS_BAD_GATEWAY);
 		}
 
-		return $this->conferenceResponse($provider, $conference);
+		return $this->conferenceResponse($conference);
 	}
 
 	/**
@@ -162,10 +162,8 @@ class ConferenceController extends ApiController {
 		return $user === null ? null : ($this->conferenceService->getProviders($user)[$providerId] ?? null);
 	}
 
-	private function conferenceResponse(IOnlineMeetingProvider $provider, OnlineMeeting $conference): JSONResponse {
+	private function conferenceResponse(OnlineMeeting $conference): JSONResponse {
 		return new JSONResponse([
-			'providerId' => $provider->getId(),
-			'id' => $conference->id,
 			'links' => array_map(static fn (JoinLink $link): array => [
 				'uri' => $link->uri,
 				'label' => $link->label,

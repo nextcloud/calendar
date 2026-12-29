@@ -32,8 +32,6 @@ export interface ExistingMeeting {
 }
 
 export interface Conference {
-	providerId: string
-	id: string
 	links: ConferenceLinks
 }
 

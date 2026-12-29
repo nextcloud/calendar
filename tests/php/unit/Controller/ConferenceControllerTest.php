@@ -82,8 +82,6 @@ class ConferenceControllerTest extends TestCase {
 		$response = $this->controller->create('cms', 'Weekly sync', '2027-01-14T10:00:00', startTimezone: 'America/New_York');
 
 		$this->assertSame([
-			'providerId' => 'cms',
-			'id' => 'a1b2',
 			'links' => [[
 				'uri' => 'https://join.example.com/meeting/123',
 				'label' => 'Cisco Meeting Server',
@@ -185,8 +183,6 @@ class ConferenceControllerTest extends TestCase {
 			]));
 
 		$this->assertSame([
-			'providerId' => 'meet',
-			'id' => 'a1b2',
 			'links' => [['uri' => 'https://meet.example.com/abc', 'label' => 'Meet', 'features' => ['VIDEO']]],
 		], $this->controller->link('meet', 'a1b2')->getData());
 	}
