@@ -2171,8 +2171,14 @@ export default defineStore('calendarObjectInstance', {
 		 */
 		updateTimeOfNewEvent({ start, end, timezoneId, isAllDay }) {
 			const isDirty = this.calendarObjectInstance.eventComponent.isDirty()
-			const startDate = new Date(start * 1000)
-			const endDate = new Date(end * 1000)
+			// The mutations below read the wall clock of the date, so express it in the zone of the event
+			const timezone = getTimezoneManager().getTimezoneForId(timezoneId)
+			const toWallClockDate = (unixTime) => {
+				const value = DateTimeValue.fromJSDate(new Date(unixTime * 1000), true)
+				return getDateFromDateTimeValue(value.getInTimezone(timezone))
+			}
+			const startDate = toWallClockDate(start)
+			const endDate = toWallClockDate(end)
 
 			if (this.calendarObjectInstance.isAllDay !== isAllDay) {
 				this.toggleAllDayMutation()
