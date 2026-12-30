@@ -135,4 +135,15 @@ class CalendarResolverServiceTest extends TestCase {
 
 		$this->assertSame($expected, $url);
 	}
+
+	public function testGetLink(): void {
+		$this->urlGenerator->expects(self::once())
+			->method('linkToRouteAbsolute')
+			->with('calendar.calendar.index', ['calendarId' => '7'])
+			->willReturn('https://cloud.test/apps/calendar/calendar/7');
+
+		$link = $this->service->getLink($this->createLocalCalendar('7'));
+
+		$this->assertSame('https://cloud.test/apps/calendar/calendar/7', $link);
+	}
 }
