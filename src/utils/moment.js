@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { getFirstDay, getLanguage, getLocale } from '@nextcloud/l10n'
+import { getCanonicalLocale, getLanguage } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
+import { getWeekSettings } from '@/utils/localization.js'
 import logger from '@/utils/logger.js'
 
 /**
@@ -12,37 +13,38 @@ import logger from '@/utils/logger.js'
  * @return {Promise<string>}
  */
 export default async function loadMomentLocalization() {
-	const locale = getLocale().replace('_', '-').toLowerCase()
+	const locale = getCanonicalLocale().toLowerCase()
 	const language = getLanguage().replace('_', '-').toLowerCase()
 
-	if (locale === language) {
-		return getLocaleFor(locale)
-	}
-
-	const [realLocale, realLanguage] = await Promise.all([getLocaleFor(locale), getLocaleFor(language)])
-	if (realLocale === realLanguage) {
+	const [realLocale, realLanguage = realLocale] = await Promise.all([
+		getLocaleFor(locale),
+		locale === language ? undefined : getLocaleFor(language),
+	])
+	const week = getWeekSettings()
+	const data = moment.localeData(realLocale)
+	if (realLocale === realLanguage && data.firstDayOfWeek() === week.dow && data.firstDayOfYear() === week.doy) {
 		return realLocale
 	}
 
-	const name = `nextcloud-calendar-fake-locale-${realLocale}-${realLanguage}`
+	const name = `nextcloud-calendar-fake-locale-${realLocale}-${realLanguage}-${week.dow}-${week.doy}`
+	if (moment.locales().includes(name)) {
+		return name
+	}
 	moment.defineLocale(name, {
 		parentLocale: realLanguage,
 		longDateFormat: {
-			LT: moment.localeData(realLocale).longDateFormat('LT'),
-			LTS: moment.localeData(realLocale).longDateFormat('LTS'),
-			L: moment.localeData(realLocale).longDateFormat('L'),
-			LL: moment.localeData(realLocale).longDateFormat('LL'),
-			LLL: moment.localeData(realLocale).longDateFormat('LLL'),
-			LLLL: moment.localeData(realLocale).longDateFormat('LLLL'),
-			l: moment.localeData(realLocale).longDateFormat('l'),
-			ll: moment.localeData(realLocale).longDateFormat('ll'),
-			lll: moment.localeData(realLocale).longDateFormat('lll'),
-			llll: moment.localeData(realLocale).longDateFormat('llll'),
+			LT: data.longDateFormat('LT'),
+			LTS: data.longDateFormat('LTS'),
+			L: data.longDateFormat('L'),
+			LL: data.longDateFormat('LL'),
+			LLL: data.longDateFormat('LLL'),
+			LLLL: data.longDateFormat('LLLL'),
+			l: data.longDateFormat('l'),
+			ll: data.longDateFormat('ll'),
+			lll: data.longDateFormat('lll'),
+			llll: data.longDateFormat('llll'),
 		},
-		week: {
-			dow: getFirstDay(),
-			doy: moment.localeData(realLocale).firstDayOfYear(),
-		},
+		week,
 	})
 
 	return name
