@@ -6,6 +6,7 @@
 import { DateTimeValue } from '@nextcloud/calendar-js'
 import { NcDateTimePicker, NcModal, NcSelect } from '@nextcloud/vue'
 import { mount } from '@vue/test-utils'
+import { createFocusTrap } from 'focus-trap'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EditorMixin from '@/mixins/EditorMixin.js'
@@ -78,6 +79,47 @@ async function showMore(overrides) {
 	EditSimple.methods.showMore.call(vm)
 	await router.isReady()
 	await new Promise((resolve) => setTimeout(resolve))
+}
+
+/**
+ * Position the popover next to an event.
+ *
+ * @param {boolean} isWidget Whether the popover belongs to a widget
+ * @return {object} The styles of the popover
+ */
+function positionPopover(isWidget) {
+	const popover = document.createElement('div')
+	const editor = {
+		isWidget,
+		$refs: { popover },
+		popoverReady: false,
+		popoverStyle: {},
+	}
+
+	EditSimple.methods.calculateAndApplyPosition.call(editor, document.createElement('div'))
+
+	return editor.popoverStyle
+}
+
+/**
+ * Mount the editor of a widget, which shows an error instead of an event.
+ *
+ * @return {Promise<object>} The wrapper
+ */
+async function mountWidgetEditor() {
+	const pinia = createPinia()
+	setActivePinia(pinia)
+	useWidgetStore().setWidgetRef({ widgetRef: document.createElement('div') })
+	vi.spyOn(useCalendarObjectInstanceStore(), 'getCalendarObjectInstanceByObjectIdAndRecurrenceId').mockReturnValue(new Promise(() => {}))
+	const wrapper = mount(EditSimple, {
+		props: { isWidget: true },
+		global: {
+			plugins: [pinia],
+			mocks: { t: (app, text) => text, $t: (app, text) => text },
+		},
+	})
+	await wrapper.setData({ isLoading: false, isError: true })
+	return wrapper
 }
 
 describe('views/EditSimple', () => {
@@ -186,19 +228,8 @@ describe('views/EditSimple', () => {
 		const fixtures = []
 
 		beforeEach(async () => {
-			const pinia = createPinia()
-			setActivePinia(pinia)
-			useWidgetStore().setWidgetRef({ widgetRef: document.createElement('div') })
-			vi.spyOn(useCalendarObjectInstanceStore(), 'getCalendarObjectInstanceByObjectIdAndRecurrenceId').mockReturnValue(new Promise(() => {}))
 			cancel = vi.spyOn(EditorMixin.methods, 'keyboardCloseEditor').mockImplementation(() => {})
-			wrapper = mount(EditSimple, {
-				props: { isWidget: true },
-				global: {
-					plugins: [pinia],
-					mocks: { t: (app, text) => text, $t: (app, text) => text },
-				},
-			})
-			await wrapper.setData({ isLoading: false, isError: true })
+			wrapper = await mountWidgetEditor()
 			popover = document.querySelector('.event-popover')
 		})
 
@@ -326,6 +357,124 @@ describe('views/EditSimple', () => {
 			press(document.getElementById('button'))
 			press(document.getElementById('in-picker'))
 			expect(cancel).toHaveBeenCalledTimes(2)
+		})
+	})
+
+	describe('popover', () => {
+		beforeEach(() => {
+			vi.useFakeTimers()
+		})
+
+		afterEach(() => {
+			vi.useRealTimers()
+		})
+
+		it.each([
+			[true, 10050],
+			[false, 9997],
+		])('should show the popover above modals, like the viewer of Text, only in a widget (widget: %s)', (isWidget, zIndex) => {
+			expect(positionPopover(isWidget)).toMatchObject({ zIndex })
+		})
+
+		describe('focus trap', () => {
+			let modalTrap
+			let popover
+
+			beforeEach(() => {
+				document.body.innerHTML = '<div id="modal" tabindex="-1"><button id="event">Event</button></div><div id="popover" tabindex="-1"><button>Close</button></div><div class="v-popper__popper"><p id="hint">Hint</p></div>'
+				const modal = document.getElementById('modal')
+				popover = document.getElementById('popover')
+				window._nc_focus_trap = []
+				modalTrap = createFocusTrap(modal, { trapStack: window._nc_focus_trap, fallbackFocus: modal, escapeDeactivates: false })
+				modalTrap.activate()
+			})
+
+			afterEach(() => {
+				for (const trap of [...window._nc_focus_trap]) {
+					trap.deactivate()
+				}
+				document.body.innerHTML = ''
+				vi.restoreAllMocks()
+			})
+
+			/**
+			 * Create an editor with an open popover.
+			 *
+			 * @param {boolean} isWidget Whether the popover belongs to a widget
+			 * @param {boolean} isLoading Whether the event is loading
+			 * @return {object} The editor
+			 */
+			function createEditor(isWidget, isLoading = false) {
+				const editor = { isWidget, isLoading, widgetFocusTrap: null, $refs: { popover }, cancel: vi.fn() }
+				EditSimple.methods.activateWidgetFocusTrap.call(editor)
+				return editor
+			}
+
+			it('should keep the focus in the open popover of a widget and give it back to the modal around the widget', async () => {
+				const cancel = vi.spyOn(EditorMixin.methods, 'cancel')
+				const event = document.getElementById('event')
+				event.focus()
+				const focus = vi.spyOn(event, 'focus')
+				const wrapper = await mountWidgetEditor()
+				await wrapper.setData({ popoverReady: true })
+
+				expect(modalTrap.paused).toBe(true)
+				expect(document.activeElement).toBe(document.querySelector('.event-popover'))
+
+				wrapper.unmount()
+				expect(modalTrap.paused).toBe(false)
+				expect(window._nc_focus_trap).toEqual([modalTrap])
+				expect(document.activeElement).toBe(event)
+				expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
+				expect(cancel).not.toHaveBeenCalled()
+			})
+
+			it('should close only the popover of a widget on Escape, not the modal around the widget', async () => {
+				const closeModal = vi.fn()
+				// Like NcModal, which only closes while its trap is the active one
+				const onKeydown = () => window._nc_focus_trap.at(-1) === modalTrap && closeModal()
+				window.addEventListener('keydown', onKeydown)
+				const cancel = vi.spyOn(EditorMixin.methods, 'cancel').mockImplementation(function() {
+					this.widgetFocusTrap.deactivate({ onPostDeactivate: null })
+				})
+				const wrapper = await mountWidgetEditor()
+				await wrapper.setData({ popoverReady: true })
+
+				document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+				window.removeEventListener('keydown', onKeydown)
+				wrapper.unmount()
+
+				expect(cancel).toHaveBeenCalledTimes(1)
+				expect(closeModal).not.toHaveBeenCalled()
+			})
+
+			it('should close the popover of a widget on a click on the page around it', () => {
+				const editor = createEditor(true)
+
+				document.getElementById('modal').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+
+				expect(editor.cancel).toHaveBeenCalledExactlyOnceWith(false)
+				expect(modalTrap.paused).toBe(false)
+			})
+
+			it.each([
+				['a popover that belongs to it', 'hint', false],
+				['the page around it while it is loading', 'modal', true],
+			])('should keep the popover of a widget open on a click on %s', (name, target, isLoading) => {
+				const editor = createEditor(true, isLoading)
+
+				document.getElementById(target).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+
+				expect(editor.cancel).not.toHaveBeenCalled()
+				expect(editor.widgetFocusTrap.active).toBe(true)
+			})
+
+			it('should not trap the focus in the calendar app', () => {
+				const editor = createEditor(false)
+
+				expect(window._nc_focus_trap).toEqual([modalTrap])
+				expect(editor.widgetFocusTrap).toBeNull()
+			})
 		})
 	})
 })
