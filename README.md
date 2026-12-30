@@ -86,8 +86,8 @@ Read more about [necessary prerequisites](https://docs.nextcloud.com/server/late
 You can run the following back-end and front-end tests by using:
 
 ```
-composer test
-npm run test
+composer test:unit
+npm run test:unit
 ```
 
 Front-end tests are split into unit tests ([Vitest](https://vitest.dev/)), component tests and end-to-end tests (both [Playwright](https://playwright.dev/)):
