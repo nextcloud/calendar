@@ -13,9 +13,11 @@ use OC\AppFramework\Services\InitialState;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Exception\ClientException;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
+use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Calendar\ICalendarQuery;
 use OCP\Contacts\IManager;
+use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -46,6 +48,9 @@ class AppointmentControllerTest extends TestCase {
 	/** @var IUserManager|MockObject */
 	private $userManager;
 
+	/** @var IConfig|MockObject */
+	private $config;
+
 	/** @var null */
 	private $userId;
 
@@ -60,12 +65,14 @@ class AppointmentControllerTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->service = $this->createMock(AppointmentConfigService::class);
 		$this->initialState = $this->createMock(IInitialState::class);
+		$this->config = $this->createMock(IConfig::class);
 		$this->userId = null;
 		$this->controller = new AppointmentController(
 			$this->request,
 			$this->userManager,
 			$this->service,
 			$this->initialState,
+			$this->config,
 			$this->userId
 		);
 	}
@@ -85,7 +92,10 @@ class AppointmentControllerTest extends TestCase {
 			->with($this->userManager->get('testuser')->getUID())
 			->willReturn($appointments);
 
-		$this->controller->index('testuser');
+		$response = $this->controller->index('testuser');
+
+		self::assertInstanceOf(TemplateResponse::class, $response);
+		self::assertSame('appointments/index', $response->getTemplateName());
 	}
 
 	public function testIndexUserNotFound(): void {
@@ -98,7 +108,50 @@ class AppointmentControllerTest extends TestCase {
 		$this->service->expects($this->never())
 			->method('getAllAppointmentConfigurations');
 
-		$this->controller->index('user');
+		$response = $this->controller->index('user');
+
+		self::assertInstanceOf(TemplateResponse::class, $response);
+		self::assertSame('appointments/404-index', $response->getTemplateName());
+	}
+
+	public function testIndexDisabled(): void {
+		$this->config->expects($this->once())
+			->method('getAppValue')
+			->with('calendar', 'disableAppointments', 'no')
+			->willReturn('yes');
+		$this->userManager->expects($this->never())
+			->method('get');
+		$this->initialState->expects($this->never())
+			->method('provideInitialState');
+		$this->service->expects($this->never())
+			->method('getAllAppointmentConfigurations');
+
+		$response = $this->controller->index('testuser');
+
+		self::assertInstanceOf(TemplateResponse::class, $response);
+		self::assertSame('appointments/404-index', $response->getTemplateName());
+	}
+
+	public function testIndexNoAppointments(): void {
+		$this->config->expects($this->once())
+			->method('getAppValue')
+			->with('calendar', 'disableAppointments', 'no')
+			->willReturn('no');
+		$this->userManager->expects($this->once())
+			->method('get')
+			->with('testuser')
+			->willReturn($this->createMock(IUser::class));
+		$this->service->expects($this->once())
+			->method('getAllAppointmentConfigurations')
+			->with('testuser', AppointmentConfig::VISIBILITY_PUBLIC)
+			->willReturn([]);
+		$this->initialState->expects($this->never())
+			->method('provideInitialState');
+
+		$response = $this->controller->index('testuser');
+
+		self::assertInstanceOf(TemplateResponse::class, $response);
+		self::assertSame('appointments/404-index', $response->getTemplateName());
 	}
 
 	public function testShow(): void {
@@ -116,7 +169,10 @@ class AppointmentControllerTest extends TestCase {
 		$this->initialState->expects($this->exactly(2))
 			->method('provideInitialState');
 
-		$this->controller->show('sdklfhkld');
+		$response = $this->controller->show('sdklfhkld');
+
+		self::assertInstanceOf(TemplateResponse::class, $response);
+		self::assertSame('appointments/booking', $response->getTemplateName());
 	}
 
 	public function testShowConfigNotFound(): void {
@@ -131,6 +187,27 @@ class AppointmentControllerTest extends TestCase {
 		$this->service->expects($this->never())
 			->method('getAllAppointmentConfigurations');
 
-		$this->controller->show($token);
+		$response = $this->controller->show($token);
+
+		self::assertInstanceOf(TemplateResponse::class, $response);
+		self::assertSame('appointments/404-booking', $response->getTemplateName());
+	}
+
+	public function testShowDisabled(): void {
+		$this->config->expects($this->once())
+			->method('getAppValue')
+			->with('calendar', 'disableAppointments', 'no')
+			->willReturn('yes');
+		$this->service->expects($this->never())
+			->method('findByToken');
+		$this->userManager->expects($this->never())
+			->method('get');
+		$this->initialState->expects($this->never())
+			->method('provideInitialState');
+
+		$response = $this->controller->show('sdklfhkld');
+
+		self::assertInstanceOf(TemplateResponse::class, $response);
+		self::assertSame('appointments/404-booking', $response->getTemplateName());
 	}
 }

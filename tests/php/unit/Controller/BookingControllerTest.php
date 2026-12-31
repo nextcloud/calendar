@@ -133,6 +133,25 @@ class BookingControllerTest extends TestCase {
 		$this->controller->getBookableSlots($apptConfg->getToken(), $selectedDate, $selectedTz);
 	}
 
+	public function testGetBookableSlotsDisabled(): void {
+		$this->systemConfig->expects(self::once())
+			->method('getAppValue')
+			->with($this->appName, 'disableAppointments', 'no')
+			->willReturn('yes');
+		$this->time->expects(self::never())
+			->method('getTime');
+		$this->apptService->expects(self::never())
+			->method('findByToken');
+		$this->bookingService->expects(self::never())
+			->method('getAvailableSlots');
+
+		$response = $this->controller->getBookableSlots('abc123', '2024-7-1', 'Europe/Berlin');
+
+		self::assertInstanceOf(JsonResponse::class, $response);
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+		self::assertSame(['status' => 'fail', 'data' => null], $response->getData());
+	}
+
 	public function testGetBookableSlotsDatesInPast(): void {
 		$currentDate = (new DateTime('2024-7-2'))->getTimestamp();
 		$selectedDate = '2024-7-1';
@@ -404,6 +423,43 @@ class BookingControllerTest extends TestCase {
 		$this->controller->bookSlot('abc123', 1, 1, 'Test', $email, 'Test', 'Europe/Berlin');
 	}
 
+	public function testBookDisabled(): void {
+		$this->systemConfig->expects(self::once())
+			->method('getAppValue')
+			->with($this->appName, 'disableAppointments', 'no')
+			->willReturn('yes');
+		$this->mailer->expects(self::never())
+			->method('validateMailAddress');
+		$this->apptService->expects(self::never())
+			->method('findByToken');
+		$this->bookingService->expects(self::never())
+			->method('book');
+
+		$response = $this->controller->bookSlot('abc123', 1, 1, 'Test', 'test@example.com', 'Test', 'Europe/Berlin');
+
+		self::assertInstanceOf(JsonResponse::class, $response);
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+		self::assertSame(['status' => 'fail', 'data' => null], $response->getData());
+	}
+
+	public function testShowConfirmBookingDisabled(): void {
+		$this->systemConfig->expects(self::once())
+			->method('getAppValue')
+			->with($this->appName, 'disableAppointments', 'no')
+			->willReturn('yes');
+		$this->bookingService->expects(self::never())
+			->method('findByToken');
+		$this->apptService->expects(self::never())
+			->method('findById');
+		$this->initialState->expects(self::never())
+			->method('provideInitialState');
+
+		$response = $this->controller->showConfirmBooking('tok');
+
+		self::assertInstanceOf(TemplateResponse::class, $response);
+		self::assertSame('appointments/404-booking', $response->getTemplateName());
+	}
+
 	public function testShowConfirmBookingBookingNotFound(): void {
 		$this->bookingService->expects(self::once())
 			->method('findByToken')
@@ -589,5 +645,22 @@ class BookingControllerTest extends TestCase {
 		self::assertInstanceOf(JsonResponse::class, $response);
 		self::assertSame(Http::STATUS_OK, $response->getStatus());
 		self::assertSame(['status' => 'success', 'data' => ['confirmed' => true]], $response->getData());
+	}
+
+	public function testConfirmBookingDisabled(): void {
+		$this->systemConfig->expects(self::once())
+			->method('getAppValue')
+			->with($this->appName, 'disableAppointments', 'no')
+			->willReturn('yes');
+		$this->bookingService->expects(self::never())
+			->method('findByToken');
+		$this->bookingService->expects(self::never())
+			->method('confirmBooking');
+
+		$response = $this->controller->confirmBooking('tok');
+
+		self::assertInstanceOf(JsonResponse::class, $response);
+		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+		self::assertSame(['status' => 'fail', 'data' => null], $response->getData());
 	}
 }

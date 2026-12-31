@@ -48,6 +48,10 @@ class BookingController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
+	private function isAppointmentsDisabled(): bool {
+		return $this->systemConfig->getAppValue(Application::APP_ID, 'disableAppointments', 'no') === 'yes';
+	}
+
 	/**
 	 * @NoAdminRequired
 	 * @PublicPage
@@ -63,6 +67,9 @@ class BookingController extends Controller {
 		string $dateSelected,
 		string $timeZone,
 	): JsonResponse {
+		if ($this->isAppointmentsDisabled()) {
+			return JsonResponse::fail(null, Http::STATUS_NOT_FOUND);
+		}
 		try {
 			$tz = new DateTimeZone($timeZone);
 		} catch (\Exception $e) {
@@ -133,6 +140,9 @@ class BookingController extends Controller {
 		string $email,
 		string $description,
 		string $timeZone): JsonResponse {
+		if ($this->isAppointmentsDisabled()) {
+			return JsonResponse::fail(null, Http::STATUS_NOT_FOUND);
+		}
 		if (!$this->mailer->validateMailAddress($email)) {
 			return JsonResponse::fail('Invalid email address', Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
@@ -181,6 +191,14 @@ class BookingController extends Controller {
 	 * @return TemplateResponse
 	 */
 	public function showConfirmBooking(string $token): TemplateResponse {
+		if ($this->isAppointmentsDisabled()) {
+			return new TemplateResponse(
+				Application::APP_ID,
+				'appointments/404-booking',
+				[],
+				TemplateResponse::RENDER_AS_GUEST
+			);
+		}
 		try {
 			$booking = $this->bookingService->findByToken($token);
 		} catch (ClientException $e) {
@@ -227,6 +245,9 @@ class BookingController extends Controller {
 	 * @return JsonResponse
 	 */
 	public function confirmBooking(string $token): JsonResponse {
+		if ($this->isAppointmentsDisabled()) {
+			return JsonResponse::fail(null, Http::STATUS_NOT_FOUND);
+		}
 		try {
 			$booking = $this->bookingService->findByToken($token);
 		} catch (ClientException $e) {
