@@ -1579,6 +1579,9 @@ export default defineStore('calendarObjectInstance', {
 						calendarId,
 					})
 				}
+
+				eventComponent.resetDirty()
+
 				// trigger room update but don't wait for it
 				updateRoomParticipantsFromEvent(eventComponent)
 			}
