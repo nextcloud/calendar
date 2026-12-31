@@ -81,9 +81,9 @@
 						<div class="proposal-editor__proposal-location-container">
 							<NcTextField
 								v-if="!settingsStore.talkEnabled || !modalEditLocationState"
+								v-model="selectedProposal.location"
 								class="proposal-editor__proposal-location"
-								:label="t('calendar', 'Location')"
-								:modelValue="selectedProposal.location" />
+								:label="t('calendar', 'Location')" />
 							<NcCheckboxRadioSwitch
 								v-if="settingsStore.talkEnabled"
 								class="proposal-editor__proposal-location-selector"
