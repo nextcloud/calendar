@@ -9,6 +9,11 @@ declare(strict_types=1);
 namespace OCA\Calendar\Service;
 
 use ChristophWurst\Nextcloud\Testing\TestCase;
+use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IMeetingPresetProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
+use NCU\Calendar\OnlineMeeting\MeetingPreset;
+use NCU\Calendar\OnlineMeeting\MeetingVisibility;
 use OC\App\CompareVersion;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
@@ -61,6 +66,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 
 	private IGroupManager&MockObject $groupManager;
 	private IUserManager&MockObject $userManager;
+	private ConferenceService&MockObject $conferenceService;
 
 	protected function setUp(): void {
 		$this->appName = 'calendar';
@@ -79,6 +85,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 		}
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		$this->conferenceService = $this->createMock(ConferenceService::class);
 
 		$user = $this->createMock(IUser::class);
 		$this->userManager->method('get')
@@ -103,6 +110,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->conferenceService,
 		);
 		$this->config->expects(self::exactly(18))
 			->method('getAppValue')
@@ -211,6 +219,63 @@ class CalendarInitialStateServiceTest extends TestCase {
 		$this->service->run();
 	}
 
+	public function testConferenceProviders(): void {
+		if (!interface_exists(IOnlineMeetingProvider::class)) {
+			$this->markTestSkipped('OnlineMeeting providers need Nextcloud 36');
+		}
+
+		$this->service = new CalendarInitialStateService(
+			$this->appName,
+			$this->initialStateService,
+			$this->appManager,
+			$this->config,
+			$this->appConfig,
+			$this->appointmentContfigService,
+			$this->compareVersion,
+			$this->userId,
+			$this->resourceManager,
+			$this->roomManager,
+			$this->queue,
+			$this->groupManager,
+			$this->userManager,
+			$this->conferenceService,
+		);
+		$this->config->method('getAppValue')->willReturnArgument(2);
+		$this->config->method('getUserValue')->willReturnArgument(3);
+		$provider = $this->createMock(IOnlineMeetingProvider::class);
+		$provider->method('getId')->willReturn('cms');
+		$provider->method('getName')->willReturn('Cisco Meeting Server');
+		$provider->method('getIconUrl')->willReturn('https://cloud.example.com/icon.svg');
+		$meetingProvider = $this->createMock(IExistingMeetingProvider::class);
+		$meetingProvider->method('getId')->willReturn('meet');
+		$meetingProvider->method('getName')->willReturn('Meet');
+		$meetingProvider->method('getIconUrl')->willReturn('');
+		$presetProvider = $this->createMock(IMeetingPresetProvider::class);
+		$presetProvider->method('getId')->willReturn('zoom');
+		$presetProvider->method('getName')->willReturn('Zoom');
+		$presetProvider->method('getIconUrl')->willReturn('');
+		$presetProvider->method('getPresets')->willReturn([new MeetingPreset('meeting', 'Meeting'), new MeetingPreset('webinar', 'Webinar', 'Only hosts present', MeetingVisibility::PRIVATE)]);
+		$this->conferenceService->method('getProviders')->willReturn(['cms' => $provider, 'meet' => $meetingProvider, 'zoom' => $presetProvider]);
+		$closure = null;
+		$this->initialStateService->expects(self::once())
+			->method('provideLazyInitialState')
+			->with('conference_providers', self::isInstanceOf(\Closure::class))
+			->willReturnCallback(function (string $key, \Closure $c) use (&$closure): void {
+				$closure = $c;
+			});
+
+		$this->service->runForEditor();
+
+		self::assertSame([
+			['id' => 'cms', 'name' => 'Cisco Meeting Server', 'iconUrl' => 'https://cloud.example.com/icon.svg', 'hasExistingMeetings' => false, 'presets' => []],
+			['id' => 'meet', 'name' => 'Meet', 'iconUrl' => '', 'hasExistingMeetings' => true, 'presets' => []],
+			['id' => 'zoom', 'name' => 'Zoom', 'iconUrl' => '', 'hasExistingMeetings' => false, 'presets' => [
+				['id' => 'meeting', 'name' => 'Meeting', 'description' => '', 'visibility' => null],
+				['id' => 'webinar', 'name' => 'Webinar', 'description' => 'Only hosts present', 'visibility' => 'private'],
+			]],
+		], $closure());
+	}
+
 	public function testRunAnonymously(): void {
 		$this->service = new CalendarInitialStateService(
 			$this->appName,
@@ -226,6 +291,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->conferenceService,
 		);
 		$this->config->expects(self::exactly(16))
 			->method('getAppValue')
@@ -347,6 +413,7 @@ class CalendarInitialStateServiceTest extends TestCase {
 			$this->queue,
 			$this->groupManager,
 			$this->userManager,
+			$this->conferenceService,
 		);
 		$this->config->expects(self::exactly(18))
 			->method('getAppValue')

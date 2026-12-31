@@ -8,6 +8,10 @@ declare(strict_types=1);
 
 namespace OCA\Calendar\Service;
 
+use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IMeetingPresetProvider;
+use NCU\Calendar\OnlineMeeting\IOnlineMeetingProvider;
+use NCU\Calendar\OnlineMeeting\MeetingPreset;
 use OC\App\CompareVersion;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
 use OCA\NotifyPush\Queue\IQueue;
@@ -39,6 +43,7 @@ class CalendarInitialStateService {
 		private ?IQueue $queue,
 		private IGroupManager $groupManager,
 		private IUserManager $userManager,
+		private ConferenceService $conferenceService,
 	) {
 	}
 
@@ -154,6 +159,7 @@ class CalendarInitialStateService {
 		$this->initialStateService->provideInitialState('force_event_alarm_type', $forceEventAlarmType);
 		$this->initialStateService->provideInitialState('talk_enabled', $this->isTalkEnabledForUser());
 		$this->initialStateService->provideInitialState('talk_api_version', $talkApiVersion);
+		$this->initialStateService->provideLazyInitialState('conference_providers', $this->getConferenceProviders(...));
 		$this->initialStateService->provideInitialState('isCirclesEnabled', $isCirclesEnabled && $isCircleVersionCompatible);
 		$this->initialStateService->provideInitialState(
 			'resource_booking_enabled',
@@ -178,6 +184,29 @@ class CalendarInitialStateService {
 			default:
 				return $view;
 		}
+	}
+
+	/**
+	 * @return list<array<string, mixed>>
+	 */
+	private function getConferenceProviders(): array {
+		$user = $this->userId === null ? null : $this->userManager->get($this->userId);
+		if ($user === null) {
+			return [];
+		}
+
+		return array_values(array_map(static fn (IOnlineMeetingProvider $provider): array => [
+			'id' => $provider->getId(),
+			'name' => $provider->getName(),
+			'iconUrl' => $provider->getIconUrl(),
+			'hasExistingMeetings' => $provider instanceof IExistingMeetingProvider,
+			'presets' => $provider instanceof IMeetingPresetProvider ? array_map(static fn (MeetingPreset $preset): array => [
+				'id' => $preset->id,
+				'name' => $preset->name,
+				'description' => $preset->description,
+				'visibility' => $preset->visibility?->value,
+			], $provider->getPresets($user)) : [],
+		], $this->conferenceService->getProviders($user)));
 	}
 
 	private function isTalkEnabledForUser(): bool {
