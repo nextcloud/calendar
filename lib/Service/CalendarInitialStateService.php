@@ -19,6 +19,7 @@ use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IUserManager;
+use OCP\L10N\IFactory as IL10NFactory;
 use function in_array;
 
 class CalendarInitialStateService {
@@ -39,6 +40,7 @@ class CalendarInitialStateService {
 		private ?IQueue $queue,
 		private IGroupManager $groupManager,
 		private IUserManager $userManager,
+		private IL10NFactory $l10nFactory,
 	) {
 	}
 
@@ -144,6 +146,28 @@ class CalendarInitialStateService {
 		$enableResourceBooking = !empty($this->resourceManager->getBackends())
 			|| !empty($this->roomManager->getBackends());
 
+		// The invitation mails are rendered in the dav app's language domain,
+		// so the override list only offers languages that domain ships.
+		$davLanguages = array_flip($this->l10nFactory->findAvailableLanguages('dav'));
+		$attendeeLanguages = [];
+		foreach ($this->l10nFactory->getLanguages() as $languageGroup) {
+			foreach ($languageGroup as $language) {
+				if (isset($davLanguages[$language['code']])) {
+					$attendeeLanguages[] = $language;
+					unset($davLanguages[$language['code']]);
+				}
+			}
+		}
+		foreach (array_keys($davLanguages) as $code) {
+			$attendeeLanguages[] = ['code' => $code, 'name' => $code];
+		}
+
+		// A string force_language applies to every user, including the locale
+		// the invitation mails are rendered in — a per-attendee override would
+		// be inert, so the editor hides the action. Boolean true only locks the
+		// personal language setting and does not force outgoing mails.
+		$attendeeLanguageOverrideAvailable = !is_string($this->config->getSystemValue('force_language', false));
+
 		$this->initialStateService->provideInitialState('app_version', $appVersion);
 		$this->initialStateService->provideInitialState('timezone', $timezone);
 		$this->initialStateService->provideInitialState('attachments_folder', $attachmentsFolder);
@@ -159,6 +183,8 @@ class CalendarInitialStateService {
 			'resource_booking_enabled',
 			$enableResourceBooking,
 		);
+		$this->initialStateService->provideInitialState('attendee_languages', $attendeeLanguages);
+		$this->initialStateService->provideInitialState('attendee_language_override_available', $attendeeLanguageOverrideAvailable);
 	}
 
 	/**

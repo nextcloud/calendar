@@ -166,6 +166,42 @@ describe('components/Editor/Invitees/InviteesList', () => {
 		expect(addAttendee.mock.calls[0][0].member).toEqual(['mailto:team@example.com', 'mailto:old@example.com'])
 	})
 
+	it('keeps the existing language when a group adds the same attendee', () => {
+		const existing = getAttendee('alice@example.com', { member: 'mailto:old@example.com', language: 'fr' })
+		existing.uri = 'alice@example.com'
+		vi.spyOn(store, 'removeAttendee').mockImplementation(() => {})
+		const addAttendee = vi.spyOn(store, 'addAttendee').mockImplementation(() => {})
+		const wrapper = mountList([existing])
+
+		wrapper.findComponent(InviteesListSearch).vm.$emit('addAttendee', {
+			commonName: 'Alice',
+			email: 'alice@example.com',
+			calendarUserType: 'INDIVIDUAL',
+			language: 'de',
+			member: 'mailto:team@example.com',
+		})
+
+		expect(addAttendee.mock.calls[0][0].language).toBe('fr')
+	})
+
+	it('keeps a reset language when a group adds the same attendee', () => {
+		const existing = getAttendee('alice@example.com', { member: 'mailto:old@example.com', language: null })
+		existing.uri = 'alice@example.com'
+		vi.spyOn(store, 'removeAttendee').mockImplementation(() => {})
+		const addAttendee = vi.spyOn(store, 'addAttendee').mockImplementation(() => {})
+		const wrapper = mountList([existing])
+
+		wrapper.findComponent(InviteesListSearch).vm.$emit('addAttendee', {
+			commonName: 'Alice',
+			email: 'alice@example.com',
+			calendarUserType: 'INDIVIDUAL',
+			language: 'de',
+			member: 'mailto:team@example.com',
+		})
+
+		expect(addAttendee.mock.calls[0][0].language).toBeNull()
+	})
+
 	it('makes someone else the organizer and keeps the current one as attendee', () => {
 		const removeAttendee = vi.spyOn(store, 'removeAttendee').mockImplementation(() => {})
 		const addAttendee = vi.spyOn(store, 'addAttendee').mockImplementation(() => {})

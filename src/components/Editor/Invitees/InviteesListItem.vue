@@ -6,6 +6,7 @@
 <script setup lang="ts">
 import type { Attendee } from '@/types/editor/invitees.ts'
 
+import { loadState } from '@nextcloud/initial-state'
 import { n, t } from '@nextcloud/l10n'
 import {
 	NcActionButton as ActionButton,
@@ -15,15 +16,18 @@ import {
 	NcActions as Actions,
 	NcActionSeparator as ActionSeparator,
 	NcButton,
+	NcPopover,
 } from '@nextcloud/vue'
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import ChevronUp from 'vue-material-design-icons/ChevronUp.vue'
 import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
 import EmailOutline from 'vue-material-design-icons/EmailOutline.vue'
+import Translate from 'vue-material-design-icons/Translate.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
 import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
+import AttendeeLanguagePicker from '@/components/Editor/Invitees/AttendeeLanguagePicker.vue'
 import { getAttendeeDetails } from '@/services/attendeeDetails.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
 import { removeMailtoPrefix } from '@/utils/attendee.js'
@@ -48,6 +52,7 @@ const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
 
 const memberListExpanded = ref(false)
 const timezone = ref<string | null>(null)
+const showLanguagePicker = ref(false)
 
 const radioName = useId() + '-role-radio-input-group'
 
@@ -74,6 +79,21 @@ const attendeeEmail = computed<string>(() => props.attendee.uri ? removeMailtoPr
 const hasContactActions = computed(() => !!attendeeEmail.value && !props.members.length)
 
 const canEdit = computed(() => !props.isReadOnly && props.isViewedByOrganizer)
+
+const attendeeLanguageOverrideAvailable = loadState<boolean>('calendar', 'attendee_language_override_available', true)
+
+const showLanguageAction = computed(() => canEdit.value && !props.members.length && !isGroup.value && attendeeLanguageOverrideAvailable)
+
+const attendeeLanguages = loadState<{ code: string, name: string }[]>('calendar', 'attendee_languages', [])
+
+/** Menu label of the language action, showing the current override if any */
+const languageActionText = computed(() => {
+	if (!props.attendee.language) {
+		return t('calendar', 'Set invitation language')
+	}
+	const found = attendeeLanguages.find((language) => language.code === props.attendee.language)
+	return t('calendar', 'Invitation language: {language}', { language: found?.name ?? props.attendee.language })
+})
 
 watch(() => calendarObjectInstanceStore.calendarObjectInstance.isAllDay, (isAllDay: boolean) => {
 	if (isAllDay) {
@@ -163,71 +183,92 @@ function changeRole(role: string): void {
 						:size="20" />
 				</template>
 			</NcButton>
-			<Actions v-if="hasContactActions || canEdit">
-				<template v-if="hasContactActions">
-					<ActionLink :href="`mailto:${attendeeEmail}`">
-						<template #icon>
-							<EmailOutline :size="20" />
+			<NcPopover
+				v-if="hasContactActions || canEdit"
+				:shown="showLanguagePicker"
+				:triggers="[]"
+				placement="bottom-end"
+				popupRole="dialog"
+				@update:shown="showLanguagePicker = $event">
+				<template #trigger>
+					<Actions>
+						<template v-if="hasContactActions">
+							<ActionLink :href="`mailto:${attendeeEmail}`">
+								<template #icon>
+									<EmailOutline :size="20" />
+								</template>
+								{{ t('calendar', 'Send email') }}
+							</ActionLink>
+							<ActionButton :closeAfterClick="true" @click="copyAttendeeToClipboard(commonName, attendeeEmail)">
+								<template #icon>
+									<ContentCopy :size="20" />
+								</template>
+								{{ t('calendar', 'Copy name and email address') }}
+							</ActionButton>
 						</template>
-						{{ t('calendar', 'Send email') }}
-					</ActionLink>
-					<ActionButton :closeAfterClick="true" @click="copyAttendeeToClipboard(commonName, attendeeEmail)">
-						<template #icon>
-							<ContentCopy :size="20" />
-						</template>
-						{{ t('calendar', 'Copy name and email address') }}
-					</ActionButton>
+						<ActionSeparator v-if="hasContactActions && canEdit" />
+
+						<ActionCheckbox
+							v-if="canEdit && !members.length"
+							:modelValue="attendee.rsvp"
+							@update:modelValue="toggleRSVP">
+							{{ t('calendar', 'Request reply') }}
+						</ActionCheckbox>
+
+						<ActionRadio
+							v-if="canEdit && !members.length"
+							:name="radioName"
+							value="CHAIR"
+							:modelValue="attendee.role"
+							@update:modelValue="changeRole">
+							{{ t('calendar', 'Chairperson') }}
+						</ActionRadio>
+						<ActionRadio
+							v-if="canEdit && !members.length"
+							:name="radioName"
+							value="REQ-PARTICIPANT"
+							:modelValue="attendee.role"
+							@update:modelValue="changeRole">
+							{{ t('calendar', 'Required participant') }}
+						</ActionRadio>
+						<ActionRadio
+							v-if="canEdit && !members.length"
+							:name="radioName"
+							value="OPT-PARTICIPANT"
+							:modelValue="attendee.role"
+							@update:modelValue="changeRole">
+							{{ t('calendar', 'Optional participant') }}
+						</ActionRadio>
+						<ActionRadio
+							v-if="canEdit && !members.length"
+							:name="radioName"
+							value="NON-PARTICIPANT"
+							:modelValue="attendee.role"
+							@update:modelValue="changeRole">
+							{{ t('calendar', 'Non-participant') }}
+						</ActionRadio>
+
+						<ActionButton v-if="showLanguageAction" :closeAfterClick="true" @click="showLanguagePicker = true">
+							<template #icon>
+								<Translate :size="20" />
+							</template>
+							{{ languageActionText }}
+						</ActionButton>
+
+						<ActionButton v-if="canEdit" :closeAfterClick="true" @click="emit('removeAttendee', attendee)">
+							<template #icon>
+								<Delete :size="20" decorative />
+							</template>
+							{{ removeAttendeeText }}
+						</ActionButton>
+					</Actions>
 				</template>
-				<ActionSeparator v-if="hasContactActions && canEdit" />
-
-				<ActionCheckbox
-					v-if="canEdit && !members.length"
-					:modelValue="attendee.rsvp"
-					@update:modelValue="toggleRSVP">
-					{{ t('calendar', 'Request reply') }}
-				</ActionCheckbox>
-
-				<ActionRadio
-					v-if="canEdit && !members.length"
-					:name="radioName"
-					value="CHAIR"
-					:modelValue="attendee.role"
-					@update:modelValue="changeRole">
-					{{ t('calendar', 'Chairperson') }}
-				</ActionRadio>
-				<ActionRadio
-					v-if="canEdit && !members.length"
-					:name="radioName"
-					value="REQ-PARTICIPANT"
-					:modelValue="attendee.role"
-					@update:modelValue="changeRole">
-					{{ t('calendar', 'Required participant') }}
-				</ActionRadio>
-				<ActionRadio
-					v-if="canEdit && !members.length"
-					:name="radioName"
-					value="OPT-PARTICIPANT"
-					:modelValue="attendee.role"
-					@update:modelValue="changeRole">
-					{{ t('calendar', 'Optional participant') }}
-				</ActionRadio>
-				<ActionRadio
-					v-if="canEdit && !members.length"
-					:name="radioName"
-					value="NON-PARTICIPANT"
-					:modelValue="attendee.role"
-					@update:modelValue="changeRole">
-					{{ t('calendar', 'Non-participant') }}
-				</ActionRadio>
-
-				<ActionButton v-if="canEdit" :closeAfterClick="true" @click="emit('removeAttendee', attendee)">
-					<template #icon>
-						<Delete :size="20" decorative />
-					</template>
-					{{ removeAttendeeText }}
-				</ActionButton>
-			</Actions>
+				<AttendeeLanguagePicker
+					:attendee="attendee"
+					@close="showLanguagePicker = false" />
+			</NcPopover>
 		</div>
+
 		<div
 			v-if="members.length"
 			class="member-list"
