@@ -426,7 +426,6 @@ async function findFreeSlots(): Promise<void> {
  * @param slot The suggested slot
  */
 function setSlotSuggestion(slot: FreeSlot): void {
-	setLoading(true)
 	selectedSlot.value = slot
 
 	const calendar = getCalendarApi()
@@ -436,15 +435,6 @@ function setSlotSuggestion(slot: FreeSlot): void {
 	currentEnd.value = slot.end
 	getSelectedSlotEvent().setStart(currentStart.value)
 	getSelectedSlotEvent().setEnd(currentEnd.value)
-
-	const checkCondition = () => {
-		if (calendar.getDate() === slot.start) {
-			setLoading(false)
-			return
-		}
-		setTimeout(checkCondition, 100)
-	}
-	checkCondition()
 }
 
 /**

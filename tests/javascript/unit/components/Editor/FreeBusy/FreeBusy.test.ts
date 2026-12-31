@@ -351,21 +351,22 @@ describe('components/Editor/FreeBusy/FreeBusy', () => {
 		expect(footer(wrapper)).toContain('Thursday, 26 November 2026')
 	})
 
-	it('moves to the suggested slot', async () => {
-		vi.useFakeTimers()
+	it('moves to the suggested slot without polling when the calendar is already loaded', async () => {
 		const slot = { start: new Date(2026, 10, 20, 15, 0), end: new Date(2026, 10, 20, 15, 30) }
 		vi.mocked(getFirstFreeSlot).mockReturnValue([slot])
 		const wrapper = mountFreeBusy()
 		await flushPromises()
 
+		calendarOptions(wrapper).loading(false)
+		fullCalendar.stub.api.getDate.mockImplementation(() => new Date(slot.start))
 		wrapper.findComponent(NcSelect).vm.$emit('update:modelValue', slot)
 		await flushPromises()
 
 		expect(fullCalendar.stub.api.gotoDate).toHaveBeenCalledWith(slot.start)
 		expect(fullCalendar.stub.selectedSlot.setStart).toHaveBeenCalledWith(slot.start)
 		expect(footer(wrapper)).toContain('Friday, 20 November 2026 15:00 - 15:30')
+		expect(wrapper.find('.loading-indicator').exists()).toBe(false)
 		wrapper.unmount()
-		vi.useRealTimers()
 	})
 
 	it('emits the selected slot when done', async () => {
