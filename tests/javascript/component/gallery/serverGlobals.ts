@@ -6,6 +6,8 @@
 // Provides what the server sets up in the page, which some modules of the app rely on already when they are loaded.
 // Imported by the gallery before it loads any story.
 
+import { translate, translatePlural } from '@nextcloud/l10n'
+
 /**
  * Provide an initial state like `IInitialState::provideInitialState` of the server.
  *
@@ -30,4 +32,7 @@ provideInitialState('core', 'capabilities', {})
 Object.assign(window, {
 	// The newest version of the server the app supports, see `appinfo/info.xml`.
 	OC: { config: { version: '36.0.0.0' } },
+	// The global translation functions of the server, which some components call without importing them.
+	t: translate,
+	n: translatePlural,
 })

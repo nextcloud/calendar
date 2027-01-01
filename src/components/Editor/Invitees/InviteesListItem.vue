@@ -4,6 +4,7 @@
 -->
 
 <script setup lang="ts">
+import type { ExtensionAttendeeCheckbox } from '@/services/eventEditorExtensions/attendeeActions'
 import type { Attendee } from '@/types/editor/invitees.ts'
 
 import { n, t } from '@nextcloud/l10n'
@@ -25,7 +26,14 @@ import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
 import AttendeeDisplay from '@/components/Editor/Invitees/AttendeeDisplay.vue'
 import { getAttendeeDetails } from '@/services/attendeeDetails.js'
+import {
+	changeAttendeeCheckboxValue,
+	getAttendeeCheckboxValue,
+	isAttendeeActionShown,
+	toAttendeeInfo,
+} from '@/services/eventEditorExtensions/attendeeActions'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import useEventEditorExtensionInstancesStore from '@/store/eventEditorExtensionInstances'
 import { removeMailtoPrefix } from '@/utils/attendee.js'
 import { copyAttendeeToClipboard } from '@/utils/clipboard.ts'
 
@@ -45,6 +53,7 @@ const emit = defineEmits<{
 }>()
 
 const calendarObjectInstanceStore = useCalendarObjectInstanceStore()
+const eventEditorExtensionInstancesStore = useEventEditorExtensionInstancesStore()
 
 const memberListExpanded = ref(false)
 const timezone = ref<string | null>(null)
@@ -74,6 +83,13 @@ const attendeeEmail = computed<string>(() => props.attendee.uri ? removeMailtoPr
 const hasContactActions = computed(() => !!attendeeEmail.value && !props.members.length)
 
 const canEdit = computed(() => !props.isReadOnly && props.isViewedByOrganizer)
+
+/** What event editor extensions get to know about the attendee */
+const extensionAttendeeInfo = computed(() => toAttendeeInfo(props.attendee))
+
+/** Actions of event editor extensions to show for the attendee */
+const shownExtensionAttendeeActions = computed(() => eventEditorExtensionInstancesStore.attendeeActions
+	.filter((action) => isAttendeeActionShown(action, extensionAttendeeInfo.value)))
 
 watch(() => calendarObjectInstanceStore.calendarObjectInstance.isAllDay, (isAllDay: boolean) => {
 	if (isAllDay) {
@@ -117,6 +133,16 @@ function changeRole(role: string): void {
 		attendee: props.attendee,
 		role,
 	})
+}
+
+/**
+ * Updates the value of a checkbox of an event editor extension
+ *
+ * @param action The checkbox
+ * @param value The new value
+ */
+function changeExtensionCheckboxValue(action: ExtensionAttendeeCheckbox, value: boolean): void {
+	changeAttendeeCheckboxValue(action, extensionAttendeeInfo.value, value)
 }
 </script>
 
@@ -186,6 +212,16 @@ function changeRole(role: string): void {
 					@update:modelValue="toggleRSVP">
 					{{ t('calendar', 'Request reply') }}
 				</ActionCheckbox>
+
+				<template v-if="canEdit && !members.length">
+					<ActionCheckbox
+						v-for="action in shownExtensionAttendeeActions"
+						:key="action.id"
+						:modelValue="getAttendeeCheckboxValue(action, extensionAttendeeInfo)"
+						@update:modelValue="changeExtensionCheckboxValue(action, $event)">
+						{{ action.label }}
+					</ActionCheckbox>
+				</template>
 
 				<ActionRadio
 					v-if="canEdit && !members.length"

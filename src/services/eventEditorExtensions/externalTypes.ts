@@ -21,26 +21,3 @@ export interface EventEditorCalendarObject {
 	uid: string
 	calendarId: string
 }
-
-/**
- * Event component of `@nextcloud/calendar-js` of the edited occurrence,
- * typed only as far as it is used here.
- *
- * Can be replaced by its `EventComponent` once it is updated to version 9, which ships types.
- */
-export interface EventEditorEventComponent {
-	/**
-	 * Iterate over the properties with the given name.
-	 *
-	 * @param propertyName - Name of the properties
-	 */
-	getPropertyIterator(propertyName: string): Iterable<{ value: unknown, getParametersIterator(): Iterable<unknown> }>
-
-	/**
-	 * Set a property, replacing the first property with the same name, and mark the event as changed.
-	 *
-	 * @param propertyName - Name of the property
-	 * @param value - Value of the property
-	 */
-	updatePropertyWithValue(propertyName: string, value: string): void
-}

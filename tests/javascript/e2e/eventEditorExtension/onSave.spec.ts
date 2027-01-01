@@ -20,7 +20,8 @@ const eventTitle = 'Recurring event with extension input'
 const inputValue = 'Saved by the extension'
 
 /**
- * Register an extension that copies its input to the event only when it is saved.
+ * Register an extension that copies its input to the event only when it is saved,
+ * together with the scope it is saved with.
  * Register it after the page is loaded and before the editor is opened.
  *
  * @param page The page to register the extension on
@@ -35,8 +36,9 @@ async function registerSaveInputExtension(page: Page) {
 				field.setAttribute('aria-label', 'Input of the extension')
 				editor.addCustomField({ element: field })
 				event.onSave({
-					callback() {
+					callback({ scope }) {
 						event.setProperty({ name: 'X-TEST-INPUT', value: field.value })
+						event.setProperty({ name: 'X-TEST-SAVE-SCOPE', value: scope })
 					},
 				})
 			},
@@ -86,6 +88,7 @@ test.describe('save properties set by onSave hooks', () => {
 		expect(components[0].hasProperty('recurrence-id')).toBe(false)
 		expect(components[0].getFirstPropertyValue('rrule')?.toString()).toBe('FREQ=DAILY;COUNT=3')
 		expect(components[0].getFirstPropertyValue('x-test-input')).toBe(inputValue)
+		expect(components[0].getFirstPropertyValue('x-test-save-scope')).toBe('all')
 	})
 
 	test('editing the second occurrence and updating this occurrence', async ({ page, api, user, calendarPage }) => {
@@ -102,6 +105,7 @@ test.describe('save properties set by onSave hooks', () => {
 				{ start: starts[2], value: null },
 			],
 		})
+		expect((await calendar.getOccurrences('x-test-save-scope')).occurrences[1].value).toBe('this')
 	})
 
 	test('editing the second occurrence and updating this and future occurrences', async ({ page, api, user, calendarPage }) => {
@@ -118,5 +122,6 @@ test.describe('save properties set by onSave hooks', () => {
 				{ start: starts[2], value: inputValue },
 			],
 		})
+		expect((await calendar.getOccurrences('x-test-save-scope')).occurrences[1].value).toBe('this-and-future')
 	})
 })

@@ -4,11 +4,18 @@
 -->
 
 <script setup lang="ts">
+import type { ExtensionFieldPlacement } from '@/services/eventEditorExtensions/instance'
+
 import { computed } from 'vue'
 import useEventEditorExtensionInstancesStore from '@/store/eventEditorExtensionInstances'
 
+const props = defineProps<{
+	/** Placement of the fields rendered here */
+	placement: ExtensionFieldPlacement
+}>()
+
 const eventEditorExtensionInstancesStore = useEventEditorExtensionInstancesStore()
-const fields = computed(() => eventEditorExtensionInstancesStore.fields)
+const fields = computed(() => eventEditorExtensionInstancesStore.fields.filter((field) => field.placement === props.placement))
 
 /**
  * Move the field of an extension into its container.

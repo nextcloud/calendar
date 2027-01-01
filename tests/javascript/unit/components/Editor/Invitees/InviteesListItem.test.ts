@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { NcActionButton, NcActionLink, NcActionRadio } from '@nextcloud/vue'
+import type { EventEditor } from '@nextcloud/calendar-integration'
+
+import { registerEventEditorExtension } from '@nextcloud/calendar-integration'
+import { NcActionButton, NcActionCheckbox, NcActionLink, NcActionRadio } from '@nextcloud/vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AvatarParticipationStatus from '@/components/Editor/AvatarParticipationStatus.vue'
@@ -11,6 +14,7 @@ import InviteesListItem from '@/components/Editor/Invitees/InviteesListItem.vue'
 import { getAttendee } from './fixtures.ts'
 import { getAttendeeDetails } from '@/services/attendeeDetails.js'
 import useCalendarObjectInstanceStore from '@/store/calendarObjectInstance.js'
+import useEventEditorExtensionInstancesStore from '@/store/eventEditorExtensionInstances'
 import { copyAttendeeToClipboard } from '@/utils/clipboard.ts'
 
 vi.mock('@/services/attendeeDetails.js', () => ({
@@ -129,5 +133,117 @@ describe('components/Editor/Invitees/InviteesListItem', () => {
 
 		expect(wrapper.get('.attendee-display__name').text().replace(/\s+/g, ' ')).toBe('Team (2 members)')
 		expect(wrapper.findAllComponents(NcActionButton)[0].text()).toBe('Remove group')
+	})
+
+	describe('checkboxes of event editor extensions', () => {
+		let registrations: ReturnType<typeof registerEventEditorExtension>[] = []
+
+		/**
+		 * Register an extension adding attendee actions and set it up in an open editor.
+		 *
+		 * @param actions Options of the actions to add
+		 */
+		function setUpExtension(actions: Partial<Parameters<EventEditor['addAttendeeAction']>[0]>[]) {
+			registrations.push(registerEventEditorExtension({
+				app: 'test',
+				name: 'test',
+				setup({ editor }) {
+					for (const action of actions) {
+						editor.addAttendeeAction({ type: 'checkbox', label: 'Checkbox', onChange: () => {}, ...action })
+					}
+				},
+			}))
+			useEventEditorExtensionInstancesStore().setEventEditorState({
+				calendarObject: { id: 'object', uid: 'uid', calendarId: 'calendar' },
+				eventComponent: { getPropertyIterator: () => [], updatePropertyWithValue: vi.fn(), getFirstPropertyFirstValue: () => null },
+				changeEditorProperty: vi.fn(),
+				access: 'full',
+				view: 'full',
+			})
+		}
+
+		/**
+		 * @param wrapper The mounted item
+		 */
+		function checkboxLabels(wrapper: ReturnType<typeof mountItem>) {
+			return wrapper.findAllComponents(NcActionCheckbox).map((checkbox) => checkbox.text())
+		}
+
+		afterEach(() => {
+			for (const registration of registrations) {
+				registration.unregister()
+			}
+			registrations = []
+		})
+
+		it('shows them after "Request reply", sorted by their order', () => {
+			setUpExtension([
+				{ label: 'Late', order: 1 },
+				{ label: 'Default' },
+				{ label: 'Early', order: -1 },
+			])
+
+			const wrapper = mountItem()
+
+			expect(checkboxLabels(wrapper)).toEqual(['Request reply', 'Early', 'Default', 'Late'])
+		})
+
+		it('shows only those whose filter returns `true` for the attendee', () => {
+			const filter = vi.fn(({ uri }: { uri: string }) => uri.endsWith('@example.com'))
+			setUpExtension([
+				{ label: 'Shown', filter },
+				{ label: 'Hidden', filter: () => false },
+			])
+
+			const wrapper = mountItem()
+
+			expect(checkboxLabels(wrapper)).toEqual(['Request reply', 'Shown'])
+			expect(filter).toHaveBeenCalledWith({ uri: 'mailto:alice@example.com' })
+		})
+
+		it('shows their default value', () => {
+			setUpExtension([
+				{ label: 'Checked', defaultValue: true },
+				{ label: 'Unchecked' },
+			])
+
+			const wrapper = mountItem()
+			const [, checked, unchecked] = wrapper.findAllComponents(NcActionCheckbox)
+
+			expect(checked.props('modelValue')).toBe(true)
+			expect(unchecked.props('modelValue')).toBe(false)
+		})
+
+		it('shows the changed value and calls the change callback', async () => {
+			const onChange = vi.fn()
+			setUpExtension([{ label: 'Checkbox', onChange }])
+
+			const wrapper = mountItem()
+			const checkbox = wrapper.findAllComponents(NcActionCheckbox)[1]
+			await checkbox.vm.$emit('update:modelValue', true)
+
+			expect(onChange).toHaveBeenCalledExactlyOnceWith({ attendee: { uri: 'mailto:alice@example.com' }, value: true })
+			expect(checkbox.props('modelValue')).toBe(true)
+		})
+
+		it('does not show them for a group with members', () => {
+			setUpExtension([{ label: 'Checkbox' }])
+
+			const wrapper = mountItem({ members: [getAttendee('bob@example.com')] })
+
+			// Only the checkbox of the member, which is listed with its own item.
+			expect(checkboxLabels(wrapper)).toEqual(['Request reply', 'Checkbox'])
+		})
+
+		it.each([
+			{ description: 'the event is read-only', props: { isReadOnly: true } },
+			{ description: 'the user is not the organizer', props: { isViewedByOrganizer: false } },
+		])('does not show them if $description', ({ props }) => {
+			setUpExtension([{ label: 'Checkbox' }])
+
+			const wrapper = mountItem(props)
+
+			expect(checkboxLabels(wrapper)).toEqual([])
+		})
 	})
 })
