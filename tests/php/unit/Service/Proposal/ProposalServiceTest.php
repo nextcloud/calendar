@@ -122,6 +122,31 @@ class ProposalServiceTest extends TestCase {
 		);
 	}
 
+	private function createServiceWithInvitationResponseServer(InvitationResponseServer|MockObject $invitationResponseServer): ProposalService|MockObject {
+		$service = $this->getMockBuilder(ProposalService::class)
+			->setConstructorArgs([
+				$this->appConfig,
+				$this->logger,
+				$this->proposalMapper,
+				$this->proposalParticipantMapper,
+				$this->proposalDateMapper,
+				$this->proposalVoteMapper,
+				$this->l10n,
+				$this->urlGenerator,
+				$this->userConfig,
+				$this->userManager,
+				$this->systemMailManager,
+				$this->userMailManager,
+				$this->calendarManager,
+				$this->notificationManager,
+				$this->eventDispatcher,
+			])
+			->onlyMethods(['getInvitationResponseServer'])
+			->getMock();
+		$service->method('getInvitationResponseServer')->willReturn($invitationResponseServer);
+		return $service;
+	}
+
 	private function expectAuditEvent(string $operation, array $parameters): void {
 		$this->eventDispatcher->expects($this->once())
 			->method('dispatchTyped')
@@ -561,8 +586,20 @@ class ProposalServiceTest extends TestCase {
 		return $footers;
 	}
 
+	private function arrangeDestroyWithOneInternalParticipant(array $organizerBlockers): void {
+		$participantUser = $this->createMock(IUser::class);
+		$participantUser->method('getUID')->willReturn('alice');
+		$this->userManager->method('getByEmail')->with('alice@example.com')->willReturn([$participantUser]);
+		$this->arrangeDestroyWithOneParticipant($this->createMock(IEMailTemplate::class), 'I', $organizerBlockers);
+	}
+
 	private function arrangeDestroyWithOneExternalParticipant(IEMailTemplate|MockObject $template): void {
+		$this->arrangeDestroyWithOneParticipant($template, 'E', []);
+	}
+
+	private function arrangeDestroyWithOneParticipant(IEMailTemplate|MockObject $template, string $realm, array $organizerBlockers): void {
 		$proposalEntry = $this->createProposalEntry(1, 'Test Proposal');
+		$proposalEntry->setUuid('uuid-123');
 		$proposalEntry->setDuration(30);
 		$proposalEntry->setDescription('Agenda');
 		$proposalEntry->setLocation('Room 1');
@@ -575,7 +612,7 @@ class ProposalServiceTest extends TestCase {
 		$participantEntry->setName('Alice');
 		$participantEntry->setAttendance('R');
 		$participantEntry->setStatus('P');
-		$participantEntry->setRealm('E');
+		$participantEntry->setRealm($realm);
 
 		$this->proposalMapper->method('fetchById')->willReturn($proposalEntry);
 		$this->proposalParticipantMapper->method('fetchByProposalId')->willReturn([$participantEntry]);
@@ -585,7 +622,7 @@ class ProposalServiceTest extends TestCase {
 		$calendar = $this->createMock(ICreateFromString::class);
 		$calendar->method('isDeleted')->willReturn(false);
 		$calendar->method('getUri')->willReturn('test-calendar-uri');
-		$calendar->method('search')->willReturn([]);
+		$calendar->method('search')->willReturn($organizerBlockers);
 		$this->calendarManager->method('getPrimaryCalendar')->willReturn($calendar);
 		$this->calendarManager->method('getCalendarsForPrincipal')->willReturn([$calendar]);
 
@@ -595,6 +632,47 @@ class ProposalServiceTest extends TestCase {
 		$this->l10n->method('l')->willReturn('formatted');
 		$this->systemMailManager->method('createEMailTemplate')->willReturn($template);
 		$this->systemMailManager->method('createMessage')->willReturn($this->createMock(IMessage::class));
+	}
+
+	public function testDestroyProposalCancelsParticipantCalendarBlocker(): void {
+		$this->arrangeDestroyWithOneInternalParticipant([['uri' => 'blocker.ics']]);
+		$blockerEvent = $this->createMock(INode::class);
+		$blockerEvent->method('getName')->willReturn('blocker.ics');
+		$calendarNode = $this->createMock(ICollection::class);
+		$calendarNode->method('getChild')->with('blocker.ics')->willReturn($blockerEvent);
+		$calendarHome = $this->createMock(ICollection::class);
+		$calendarHome->method('getChild')->with('test-calendar-uri')->willReturn($calendarNode);
+		$tree = $this->createMock(Tree::class);
+		$tree->method('getNodeForPath')->with('/calendars/testuser')->willReturn($calendarHome);
+		$davServer = $this->createMock(DavServer::class);
+		$davServer->tree = $tree;
+		$invitationResponseServer = $this->createMock(InvitationResponseServer::class);
+		$invitationResponseServer->method('getServer')->willReturn($davServer);
+		$service = $this->createServiceWithInvitationResponseServer($invitationResponseServer);
+
+		$blockerEvent->expects($this->once())->method('delete');
+		$this->expectCancelForParticipant();
+
+		$service->destroyProposal($this->user, 1);
+	}
+
+	public function testDestroyProposalCancelsParticipantCalendarBlockerWithoutOrganizerBlocker(): void {
+		$this->arrangeDestroyWithOneInternalParticipant([]);
+
+		$this->expectCancelForParticipant();
+
+		$this->service->destroyProposal($this->user, 1);
+	}
+
+	private function expectCancelForParticipant(): void {
+		$this->calendarManager->expects($this->once())
+			->method('handleIMip')
+			->with(
+				'alice',
+				$this->callback(fn (string $message): bool => str_contains($message, 'METHOD:CANCEL') && str_contains($message, 'UID:uuid-123')),
+				[],
+			)
+			->willReturn(true);
 	}
 
 	public function testDestroyProposalNotFound(): void {
@@ -879,27 +957,7 @@ class ProposalServiceTest extends TestCase {
 			->method('handleIMip');
 
 		// test and assertions
-		$service = $this->getMockBuilder(ProposalService::class)
-			->setConstructorArgs([
-				$this->appConfig,
-				$this->logger,
-				$this->proposalMapper,
-				$this->proposalParticipantMapper,
-				$this->proposalDateMapper,
-				$this->proposalVoteMapper,
-				$this->l10n,
-				$this->urlGenerator,
-				$this->userConfig,
-				$this->userManager,
-				$this->systemMailManager,
-				$this->userMailManager,
-				$this->calendarManager,
-				$this->notificationManager,
-				$this->eventDispatcher,
-			])
-			->onlyMethods(['getInvitationResponseServer'])
-			->getMock();
-		$service->method('getInvitationResponseServer')->willReturn($invitationResponseServer);
+		$service = $this->createServiceWithInvitationResponseServer($invitationResponseServer);
 		$service->convertProposal($this->user, 1, 10);
 
 		// the blocker must be removed before the meeting with the same UID is created
