@@ -16,6 +16,7 @@ use OCA\Calendar\Service\Appointments\AppointmentConfigService;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Calendar\ICalendarQuery;
 use OCP\Contacts\IManager;
+use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -46,6 +47,9 @@ class AppointmentControllerVisitorTest extends TestCase {
 	/** @var IUserManager|MockObject */
 	private $userManager;
 
+	/** @var IConfig|MockObject */
+	private $config;
+
 	/** @var null */
 	private $userId;
 
@@ -60,12 +64,14 @@ class AppointmentControllerVisitorTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->service = $this->createMock(AppointmentConfigService::class);
 		$this->initialState = $this->createMock(IInitialState::class);
+		$this->config = $this->createMock(IConfig::class);
 		$this->userId = 'testuser';
 		$this->controller = new AppointmentController(
 			$this->request,
 			$this->userManager,
 			$this->service,
 			$this->initialState,
+			$this->config,
 			$this->userId
 		);
 	}

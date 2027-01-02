@@ -12,6 +12,7 @@ namespace OCA\Calendar\Profile;
 use OCA\Calendar\AppInfo\Application;
 use OCA\Calendar\Db\AppointmentConfig;
 use OCA\Calendar\Service\Appointments\AppointmentConfigService;
+use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -31,12 +32,18 @@ class AppointmentsAction implements ILinkAction {
 		private IUserSession $userSession,
 		private AppointmentConfigService $configService,
 		private IURLGenerator $urlGenerator,
+		private IConfig $config,
 	) {
 	}
 
 	#[\Override]
 	public function preload(IUser $targetUser): void {
 		$this->targetUser = $targetUser;
+
+		if ($this->config->getAppValue(Application::APP_ID, 'disableAppointments', 'no') === 'yes') {
+			$this->configs = [];
+			return;
+		}
 
 		$this->configs = $this->configService->getAllAppointmentConfigurations(
 			$targetUser->getUID(),

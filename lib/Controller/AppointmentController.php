@@ -18,6 +18,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IUserManager;
 use RuntimeException;
@@ -29,9 +30,32 @@ class AppointmentController extends Controller {
 		private IUserManager $userManager,
 		private AppointmentConfigService $configService,
 		private IInitialState $initialState,
+		private IConfig $config,
 		private ?string $userId,
 	) {
 		parent::__construct(Application::APP_ID, $request);
+	}
+
+	private function isAppointmentsDisabled(): bool {
+		return $this->config->getAppValue(Application::APP_ID, 'disableAppointments', 'no') === 'yes';
+	}
+
+	private function getIndexNotFoundResponse(): TemplateResponse {
+		return new TemplateResponse(
+			Application::APP_ID,
+			'appointments/404-index',
+			[],
+			TemplateResponse::RENDER_AS_GUEST
+		);
+	}
+
+	private function getBookingNotFoundResponse(): TemplateResponse {
+		return new TemplateResponse(
+			Application::APP_ID,
+			'appointments/404-booking',
+			[],
+			TemplateResponse::RENDER_AS_GUEST
+		);
 	}
 
 	/**
@@ -42,14 +66,16 @@ class AppointmentController extends Controller {
 	 * @return Response
 	 */
 	public function index(string $userId): Response {
+		if ($this->isAppointmentsDisabled()) {
+			return $this->getIndexNotFoundResponse();
+		}
 		$user = $this->userManager->get($userId);
 		if ($user === null) {
-			return new TemplateResponse(
-				Application::APP_ID,
-				'appointments/404-index',
-				[],
-				TemplateResponse::RENDER_AS_GUEST
-			);
+			return $this->getIndexNotFoundResponse();
+		}
+		$appointments = $this->configService->getAllAppointmentConfigurations($userId, AppointmentConfig::VISIBILITY_PUBLIC);
+		if ($appointments === []) {
+			return $this->getIndexNotFoundResponse();
 		}
 
 		$this->initialState->provideInitialState(
@@ -61,7 +87,7 @@ class AppointmentController extends Controller {
 		);
 		$this->initialState->provideInitialState(
 			'appointmentConfigs',
-			$this->configService->getAllAppointmentConfigurations($userId, AppointmentConfig::VISIBILITY_PUBLIC)
+			$appointments
 		);
 
 		return new TemplateResponse(
@@ -80,16 +106,14 @@ class AppointmentController extends Controller {
 	 * @return Response
 	 */
 	public function show(string $token): Response {
+		if ($this->isAppointmentsDisabled()) {
+			return $this->getBookingNotFoundResponse();
+		}
 		try {
 			$config = $this->configService->findByToken($token);
 		} catch (ClientException $e) {
 			if ($e->getHttpCode() === Http::STATUS_NOT_FOUND) {
-				return new TemplateResponse(
-					Application::APP_ID,
-					'appointments/404-booking',
-					[],
-					TemplateResponse::RENDER_AS_GUEST
-				);
+				return $this->getBookingNotFoundResponse();
 			}
 		}
 
