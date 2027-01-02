@@ -967,6 +967,33 @@ describe('store/calendarObjectInstance test suite', () => {
 			})
 		})
 
+		it('resets the dirty state after a successful future save so closing the editor does not prompt to discard changes', async () => {
+			const store = useCalendarObjectInstanceStore()
+			const calendarObjectsStore = useCalendarObjectsStore()
+			const eventComponent = setUpEventComponent(1000, 1000, 2000)
+			const originalItem = { root: 'master-root' }
+			const forkItem = { root: 'fork-root' }
+			eventComponent.canCreateRecurrenceExceptions = vi.fn().mockReturnValue(true)
+			eventComponent.createRecurrenceException = vi.fn().mockReturnValue([originalItem, forkItem])
+			const calendarObject = {
+				calendarId: 'calendar-1',
+				calendarComponent: {
+					getComponentIterator: vi.fn().mockReturnValue([]),
+				},
+			}
+			store.calendarObject = calendarObject
+			store.calendarObjectInstance = { eventComponent }
+			vi.spyOn(calendarObjectsStore, 'updateCalendarObject').mockResolvedValue()
+			vi.spyOn(calendarObjectsStore, 'createCalendarObjectFromFork').mockResolvedValue()
+
+			await store.saveCalendarObjectInstance({
+				scope: 'future',
+				calendarId: 'calendar-1',
+			})
+
+			expect(eventComponent.resetDirty).toHaveBeenCalled()
+		})
+
 		it('does not create a new calendar-object when the fork shares the original\'s root (in-place occurrence exception)', async () => {
 			const store = useCalendarObjectInstanceStore()
 			const calendarObjectsStore = useCalendarObjectsStore()
