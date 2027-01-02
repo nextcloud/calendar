@@ -60,6 +60,36 @@ class EventConflictFilterTest extends TestCase {
 		self::assertSame($slots, $filtered);
 	}
 
+	public function testQueryIncludesMinimumTimeBeforeNextSlot(): void {
+		$config = new AppointmentConfig();
+		$config->setUserId('user1');
+		$config->setCalendarFreebusyUris('[]');
+		$config->setTargetCalendarUri('personal');
+		$config->setPreparationDuration(300);
+		$config->setFollowupDuration(600);
+		$config->setTimeBeforeNextSlot(7200);
+		$slot = new Interval(1795000000, 1795003600);
+		$query = $this->createMock(ICalendarQuery::class);
+		$this->calendarManager->expects(self::once())
+			->method('newQuery')
+			->with('principals/users/user1')
+			->willReturn($query);
+		$query->expects(self::once())
+			->method('setTimerangeStart')
+			->with(self::callback(fn (\DateTimeInterface $start): bool => $start->getTimestamp() === $slot->getStart() - 300 - 7200));
+		$query->expects(self::once())
+			->method('setTimerangeEnd')
+			->with(self::callback(fn (\DateTimeInterface $end): bool => $end->getTimestamp() === $slot->getEnd() + 600 + 7200));
+		$this->calendarManager->expects(self::once())
+			->method('searchForPrincipal')
+			->with($query)
+			->willReturn([]);
+
+		$filtered = $this->filter->filter($config, [$slot]);
+
+		self::assertSame([$slot], $filtered);
+	}
+
 	public function testConflicts(): void {
 		$config = new AppointmentConfig();
 		$config->setUserId('user1');
