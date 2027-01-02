@@ -10,9 +10,11 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
 	plugins: [vue()],
 	resolve: {
-		alias: {
-			'@': fileURLToPath(new URL('./src', import.meta.url)),
-		},
+		alias: [
+			{ find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+			// Webpack resolves icons imported without the extension, Vite doesn't
+			{ find: /^vue-material-design-icons\/(\w+)$/, replacement: 'vue-material-design-icons/$1.vue' },
+		],
 	},
 	test: {
 		include: ['tests/javascript/unit/**/*.{test,spec}.?(c|m)[jt]s?(x)'],

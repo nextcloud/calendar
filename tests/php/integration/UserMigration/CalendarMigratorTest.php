@@ -179,6 +179,7 @@ class CalendarMigratorTest extends TestCase {
 			$participant1->setPid($proposal->getId());
 			$participant1->setName('Alice');
 			$participant1->setAddress('alice@example.com');
+			$participant1->setLanguage('de');
 			$participant1->setAttendance('0');
 			$participant1->setStatus('0');
 			$participant1->setRealm('email');
@@ -291,6 +292,8 @@ class CalendarMigratorTest extends TestCase {
 			$participantNames = array_map(fn ($p) => $p->getName(), $importedParticipants);
 			$this->assertContains('Alice', $participantNames);
 			$this->assertContains('Bob', $participantNames);
+			$participantLanguages = array_map(fn ($p) => $p->getLanguage(), $importedParticipants);
+			$this->assertEqualsCanonicalizing(['de', null], $participantLanguages);
 
 			// Verify votes
 			$importedVotes = $this->proposalVoteMapper->fetchByUserId($userId);

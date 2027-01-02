@@ -14,6 +14,8 @@ export interface ProposalParticipantInterface {
 	id: number | null
 	name: string | null
 	address: string
+	/** Preferred language of the participant, null if unknown */
+	language: string | null
 	attendance: ProposalParticipantAttendance
 	status: ProposalParticipantStatus
 	realm: ProposalParticipantRealm

@@ -45,6 +45,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\L10N\IFactory as L10NFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IMailer;
@@ -76,6 +77,8 @@ class ProposalServiceTest extends TestCase {
 	protected IManager|MockObject $calendarManager;
 	protected INotificationManager|MockObject $notificationManager;
 	protected IEventDispatcher|MockObject $eventDispatcher;
+	protected L10NFactory|MockObject $l10nFactory;
+	protected ?array $requestedL10n = null;
 	protected ProposalService $service;
 	protected IUser|MockObject $user;
 
@@ -97,6 +100,16 @@ class ProposalServiceTest extends TestCase {
 		$this->calendarManager = $this->createMock(Manager::class);
 		$this->notificationManager = $this->createMock(INotificationManager::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->l10nFactory = $this->createMock(L10NFactory::class);
+		$this->l10nFactory->method('findAvailableLanguages')->willReturn(['en', 'de', 'de_DE', 'fr', 'zh_CN', 'oc']);
+		$this->l10nFactory->method('findGenericLanguage')->willReturn('fr');
+		$this->l10nFactory->method('localeExists')->willReturnCallback(
+			fn (string $locale): bool => in_array($locale, ['en', 'de', 'de_AT', 'de_DE', 'fr', 'zh'], true)
+		);
+		$this->l10nFactory->method('get')->willReturnCallback(function (string $app, string $language, string $locale): IL10N {
+			$this->requestedL10n = [$language, $locale];
+			return $this->l10n;
+		});
 		$this->user = $this->createMock(IUser::class);
 
 		$this->user->method('getUID')->willReturn('testuser');
@@ -119,6 +132,7 @@ class ProposalServiceTest extends TestCase {
 			$this->calendarManager,
 			$this->notificationManager,
 			$this->eventDispatcher,
+			$this->l10nFactory,
 		);
 	}
 
@@ -561,7 +575,32 @@ class ProposalServiceTest extends TestCase {
 		return $footers;
 	}
 
-	private function arrangeDestroyWithOneExternalParticipant(IEMailTemplate|MockObject $template): void {
+	public static function participantLanguages(): array {
+		return [
+			'supported language' => ['de', 'de', 'de'],
+			'BCP 47 tag' => ['de-DE', 'de_DE', 'de_DE'],
+			'different case' => ['DE-de', 'de_DE', 'de_DE'],
+			'unsupported region' => ['de-AT', 'de', 'de_AT'],
+			'language without a locale of the same name' => ['zh-CN', 'zh_CN', 'zh'],
+			'language without any locale' => ['oc', 'oc', 'en'],
+			'unsupported language' => ['tlh', 'fr', 'fr'],
+			'empty language' => ['', 'fr', 'fr'],
+			'unknown language' => [null, 'fr', 'fr'],
+		];
+	}
+
+	#[DataProvider('participantLanguages')]
+	public function testProposalEmailUsesTheParticipantLanguage(?string $participantLanguage, string $language, string $locale): void {
+		$this->arrangeDestroyWithOneExternalParticipant($this->createMock(IEMailTemplate::class), $participantLanguage);
+		$this->l10nFactory->expects($this->never())
+			->method('findLocale');
+
+		$this->service->destroyProposal($this->user, 1);
+
+		$this->assertSame([$language, $locale], $this->requestedL10n);
+	}
+
+	private function arrangeDestroyWithOneExternalParticipant(IEMailTemplate|MockObject $template, ?string $participantLanguage = null): void {
 		$proposalEntry = $this->createProposalEntry(1, 'Test Proposal');
 		$proposalEntry->setDuration(30);
 		$proposalEntry->setDescription('Agenda');
@@ -573,6 +612,7 @@ class ProposalServiceTest extends TestCase {
 		$dateEntry->setDate((new \DateTimeImmutable('+1 day'))->getTimestamp());
 		$participantEntry = $this->createParticipantEntry(20, 1, 'alice@example.com', 'tok20');
 		$participantEntry->setName('Alice');
+		$participantEntry->setLanguage($participantLanguage);
 		$participantEntry->setAttendance('R');
 		$participantEntry->setStatus('P');
 		$participantEntry->setRealm('E');
@@ -896,6 +936,7 @@ class ProposalServiceTest extends TestCase {
 				$this->calendarManager,
 				$this->notificationManager,
 				$this->eventDispatcher,
+				$this->l10nFactory,
 			])
 			->onlyMethods(['getInvitationResponseServer'])
 			->getMock();
